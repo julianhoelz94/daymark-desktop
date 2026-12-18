@@ -1,23 +1,21 @@
-/** @file Measure first use and two reopens on disposable GitHub-hosted desktop runners. */
+/** @file Measure native capture, restart, backup and restore on disposable hosted runners. */
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
-import { arch, cpus, platform, release, tmpdir, totalmem } from "node:os";
+import { statSync, writeFileSync } from "node:fs";
+import { arch, cpus, platform, release, totalmem } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
-
-const windows = platform() === "win32";
-
-/**
- * Query the built-in Windows process manager without running a user profile.
- * @param {string} command - Internal expression yielding a single number.
- * @returns {number} Value printed by PowerShell.
- */
-function queryWindows(command) {
-  return Number(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command]));
-}
+import {
+  checkSockets,
+  hosted,
+  launch,
+  powershell,
+  query,
+  windows,
+} from "../tests/support/native-flow-process.js";
+import { compareCopy, digest, fixture, inspectStorage } from "../tests/support/native-flow-storage.js";
 
 /**
  * Sample the main process only. WebView helper processes have separate working sets.
@@ -26,8 +24,8 @@ function queryWindows(command) {
  */
 function rootRss(pid) {
   const bytes = windows
-    ? queryWindows(`(Get-Process -Id ${pid}).WorkingSet64`)
-    : Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)])) * 1024;
+    ? Number(powershell(`(Get-Process -Id ${pid}).WorkingSet64`))
+    : Number(query("ps", ["-o", "rss=", "-p", String(pid)])) * 1024;
   assert(bytes > 0, "Could not measure idle resident memory");
   return bytes;
 }
@@ -38,22 +36,43 @@ function rootRss(pid) {
  */
 function remainingProcesses() {
   if (windows)
-    return queryWindows("@(Get-Process -Name daymark-desktop -ErrorAction SilentlyContinue).Count");
-  return execFileSync("ps", ["-ax", "-o", "comm="], { encoding: "utf8" })
+    return Number(
+      powershell("@(Get-Process -Name daymark-desktop -ErrorAction SilentlyContinue).Count"),
+    );
+  return query("ps", ["-ax", "-o", "comm="])
     .split("\n")
     .filter((name) => basename(name.trim()) === "daymark-desktop").length;
 }
 
 /**
- * Await the test-only driver's picker signal, sample idle memory and request normal shutdown.
- * @param {import("node:child_process").ChildProcessWithoutNullStreams} child - Newly spawned process with pipes.
- * @param {number} started - Monotonic timestamp immediately before spawn.
+ * Validate a driver response without relaying arbitrary messages to public logs.
+ * @param {unknown} line - Raw driver marker.
+ * @returns {object} Verified UI save latencies and zero observed external resources.
+ */
+function result(line) {
+  assert.equal(typeof line, "string", "Lost driver during native operation");
+  const failure =
+    /^DAYMARK_FAILED (picker|missing|create|meeting|paste|action|drag|undo|move|rename|backup|reopen|links|preview|copy|close)$/.exec(
+      line,
+    );
+  if (failure) throw Error("Native assertion failed during " + failure[1]);
+  const values = /^DAYMARK_DONE (\d+) (\d+) (\d+)$/.exec(line);
+  assert(values, "Expected completed native operation");
+  const [, meetingMs, actionMs, outbound] = values.map(Number);
+  assert.equal(outbound, 0, "WebView outbound attempt");
+  return { meetingMs, actionMs, outbound };
+}
+
+/**
+ * Require readiness, completed native UI assertions and a normal process exit, in order.
+ * @param {import("node:child_process").ChildProcessWithoutNullStreams} child - Process with pipes.
+ * @param {number} started - Monotonic timestamp before spawn.
  * @param {number} idleMs - Delay between readiness and sampling.
  * @param {number} timeoutMs - Deadline for the entire launch, including shutdown.
- * @returns {Promise<object>} Reported engine version, elapsed milliseconds and main process RSS.
- * @throws If the child exits early, sends a malformed marker, hangs or fails to exit cleanly.
+ * @param {Function} inspect - Optional runner-specific process check, never needed by pipe tests.
+ * @returns {Promise<object>} Engine, launch time, main process RSS and driver measurements.
  */
-export async function observe(child, started, idleMs = 2000, timeoutMs = 45000) {
+export async function observe(child, started, idleMs = 2000, timeoutMs = 90000, inspect = () => {}) {
   const timeout = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
   const stdout = createInterface({ input: child.stdout });
   const exit = once(child, "exit");
@@ -62,14 +81,20 @@ export async function observe(child, started, idleMs = 2000, timeoutMs = 45000) 
     const [line] = await Promise.race([once(stdout, "line"), exit]);
     const readyMs = Math.round(performance.now() - started);
     assert.equal(typeof line, "string", "Exited or timed out before readiness");
-    const marker = /^DAYMARK_READY ([\w.-]+(?: (?:dev|beta|canary))?)$/.exec(line);
+    const marker = /^DAYMARK_READY (\d[\w.-]*(?: (?:dev|beta|canary))?)$/.exec(line);
     assert(marker, "Expected picker readiness and WebView version");
     await sleep(idleMs);
     const rootRssBytes = rootRss(child.pid);
+    inspect(child.pid);
+    const complete = once(stdout, "line");
+    child.stdin.write("RUN\n");
+    const [message] = await Promise.race([complete, exit, pipeError]);
+    const metrics = result(message);
+    inspect(child.pid);
     child.stdin.end("QUIT\n");
     const [code] = await Promise.race([exit, pipeError]);
     assert.equal(code, 0, "Failed or timed out during shutdown");
-    return { webview: marker[1], readyMs, rootRssBytes };
+    return { webview: marker[1], readyMs, rootRssBytes, ...metrics };
   } finally {
     clearTimeout(timeout);
     stdout.close();
@@ -78,31 +103,16 @@ export async function observe(child, started, idleMs = 2000, timeoutMs = 45000) 
 }
 
 /**
- * Reuse one clean directory across launches, checking for repository files after each exit.
+ * Create a clean profile once, retaining the file only for restart and restore checks.
  * @param {string} binary - Absolute path to a dedicated smoke build.
  * @param {string} profile - Temporary directory used only by this test run.
  */
 async function measure(binary, profile) {
-  const env = { ...process.env, DAYMARK_SMOKE_PROFILE: profile, WEBVIEW2_USER_DATA_FOLDER: profile };
-  for (const run of ["fresh", "reopen-1", "reopen-2"]) {
-    const started = performance.now();
-    const child = spawn(binary, [], { cwd: profile, env: { ...env, DAYMARK_SMOKE_RUN: run } });
-    child.stderr.resume();
-    const sample = await observe(child, started);
-    assert.equal(remainingProcesses(), 0, "Daymark process survived shutdown");
-    const files = readdirSync(profile, { recursive: true });
-    assert(!files.some((file) => /\.daymark$/i.test(file)), "Unexpected repository in smoke profile");
-    console.log(JSON.stringify({ run, ...sample }));
-  }
-}
-
-if (import.meta.main) {
-  assert.equal(process.env.GITHUB_ACTIONS, "true", "Native launch requires isolated CI");
-  assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted", "Use a disposable hosted runner");
-  assert(windows || platform() === "darwin", "Expected Windows or macOS");
-  const binary = resolve(process.argv[2]);
+  const seed = process.env.DAYMARK_SEED ? Number(process.env.DAYMARK_SEED) : randomInt(1, 0x100000000);
+  const data = fixture(seed);
   console.log(
     JSON.stringify({
+      seed,
       build: process.env.GITHUB_SHA,
       smokeBytes: statSync(binary).size,
       os: platform(),
@@ -113,10 +123,54 @@ if (import.meta.main) {
       ramBytes: totalmem(),
     }),
   );
-  const profile = mkdtempSync(join(tmpdir(), "daymark-smoke-"));
+  const primary = join(profile, "primary.daymark");
+  const backup = join(profile, "transfer.daymark-backup");
+  let original, hash;
+  for (const run of ["fresh", "reopen", "restore", "zoom"]) {
+    console.log("Starting " + run);
+    const started = performance.now();
+    const child = launch(binary, profile, { run, data });
+    const sample = await observe(child, started, 2000, 90000, checkSockets);
+    assert.equal(remainingProcesses(), 0, "Daymark process survived shutdown");
+    const current = inspectStorage(primary, seed);
+    original ??= current;
+    hash ??= digest(backup);
+    assert(JSON.stringify(original) === JSON.stringify(current), "Storage identity changed on reopen");
+    assert(hash === digest(backup), "Backup changed during preview or restore");
+    if (run === "restore")
+      compareCopy(original, inspectStorage(join(profile, "restored.daymark"), seed));
+    console.log(JSON.stringify({ run, ...sample, socketSamples: 2 }));
+  }
+}
+
+/**
+ * Compare locally generated closed files on offline media without moving or modifying them.
+ * @param {string} folder - Disposable folder containing the two test repositories.
+ * @param {number} seed - Seed used for manual capture.
+ */
+function handoff(folder, seed) {
+  const original = inspectStorage(join(folder, "primary.daymark"), seed);
+  compareCopy(original, inspectStorage(join(folder, "restored.daymark"), seed));
+  console.log(
+    "Verified generated meeting IDs, plan, deadline, reply, PNG bytes, SHA-256 and independent repository identities.",
+  );
+}
+
+if (import.meta.main) {
   try {
-    await measure(binary, profile);
-  } finally {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    if (process.argv[2] === "--handoff") handoff(process.argv[3], Number(process.argv[4]));
+    else if (process.argv[2] === "--fixture") {
+      const { image, ...data } = fixture(Number(process.argv[3]));
+      writeFileSync(join(process.argv[4], "sample.png"), Buffer.from(image, "base64"), { flag: "wx" });
+      console.log(JSON.stringify(data, null, 2));
+    } else await hosted(resolve(process.argv[2]), measure);
+  } catch (error) {
+    console.error(
+      error instanceof assert.AssertionError ||
+        /^(Native assertion|Runner operation)/.test(error.message)
+        ? error.message.split("\n")[0]
+        : "Native process or storage failure. Check runner prerequisites.",
+    );
+    process.exitCode = 1;
   }
 }

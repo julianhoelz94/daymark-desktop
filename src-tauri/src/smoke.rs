@@ -1,7 +1,9 @@
-//! Dedicated hosted-runner build. Communicate via inherited pipes, never a listening port.
-use std::io::{self, Write};
-use std::path::PathBuf;
-use tauri::{App, Manager, WebviewWindowBuilder, Wry, webview::PageLoadEvent};
+//! Test-only native driver. It uses inherited pipes and has no network listener.
+use std::{
+    io::{self, Write},
+    path::PathBuf,
+};
+use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder, Wry, webview::PageLoadEvent};
 
 /// Builder for the single, local repository picker.
 type Picker<'a> = WebviewWindowBuilder<'a, Wry, App>;
@@ -17,49 +19,68 @@ pub(crate) fn selection(kind: &str) -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("DAYMARK_SMOKE_PROFILE")?).join(path))
 }
 
-/// Report the WebView version, wait off the event loop and request a normal shutdown.
-fn wait_for_quit(app: tauri::AppHandle) {
+/// Flush the current marker and wait off the event loop for the next controller instruction.
+fn expect_line(expected: &str) -> bool {
+    let mut line = String::new();
+    io::stdout().flush().is_ok()
+        && io::stdin().read_line(&mut line).is_ok()
+        && line.trim() == expected
+}
+
+/// Dispatch the real UI scenario after the runner has measured idle memory.
+fn drive(window: WebviewWindow, script: &str) {
     let version = tauri::webview_version().unwrap_or_else(|_| "unknown".into());
     println!("DAYMARK_READY {version}");
-    let mut line = String::new();
-    let ok = io::stdout().flush().is_ok()
-        && io::stdin().read_line(&mut line).is_ok()
-        && line.trim() == "QUIT";
-    app.exit(if ok { 0 } else { 1 });
+    let ok = expect_line("RUN") && window.eval(script).is_ok() && expect_line("QUIT");
+    window.app_handle().exit(if ok { 0 } else { 1 });
+}
+
+/// Forward only bounded protocol markers. A script error can never print raw UI or database text.
+fn changed(window: WebviewWindow, title: &str, script: &str) {
+    if title == "DAYMARK_READY" {
+        let script = script.to_owned();
+        std::thread::spawn(move || drive(window, &script));
+    } else if title == "DAYMARK_FAILED" {
+        window.app_handle().exit(1);
+    } else if title.len() <= 80
+        && (title.starts_with("DAYMARK_FAILED ") || title.starts_with("DAYMARK_DONE "))
+        && title
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b' ' | b'_'))
+    {
+        println!("{title}");
+        let _ = io::stdout().flush();
+    }
 }
 
 /// Verify the active picker on page load. The last reopen exercises a missing key and 200% text.
 ///
 /// # Errors
-/// Refuse to run without a disposable profile supplied by the CI harness.
-pub fn instrument(builder: Picker<'_>) -> Result<Picker<'_>, std::env::VarError> {
+/// Refuse to run without the test case and disposable profile supplied by the CI harness.
+pub fn instrument(builder: Picker<'_>) -> Result<Picker<'_>, Box<dyn std::error::Error>> {
     let profile = std::env::var("DAYMARK_SMOKE_PROFILE")?;
     #[cfg(windows)]
     let builder = builder.data_directory(profile.into());
     #[cfg(not(windows))]
     let _ = profile;
-    let extended = std::env::var("DAYMARK_SMOKE_RUN").as_deref() == Ok("reopen-2");
+    let case: serde_json::Value = serde_json::from_str(&std::env::var("DAYMARK_SMOKE_CASE")?)?;
+    let flow = include_str!("../../tests/support/native-flow.js");
+    let script = format!("window.daymarkCase = {case};\n{flow}");
     let check = include_str!("../../tests/support/smoke-ready.js");
-    let script = if extended {
+    let ready = if case["run"] == "zoom" {
         format!(
             "{}\n;{check}",
             include_str!("../../dist/native-long/picker.js")
         )
     } else {
-        check.to_string()
+        check.to_owned()
     };
     Ok(builder
+        .initialization_script(include_str!("../../tests/support/native-flow-network.js"))
         .on_page_load(move |window, event| {
-            if event.event() == PageLoadEvent::Finished && window.eval(&script).is_err() {
+            if event.event() == PageLoadEvent::Finished && window.eval(&ready).is_err() {
                 window.app_handle().exit(1);
             }
         })
-        .on_document_title_changed(|window, title| match title.as_str() {
-            "DAYMARK_FAILED" => window.app_handle().exit(1),
-            "DAYMARK_READY" => {
-                let app = window.app_handle().clone();
-                std::thread::spawn(move || wait_for_quit(app));
-            }
-            _ => {}
-        }))
+        .on_document_title_changed(move |window, title| changed(window, &title, &script)))
 }

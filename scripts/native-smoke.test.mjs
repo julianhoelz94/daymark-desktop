@@ -1,8 +1,14 @@
-/** @file Exercise the pipe protocol with disposable Node processes, without a desktop or WebView. */
+/** @file Exercise the hosted-runner protocol with synthetic pipes and no desktop or web view. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { observe } from "./native-smoke.mjs";
+import { verifyBuild } from "./verify-release.mjs";
+import { compareCopy, fixture, inspectStorage } from "../tests/support/native-flow-storage.js";
 
 /**
  * Observe a short-lived stand-in for the native smoke driver.
@@ -15,22 +21,42 @@ function simulate(source, timeout = 10000) {
   return observe(spawn(process.execPath, ["-e", source]), started, 10, timeout);
 }
 
-test("measures a ready process and requests a clean exit over stdin", async () => {
+const ready = 'console.log("DAYMARK_READY 123.4.5");';
+const run = `${ready}
+    process.stdin.once("data", (chunk) => {
+      if (chunk.toString() !== "RUN\\n") process.exit(1);
+      console.log("DAYMARK_DONE 25 15 0");
+    });
+`;
+
+test("measures a ready process, a completed transaction and a clean exit over stdin", async () => {
   const sample = await simulate(`
-    console.log("DAYMARK_READY 123.4.5");
-    process.stdin.once("data", (chunk) => process.exit(chunk.toString() === "QUIT\\n" ? 0 : 1));
+    ${run}
+    process.stdin.on("data", (chunk) => {
+      if (chunk.toString() === "QUIT\\n") process.exit(0);
+    });
   `);
   assert.equal(sample.webview, "123.4.5");
   assert(sample.readyMs > 0);
   assert(sample.rootRssBytes > 0);
+  assert.equal(sample.meetingMs, 25);
+  assert.equal(sample.actionMs, 15);
+  assert.equal(sample.outbound, 0);
 });
 
 test("exit without a usable picker cannot pass", async () => {
   await assert.rejects(simulate("process.exit(0)"), /before readiness/);
+  await assert.rejects(
+    simulate('console.log("DAYMARK_READY unknown"); process.stdin.resume()'),
+    /WebView version/,
+  );
 });
 
-test("a startup message cannot replace a readiness signal", async () => {
-  await assert.rejects(simulate('console.log("Starting"); process.stdin.resume()'), /Expected picker/);
+test("a startup message cannot replace a readiness signal or leak raw output", async () => {
+  await assert.rejects(
+    simulate('console.log("private text"); process.stdin.resume()'),
+    (error) => error.message.includes("Expected picker") && !error.message.includes("private text"),
+  );
 });
 
 test("a hung driver is stopped", async () => {
@@ -39,10 +65,70 @@ test("a hung driver is stopped", async () => {
 
 test("a crash during shutdown cannot pass", async () => {
   await assert.rejects(
-    simulate(`
-    console.log("DAYMARK_READY 123.4.5");
-    process.stdin.once("data", () => process.exit(2));
-  `),
+    simulate(
+      run + 'process.stdin.on("data", (chunk) => {if(chunk.toString()==="QUIT\\n") process.exit(2);})',
+    ),
     /shutdown/,
   );
+});
+
+test("capture failure and outbound requests cannot be counted as native passes", async () => {
+  await assert.rejects(
+    simulate(ready + 'process.stdin.once("data", () => console.log("DAYMARK_FAILED meeting"));'),
+    /meeting/,
+  );
+  await assert.rejects(simulate(run.replace("25 15 0", "25 15 1")), /outbound/);
+});
+
+test("the WebView observer counts blocked URLs and lookalike domains without logging them", () => {
+  const entries = ["http://tauri.localhost/picker.js", "http://ipc.localhost/daymark"];
+  const window = new EventTarget();
+  runInNewContext(readFileSync("tests/support/native-flow-network.js", "utf8"), {
+    window,
+    location: { protocol: "http:" },
+    addEventListener: window.addEventListener.bind(window),
+    performance: { getEntriesByType: () => entries.map((name) => ({ name })) },
+  });
+  assert.equal(window.daymarkRequests(), 0);
+  entries.push("http://tauri.localhost.example.invalid/");
+  window.dispatchEvent(
+    Object.assign(new Event("securitypolicyviolation"), { blockedURI: "wss://example.invalid/" }),
+  );
+  assert.equal(window.daymarkRequests(), 2);
+});
+
+test("production rejects leaked driver bytes and automation dependencies", () => {
+  verifyBuild(Buffer.from("normal binary"), "daymark-desktop v1 custom-protocol");
+  assert.throws(() => verifyBuild(Buffer.from("DAYMARK_READY"), "daymark-desktop v1"), /smoke hook/);
+  assert.throws(
+    () => verifyBuild(Buffer.from("transfer.daymark-backup"), "daymark-desktop v1"),
+    /smoke hook/,
+  );
+  assert.throws(() => verifyBuild(Buffer.from("other"), "tauri-plugin-webdriver v1"), /automation/);
+});
+
+test("missing storage fails without creating an empty repository", () => {
+  const folder = mkdtempSync(join(tmpdir(), "daymark-missing-"));
+  try {
+    assert.throws(() => inspectStorage(join(folder, "missing.daymark"), 42), /storage/);
+    assert.deepEqual(readdirSync(folder), []);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
+test("the generated PNG matches the reference digest for seed 42", () => {
+  const data = fixture(42);
+  assert.equal(data.hash, "0822db66929c06c487431a62bf5d67aa7451997eb6f525622c3427246836f6e8");
+  assert.equal(data.bytes, 73);
+  assert.notEqual(fixture(43).image, data.image);
+  assert.throws(() => fixture(0), /seed/);
+});
+
+test("a restored copy needs fresh scope but must retain the original record links", () => {
+  const original = { repository_id: "a", history_id: "b", recordIds: ["reply", "task", "image"] };
+  const copy = { ...original, repository_id: "c", history_id: "d" };
+  compareCopy(original, copy);
+  assert.throws(() => compareCopy(original, original), /Inherited/);
+  assert.throws(() => compareCopy(original, { ...copy, recordIds: ["reply", "task"] }), /Linked/);
 });
