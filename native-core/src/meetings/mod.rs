@@ -1,7 +1,10 @@
 //! Meeting and planning commands for the repository bound by the native host.
 
+mod agenda;
 mod records;
 mod request;
+pub(crate) mod topics;
+mod week;
 
 use crate::{DbResult, Result};
 use request::{Command, Write};
@@ -26,9 +29,15 @@ fn stored(json: &str) -> Result<Value> {
 
 /// Project ordered records and relationships in a single consistent read.
 fn snapshot(db: &Transaction<'_>) -> Result<Value> {
-    let json: String = db
-        .query_row(include_str!("snapshot.sql"), [], |row| row.get(0))
+    let version: i64 = db
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
         .db()?;
+    let projection = if version < 3 {
+        include_str!("legacy.sql")
+    } else {
+        include_str!("snapshot.sql")
+    };
+    let json: String = db.query_row(projection, [], |row| row.get(0)).db()?;
     stored(&json)
 }
 
@@ -73,7 +82,10 @@ fn advance(db: &Transaction<'_>, kind: &str, target: &str, base: i64) -> Result<
 
 /// Changes and no-ops both receive a durable receipt, inside the same transaction.
 fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
-    let input = serde_json::to_value(&request).map_err(|_| "storage_error")?;
+    let mut input = serde_json::to_value(&request).map_err(|_| "storage_error")?;
+    if input["kind"] == "week" {
+        input["edit"] = week::receipt(&input["edit"])?;
+    }
     if let Some(result) = replay(db, request.mutation_id, &input)? {
         return Ok(result);
     }

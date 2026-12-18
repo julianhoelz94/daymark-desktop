@@ -4,8 +4,10 @@ mod artifact;
 mod files;
 mod inventory;
 mod protect;
+mod trial;
 
 pub use protect::{compare, replace, upgrade};
+pub(crate) use trial::{trial_copy, trial_token};
 
 use crate::{DbResult, Result, meetings, storage};
 use artifact::{Candidate, open, pack, unpack};

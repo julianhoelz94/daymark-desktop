@@ -4,7 +4,9 @@ import { operations } from "./operations";
 
 /** Saved content plus the file metadata needed to enable safe actions. */
 export interface Workspace extends Snapshot {
-  topics: { id: string; title: string }[];
+  topics: { id: string; title: string; archived?: boolean; color?: string }[];
+  tabsEnabled?: boolean;
+  trial?: { seed: string; anchor: string; version: number; initialRevision: number; batchId: string };
   images?: { taskId: string; hash: string; size: number }[];
   writable: boolean;
   fileName: string;
@@ -33,29 +35,58 @@ export interface Backup {
 
 /** No path, window label or storage handle is accepted in a request. */
 type Operation = (typeof operations)[number];
-/** Execute is the only operation with a command payload. */
-type Request = { kind: Exclude<Operation, "execute"> } | { kind: "execute"; command: object };
+/** These operations accept structured data, never a renderer-provided file path. */
+type WithCommand = "execute" | "schedule" | "trialPreview" | "trialConfirm";
+/** Every host operation has exactly the fields required by its service. */
+type Request =
+  | { kind: Exclude<Operation, WithCommand | "tabs"> }
+  | { kind: WithCommand; command: object }
+  | { kind: "tabs"; edit: Record<string, unknown> };
 /** A cancelled native dialog leaves the current view intact. */
-type Reply<K extends Operation> = K extends "execute"
-  ? Workspace
-  : K extends "preview"
-    ? Preview | null
-    : K extends "backup"
-      ? Backup | null
-      : K extends "close" | "cancelPreview" | "newWindow"
+type Reply<K extends Operation> = K extends "tabs"
+  ? unknown
+  : K extends "addDestination" | "schedule"
+    ? import("./schedule").BackupPlan | null
+    : K extends "trialPreview"
+      ? import("./trial").TrialPreview | null
+      : K extends "trialCancel"
         ? null
-        : Workspace | null;
+        : K extends "execute"
+          ? Workspace
+          : K extends "preview"
+            ? Preview | null
+            : K extends "backup"
+              ? Backup | null
+              : K extends "close" | "cancelPreview" | "newWindow"
+                ? null
+                : Workspace | null;
 /** Tauri's private local transport, absent in a normal browser. */
 type Host = Window & {
   __TAURI_INTERNALS__?: { invoke: (name: string, args: { request: Request }) => Promise<unknown> };
 };
+
+/** Hold only one host call per window, including background draft saves and revision checks. */
+let tail = Promise.resolve();
+/**
+ * Queue a call behind any active native dialog. A rejected call cannot poison the queue.
+ * @param request - A single validated desktop command.
+ * @returns Reply belonging to this call only.
+ */
+export function send<R extends Request>(request: R): Promise<Reply<R["kind"]>> {
+  const result = tail.then(() => invoke(request));
+  tail = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
 
 /**
  * Invoke one host operation, allowing only compact error codes through to the UI.
  * @param request - File operation or versioned command.
  * @returns The verified host result, or null on cancellation.
  */
-export async function send<R extends Request>(request: R): Promise<Reply<R["kind"]>> {
+async function invoke<R extends Request>(request: R): Promise<Reply<R["kind"]>> {
   if (!operations.includes(request.kind)) throw new Error("invalid_request");
   const host = (window as Host).__TAURI_INTERNALS__;
   if (!host) {

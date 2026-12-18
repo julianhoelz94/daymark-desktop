@@ -1,0 +1,168 @@
+/** @file Exercise the combined Week layout with a fictional editorial design studio. */
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { worker } from "./worker";
+
+const cover = "Set type on the harbour photo";
+const meetingTitle = "Coastlines cover review";
+const notes = [
+  "The warm white paper softens the blues in the water. Keep the sky clear of cover lines.",
+  "Mara will bring a folded sample to Friday’s press check.",
+];
+const decision = "Run the harbour photograph full bleed with the masthead in dark navy.";
+// Day numbers start at Monday. Omission leaves a task in Unscheduled.
+const studio: [topic: string, tasks: [title: string, plan?: number, due?: number][]][] = [
+  ["Coastlines", [[cover, 0, 2], ["Proof the foldout map", 3], ["Check image credits"]]],
+  [
+    "Sable Press",
+    [["Refine the book jacket", 1], ["Send files to the printer", 4, 6], ["Sketch a series mark"]],
+  ],
+  [
+    "Studio",
+    [
+      ["Review print estimates", 0],
+      ["Order paper samples", 2],
+      ["Photograph new prints", 5],
+    ],
+  ],
+];
+
+/**
+ * Save two fictional questions before creating the first task from the reply.
+ * @param page - Active topic with a blank meeting.
+ */
+async function meeting(page: Page) {
+  await page.locator("#meeting").fill(meetingTitle);
+  await page.locator("#meeting").press("Enter");
+  const point = page.locator("#add-point");
+  await point.fill("Which photograph belongs on the cover?");
+  await point.press("Enter");
+  const reply = page.locator(".agenda-response");
+  await reply.fill("Use the harbour at low tide. The pale sky leaves room for the masthead.");
+  await reply.press("Enter");
+  await expect(page.locator("#saved-reply")).toContainText("harbour at low tide");
+  await page.locator("#compose-point").click();
+  await point.fill("Can we print the map on the inside fold?");
+  await point.press("Enter");
+  await expect(page.locator(".agenda-row")).toHaveCount(2);
+  await page.locator("#compose-note").click();
+  const note = page.locator("#meeting-note");
+  await note.fill(notes[0]);
+  await note.press("Shift+Enter");
+  await page.keyboard.insertText(notes[1]);
+  await note.press("Enter");
+  await expect(page.locator("#meeting-decision")).toBeFocused();
+  await page.keyboard.insertText(decision);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#decision-body")).toHaveText(decision);
+  await page.locator('[id^="link-reply-"]').click();
+}
+
+/**
+ * Use local calendar days so the demo always opens on the displayed week.
+ * @param page - Offline window with a fresh repository.
+ */
+async function populate(page: Page) {
+  const days = await page.evaluate(() => {
+    const monday = new Date();
+    monday.setHours(12, 0, 0, 0);
+    monday.setDate(monday.getDate() + 1 - (monday.getDay() || 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + i);
+      return date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+    });
+  });
+  for (const [topic, tasks] of studio) {
+    await page.locator("#topic").fill(topic);
+    await page.locator("#topic").press("Enter");
+    await expect(page.locator("#topics option:checked")).toHaveText(topic);
+    for (const [title, plan, due] of tasks) {
+      if (title === cover) await meeting(page);
+      else await page.locator("#new-task").click();
+      await page.locator("#task").fill(title);
+      if (plan !== undefined) await page.locator("#plan").fill(days[plan]);
+      if (due !== undefined) await page.locator("#deadline").fill(days[due]);
+      await page.locator("#save-action").click();
+      await expect(page.locator("#action-name")).toHaveText(title);
+    }
+  }
+  await page.locator("#topics").selectOption("*");
+  await page.locator("#meetings button").click();
+  await expect(page.locator("#meeting-name")).toHaveText(meetingTitle);
+  await expect(page.locator("#note-body")).toHaveText(notes.join("\n"));
+  await expect(page.locator("#decision-body")).toHaveText(decision);
+  await expect(page.locator("#saved-reply")).toContainText("harbour at low tide");
+  await expect(page.locator("#awaiting-summary")).toHaveText("1 awaiting a reply");
+}
+
+/**
+ * Allow the calendar's own scrolling region while keeping the page within the viewport.
+ * @param page - Committed meeting or calendar.
+ * @param info - Private local output directory for opt-in captures.
+ * @param name - Screenshot filename.
+ * @param width - Viewport width in CSS pixels.
+ * @param height - Viewport height in CSS pixels.
+ */
+async function checkLayout(page: Page, info: TestInfo, name: string, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  for (const size of ["100%", "200%"]) {
+    const fits = await page.evaluate(async (fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      await document.fonts.ready;
+      window.scrollTo(0, 0);
+      return root.scrollWidth <= root.clientWidth + 1;
+    }, size);
+    expect(fits, name + " at " + size).toBe(true);
+    if (size === "100%" && process.env.DAYMARK_CAPTURE_PILOT === "1")
+      await page.screenshot({ path: info.outputPath(name) });
+  }
+  await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+}
+
+test("studio meetings and combined week fit at desktop widths and double text size", async ({
+  page,
+}, info) => {
+  const folder = mkdtempSync(join(tmpdir(), "daymark-studio-"));
+  const host = worker(folder);
+  try {
+    await page.clock.setFixedTime(new Date());
+    await host.attach(page);
+    await page.locator("#create").click();
+    await populate(page);
+    await checkLayout(page, info, "studio-meeting.png", 1366, 850);
+    await page.locator("#tab-new").click();
+    await expect(page.locator("#tab-close")).toBeVisible();
+    await page.locator("#week-open").click();
+    await expect(page.locator(".week-counts")).toContainText("All topics");
+    await expect(page.locator(".week-title")).toHaveCount(9);
+    await expect(page.locator(".week-card[data-role=due]")).toHaveCount(2);
+    await expect(page.locator(".week-unassigned button")).toHaveCount(2);
+    for (const [topic, tasks] of studio) {
+      for (const [title, day] of tasks) {
+        if (day === undefined) continue;
+        const card = page
+          .locator(".week-column")
+          .nth(day)
+          .locator(".week-card")
+          .filter({ hasText: title });
+        await expect(card.locator(".week-title")).toBeVisible();
+        await expect(card.locator(".week-topic")).toHaveText(topic);
+      }
+    }
+    await checkLayout(page, info, "studio-week.png", 1366, 850);
+    await checkLayout(page, info, "studio-narrow.png", 900, 700);
+    await page.locator("#week-later").click();
+    await expect(page.locator(".week-column").last()).toBeInViewport();
+    await page.locator("#week-earlier").click();
+    await expect(page.locator(".week-column").first()).toBeInViewport();
+    expect((await page.locator("#week-grid").boundingBox())!.y).toBeLessThan(220);
+    expect((await page.locator(".week-card").first().boundingBox())!.width).toBeGreaterThan(145);
+  } finally {
+    await host.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});

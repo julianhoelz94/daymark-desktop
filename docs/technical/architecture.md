@@ -1,32 +1,31 @@
 # How one action is saved
 
-Start with the [version 1 command contract](commands.md) for new client and adapter work. It defines meeting capture, reading, date moves, retries and conflict handling. The workflow below describes the earlier browser preview.
-
-The current prototype proves offline behavior at the command boundary. The browser has no database credentials or path input. A test host supplies the transport. The [desktop plan](../plans/daymark-desktop.md) describes the intended Tauri and Rust implementation.
-
-1. [The window](../../src/ui/window.ts) reads the form, sends a command and renders the committed result as text. It retains unsaved input when a write fails.
-2. [Entities](../../src/entities/action.ts) define the capture fields and the three commands. The [controller](../../src/controllers/actions.ts) dispatches each command to the repository bound by the host.
-3. [Planning rules](../../src/services/planning.ts) trim outer whitespace, reject empty fields and validate ISO calendar days. Neither date implies the other.
-4. [The temporary SQLite adapter](../../src/prototype/sqlite.ts) inserts a meeting and task in one transaction. Their IDs are independent of titles. A failed second insert rolls back both records. A move updates only the selected planned day.
-5. [The E2E test](../../tests/e2e/offline.spec.ts) writes a consistent SQLite snapshot to a fresh path, copies it, reopens it and verifies the linked content in another offline browser context.
+The [desktop picker](native-picker.md) opens a local SQLite repository without an account or network connection. Follow [a meeting action](../user/meeting-action.md) from the selected reply through a save, a planned date change and a restart. The [version 1 command contract](commands.md) defines the common request and retry rules. The desktop adds [native commands](native-meetings.md) for editing saved work.
 
 ## Native entry point
 
-The [desktop bundle](native-picker.md) is isolated from the browser preview. A desktop command follows this path.
+1. The [editor](../../native-ui/editor.ts) submits [agenda](agenda.md) changes as the user saves a meeting, a point and a reply. To create a task from that saved reply, the editor sends a separate request with `kind: "addAction"`, the meeting and reply IDs, task details and an optional PNG. If this save fails, the meeting and answer remain available.
+2. The [bridge](../../native-ui/bridge.ts) sends the structured request to the [platform controller](../../src-tauri/src/controller.rs). Tauri supplies the originating window identity. The controller handles native dialogs and moves blocking work off the UI event loop. A pending dialog occupies only that window’s command slot.
+3. The [session registry](../../native-core/src/session/mod.rs) routes the call to its [file owner](ownership.md). This prototype serializes commands across all open files. A large snapshot or backup can delay another file’s commands.
+4. The [Rust service](../../native-core/src/meetings/mod.rs) validates the request. Inside a write transaction it checks the mutation receipt and expected revision. The [record writer](../../native-core/src/meetings/records.rs) resolves the reply’s point, meeting and [topic](topics.md). It creates the task, occurrence, action link and optional attachment. Activity, the next revision and the receipt commit with those records.
+5. The editor displays the committed snapshot. A [plan move](week.md) identifies the task, occurrence and source day. Its deadline and original reply stay intact. The action and meeting views follow the same link in opposite directions, even after a rename or restart.
 
-1. The [bridge](../../native-ui/bridge.ts) sends one structured request. The [platform controller](../../src-tauri/src/controller.rs) supplies the originating window identity, native dialogs and a worker off the event loop. A pending dialog blocks other commands from that same window.
-2. The [session registry](../../native-core/src/session/mod.rs) keeps a canonical file owner for each active repository and a separate review per window. It serializes requests across all files in this prototype. A large snapshot can delay another file's commands. The [ownership guide](ownership.md) explains locks, compatibility and interrupted saves.
-3. The [meeting service](native-meetings.md) validates each versioned request and commits the records, action link, activity and retry receipt in one transaction. Other windows see the new revision at refresh. A stale write preserves its unsent form for review.
-4. The [recovery service](native-recovery.md) handles snapshots and protected upgrades. The session keeps the review tokens outside the renderer. The host checks both logical IDs again before binding a reopened file. No sync transport participates in opening or restoring a repository.
+## What survives a restart
 
-[Workflow checks](../../tests/workflow/desktop.spec.ts) join the desktop UI to the native core through a test pipe. The [native workflow](native-automation.md) exercises the installed WebView and IPC. The [two-peer trial](sync-trial.md) runs separately.
+| State | Owner and lifetime |
+| --- | --- |
+| Committed work | The [portable repository](portable-repository.md) holds records, resources, links, history and retry receipts. Transfer a closed file or a verified backup. |
+| Views and unsent edits | [Tabs and windows](tabs.md) keep independent selections and drafts. They poll for newer committed revisions and retain conflicts for review. Acknowledged draft checkpoints stay in local app data. |
+| Search | The [in-memory index](search.md) rebuilds from the current committed snapshot. Each editor and backup preview has its own search state. |
+| Protection | [Scheduled backups](scheduled-backups.md) use local preferences and the [recovery service](native-recovery.md). The host keeps review tokens private and rechecks both logical IDs after replacement or upgrade. |
+| Trial data | An optional [trial copy](trial-copy.md) has independent identities. Generated records stay in that copy. The separate [two-peer experiment](sync-trial.md) plays no part in opening or restoring files. |
 
 ## Where tests belong
 
-Test a calendar rule in [planning tests](../../tests/planning.test.ts). Exercise persistence in [SQLite tests](../../tests/sqlite.test.ts) and UI recovery in [window tests](../../tests/window.test.ts). Add a Playwright case when a change crosses the command boundary. A fixture seed reproduces the generated text and dates. Database identities remain freshly generated.
+Use [Rust integration tests](../../native-core/tests/meetings.rs) for transactions, relationships and retries. Use [editor tests](../../tests/workspace.test.ts) for field behavior and recovery. Add a Playwright case when a change crosses the command boundary.
+
+The [offline rehearsal](../../tests/workflow/pilot.spec.ts) runs the desktop UI against the Rust core through a [test pipe](../../tests/workflow/worker.ts). It checks same-title tasks across topics, a cross-topic reference, forced restart, an exact reply search and the week in another window. [Window workflows](../../tests/workflow/desktop.spec.ts) cover draft recovery and concurrent edits. Use disposable profiles and synthetic input only. These checks leave native windowing, operating system dialogs and WebView IPC to [platform verification](native-automation.md). Windows and macOS evidence remains deferred.
 
 ## Limits of the browser experiment
 
-The file schema is disposable. There are no production migrations, encryption, user restore controls, sync or native notifications yet. The preview holds all data in memory. The test runner writes disposable databases under ignored directories. The Node adapter is a reference for the Rust implementation and must never open user data.
-
-The [portable repository decision](portable-repository.md) defines version negotiation, schema ownership, recovery and migration for the native prototype. Every migration needs a pre-upgrade backup, failure test and documented recovery procedure. The [file transfer guide](../user/move-a-repository.md) describes the intended user workflow.
+The [earlier preview](../../src/ui/window.ts) keeps work in memory. Its [entities](../../src/entities/action.ts), [controller](../../src/controllers/actions.ts) and [planning rules](../../src/services/planning.ts) exercise a small capture and move workflow. The [Node SQLite adapter](../../src/prototype/sqlite.ts) and [copy test](../../tests/e2e/offline.spec.ts) use a disposable schema. Keep user repositories out of this experiment. For desktop files use the [transfer guide](../user/move-a-repository.md).

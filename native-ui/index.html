@@ -88,20 +88,42 @@
             <h1 id="file-name"></h1>
           </div>
           <div class="tools" id="tools">
-            <button id="refresh" data-label="refresh"></button>
-            <button id="new-window" data-label="newWindow"></button>
-            <button id="backup" data-label="backup"></button>
-            <button id="preview" data-label="preview"></button>
-            <button id="close" data-label="close"></button>
+            <button id="week-open">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5h16v16H4z M8 3v5m8-5v5M4 10h16M9 10v11m6-11v11" /></svg
+              ><span data-label="showWeek"></span>
+            </button>
+            <button id="schedules-open" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 19V5h7l2 3h9v11z M9 13h6m-3-3v6" /></svg
+              ><span data-label="schedulesOpen"></span>
+            </button>
+            <button id="refresh">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 10a8.3 8.3 0 1 0-1.6 7M20 4v6h-6" /></svg
+              ><span data-label="refresh"></span>
+            </button>
+            <button id="new-window">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 9h12v12H9z M5 15H3V3h12v2 M12 12h6" /></svg
+              ><span data-label="newWindow"></span>
+            </button>
+            <button id="backup">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 16v4h16v-4M12 15V3m-5 5 5-5 5 5" /></svg
+              ><span data-label="backup"></span>
+            </button>
+            <button id="preview">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" /></svg
+              ><span data-label="preview"></span>
+            </button>
+            <button id="close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg
+              ><span data-label="close"></span>
+            </button>
           </div>
         </header>
-        <div class="info">
-          <span id="mode" class="mode"></span>
-          <span id="revision"></span>
-          <span id="summary"></span>
-          <span id="status" role="status"></span>
-          <button type="button" id="upgrade" data-label="upgrade" hidden></button>
-        </div>
         <div class="review" id="review" hidden>
           <h2 tabindex="-1" id="preview-title" data-label="backupInfo"></h2>
           <dl>
@@ -135,24 +157,88 @@
             <button id="cancel" data-label="cancel"></button>
           </div>
         </div>
-        <div class="split">
+        <div id="trials"></div>
+        <div id="schedules" hidden></div>
+        <div id="tabs"></div>
+        <section id="week" hidden></section>
+        <div class="split" id="split">
           <aside>
+            <div id="search-panel" role="search">
+              <label for="search-query"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6" /></svg
+                ><span data-label="searchLabel"></span
+              ></label>
+              <input
+                id="search-query"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                aria-controls="search-results"
+                aria-describedby="search-message"
+              />
+              <label id="search-filter">
+                <input id="search-archive" type="checkbox" />
+                <span data-label="searchArchive"></span>
+              </label>
+              <p id="search-message" aria-live="polite"></p>
+              <button
+                type="button"
+                class="link"
+                id="search-rebuild"
+                data-label="searchRebuild"
+                hidden
+              ></button>
+              <div id="search-results"></div>
+              <button
+                type="button"
+                class="link"
+                id="search-more"
+                data-label="searchMore"
+                hidden
+              ></button>
+            </div>
+
             <label id="topic-selector">
               <span data-label="topic"></span>
               <select id="topics"></select>
             </label>
+            <details id="topic-settings" hidden>
+              <summary data-label="manageTopic"></summary>
+              <form id="topic-rename">
+                <label><span data-label="topicEdit"></span><input id="topic-name" required /></label
+                ><button id="topic-save" data-label="topicUpdate"></button>
+              </form>
+              <div class="topic-tools">
+                <label
+                  ><span data-label="topicColor"></span><input type="color" id="topic-color"
+                /></label>
+                <button type="button" id="topic-up" data-label="topicUp"></button
+                ><button type="button" id="topic-down" data-label="topicDown"></button>
+                <button type="button" id="topic-archive"></button>
+              </div>
+            </details>
+            <p id="topic-archived" hidden data-label="topicUnavailable"></p>
             <form id="topic-form">
               <label><span data-label="topicName"></span><input id="topic" required /></label>
               <button id="add-topic" data-label="addTopic"></button>
             </form>
             <div id="navigation">
               <div class="list-heading">
-                <h2 data-label="meetings"></h2>
+                <h2>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 4h18v13H9l-5 4v-4H3z M7 9h10M7 13h5" /></svg
+                  ><span data-label="meetings"></span>
+                </h2>
                 <button id="new-meeting" class="link" data-label="newMeeting"></button>
               </div>
               <div class="list" id="meetings"></div>
               <div class="list-heading">
-                <h2 data-label="actions"></h2>
+                <h2>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 4h16v16H4z M8 12l3 3 5-6" /></svg
+                  ><span data-label="actions"></span>
+                </h2>
                 <button id="new-task" class="link" data-label="newTask"></button>
               </div>
               <div class="list" id="actions"></div>
@@ -164,27 +250,46 @@
               <p id="empty-hint" data-label="topicHint"></p>
             </div>
             <form id="meeting-form" hidden>
-              <h2 data-label="newMeeting"></h2>
-              <label><span data-label="meetingTitle"></span><input id="meeting" required /></label>
-              <label><span data-label="point"></span><input id="point" /></label>
-              <label><span data-label="reply"></span><textarea rows="5" id="reply"></textarea></label>
-              <button class="primary" id="save-meeting" data-label="saveMeeting"></button>
+              <div class="agenda-meta">
+                <h2 id="new-meeting-title" tabindex="-1" data-label="newMeeting"></h2>
+                <div class="date-field">
+                  <label for="meeting-date" class="sr-only" data-label="meetingDate"></label>
+                  <div class="date-entry"><input id="meeting-date" required /></div>
+                </div>
+                <label id="meeting-destination-field" hidden
+                  ><span data-label="topicDestination"></span>
+                  <select id="meeting-destination"></select
+                ></label>
+              </div>
+              <label class="sr-only" for="meeting" data-label="agendaTitle"></label>
+              <input id="meeting" class="document-title" autocomplete="off" />
+              <p data-label="agendaKeys"></p>
             </form>
             <div id="meeting-view" hidden>
-              <h2 id="meeting-name" tabindex="-1"></h2>
-              <form id="rename-form">
-                <label><span data-label="meetingTitle"></span><input id="rename" required /></label>
-                <button id="save-rename" data-label="rename"></button>
-              </form>
-              <h3 data-label="point"></h3>
-              <p id="saved-point"></p>
-              <h3 data-label="reply"></h3>
-              <p id="saved-reply" tabindex="-1"></p>
+              <div class="agenda-meta">
+                <span id="meeting-day"></span>
+                <span id="meeting-topic"></span>
+                <span id="awaiting-summary"></span>
+              </div>
+              <div class="meeting-title-row">
+                <h2 id="meeting-name" tabindex="-1"></h2>
+                <button id="title-edit" data-label="rename" hidden></button>
+              </div>
+              <div id="compose" role="group">
+                <button id="compose-point" data-label="addPoint"></button>
+                <button id="compose-note" data-label="meetingNote"></button>
+                <button id="compose-decision" data-label="meetingDecision"></button>
+              </div>
+              <div id="note"></div>
+              <div id="agenda-list"></div>
+              <div id="point-start"></div>
+              <div id="decision"></div>
               <div id="links">
                 <h3 data-label="linked"></h3>
                 <div id="linked-actions" class="list"></div>
               </div>
             </div>
+
             <form id="action-form" hidden>
               <h2 id="action-heading"></h2>
               <label><span data-label="task"></span><input id="task" required /></label>
@@ -204,7 +309,14 @@
                 </div>
               </div>
               <p data-label="dates"></p>
-              <button class="primary" id="save-action"></button>
+              <label id="task-destination-field" hidden
+                ><span data-label="topicDestination"></span
+                ><select id="task-destination"></select
+              ></label>
+              <div class="tools">
+                <button class="primary" id="save-action"></button
+                ><button type="button" id="dismiss-action" data-label="dismissAction" hidden></button>
+              </div>
             </form>
             <div id="action-view" hidden>
               <h2 id="action-name" tabindex="-1"></h2>
@@ -238,9 +350,18 @@
                 <dt data-label="imageDigest"></dt>
                 <dd><code id="image-hash"></code></dd>
               </dl>
+              <div id="week-edit"></div>
               <button id="source-reply" class="link"></button>
             </div>
           </article>
+        </div>
+        <div class="info">
+          <span id="mode" class="mode"></span>
+          <span id="revision"></span>
+          <span id="summary"></span
+          ><button type="button" class="link" id="version">v0.1.0-alpha.0</button>
+          <span id="status" role="status"></span>
+          <button type="button" id="upgrade" data-label="upgrade" hidden></button>
         </div>
       </main>
     </template>

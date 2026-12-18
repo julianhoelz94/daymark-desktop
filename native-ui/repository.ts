@@ -1,5 +1,8 @@
 /** @file Bind the local repository toolbar and isolate verified previews from writable views. */
 import { send, type Preview, type Workspace } from "./bridge";
+import { tabs, hasDrafts, discardTabs, disposeTabs } from "./tabs";
+import { trial } from "./trial";
+import { schedule } from "./schedule";
 import { Editor } from "./editor";
 import { click, element, run, status, workspace } from "./elements";
 import { count, dateTime, label, text, type Label } from "./labels";
@@ -52,7 +55,9 @@ export function openRepository(data: Workspace, home: () => void): void {
   const editor = new Editor(data, paint);
   /** Close the host handle before returning to the picker. */
   async function close(): Promise<void> {
+    await discardTabs(editor);
     await send({ kind: "close" });
+    disposeTabs(editor);
     home();
   }
   /**
@@ -61,6 +66,10 @@ export function openRepository(data: Workspace, home: () => void): void {
    */
   function paint(focus?: string): void {
     const first = draw(editor);
+    tabs(editor);
+    trial(editor, (next) => openRepository(next, home));
+    const active = editor.drafts.data;
+    if (active.writable && !active.trial) schedule(editor);
     click("refresh", async () => {
       await editor.drafts.refresh();
       paint();
@@ -87,10 +96,10 @@ export function openRepository(data: Workspace, home: () => void): void {
       if (result) openRepository(result, home);
     });
     element("close").onclick = () => {
-      if (editor.drafts.dirty) confirm("close", close);
+      if (hasDrafts(editor)) confirm("close", close);
       else void run(close);
     };
-    element(focus ?? first).focus();
+    (element(focus ?? first) ?? element(first))?.focus();
   }
   paint();
   if (data.safetyBackup) status(text("safety", { location: data.safetyBackup }));
@@ -98,6 +107,7 @@ export function openRepository(data: Workspace, home: () => void): void {
 
 const tableNames: Record<string, Label> = {
   topic: "topicTable",
+  trial_batch: "trialBatch",
   meeting: "meetings",
   point: "pointTable",
   reply: "replyTable",
@@ -124,7 +134,7 @@ function report(review: Preview, current?: Editor): void {
   element("repository").textContent = review.snapshot.repositoryId;
   element("location").textContent = review.location;
   element("created").textContent = dateTime(review.time);
-  element("draft-warning").hidden = !current?.drafts.dirty;
+  element("draft-warning").hidden = !(current && hasDrafts(current));
   element("records").textContent = Object.entries(review.counts)
     .map(([key, value]) => text(tableNames[key] ?? "records") + " " + value)
     .join(" · ");
@@ -181,11 +191,11 @@ export async function preview(home: () => void, current?: Editor): Promise<void>
       element(current ? "preview" : "restore").focus();
     });
     element("save-copy").onclick = () => {
-      if (current?.drafts.dirty) confirm("copy", () => restore("copy"));
+      if (current && hasDrafts(current)) confirm("copy", () => restore("copy"));
       else void run(() => restore("copy"));
     };
     element("replace").onclick = () => confirm("replace", () => restore("replace"));
-    element(focus ?? first).focus();
+    (element(focus ?? first) ?? element(first))?.focus();
   }
   paint("preview-title");
 }

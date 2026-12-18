@@ -13,4 +13,11 @@ export const operations = [
   "copy",
   "replace",
   "upgrade",
+  "tabs",
+  "addDestination",
+  "schedule",
+  "trialPreview",
+  "trialConfirm",
+  "trialCancel",
+  "trialReturn",
 ] as const;

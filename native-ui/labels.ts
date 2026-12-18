@@ -1,7 +1,34 @@
 /** @file Local English resources for the desktop shell, including all host errors. */
 
+import { agendaLabels } from "./agenda-labels";
+import { weekLabels } from "./week-labels";
+import { trialLabels } from "./trial-labels";
+import { tabsLabels } from "./tabs-labels";
+import { searchLabels } from "./search-labels";
+import { scheduleLabels } from "./schedule-labels";
 /** English is the required baseline. Never use localized labels as stored field values. */
 export const english = {
+  ...agendaLabels,
+  ...weekLabels,
+  ...trialLabels,
+  ...tabsLabels,
+  ...searchLabels,
+  ...scheduleLabels,
+  topicMore: "Show more",
+  allTopics: "All topics",
+  manageTopic: "Topic settings",
+  topicColor: "Topic color",
+  topicUp: "Move up",
+  topicDown: "Move down",
+  topicArchive: "Archive topic",
+  topicUnarchive: "Restore topic",
+  topicArchived: "{title} (archived)",
+  topicDestination: "Save in topic",
+  topicUnavailable: "This topic is archived. Restore it to add work.",
+  duplicate_topic: "That name is in use. Choose another or restore the existing topic.",
+  showWeek: "Week",
+  topicUpdate: "Save name",
+  topicEdit: "Topic name",
   brand: "Daymark",
   mode: "Local only",
   heading: "Choose a repository",
@@ -65,8 +92,8 @@ export const english = {
   dateHint: "DD.MM.YYYY",
   deadline: "Deadline",
   dates: "Both dates are optional. Moving a plan leaves its deadline unchanged.",
-  saveAction: "Save action",
-  saveTask: "Save task",
+  saveAction: "Create action",
+  saveTask: "Create task",
   planned: "Planned",
   unscheduled: "No plan",
   noDeadline: "No deadline",
