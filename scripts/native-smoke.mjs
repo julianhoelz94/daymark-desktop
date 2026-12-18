@@ -64,6 +64,22 @@ function result(line) {
 }
 
 /**
+ * Accept only known startup stages and bounded WebKit or WebView2 version strings.
+ * @param {unknown} line - Raw startup marker, never logged.
+ * @returns {string} A validated engine version for the measurements.
+ */
+function readiness(line) {
+  assert.equal(typeof line, "string", "Exited or timed out before readiness");
+  const failure = /^DAYMARK_FAILED (startup|current|fonts|controls|focus|labels|bounds|engine)$/.exec(
+    line,
+  );
+  if (failure) throw Error("Native assertion failed during " + failure[1]);
+  const marker = /^DAYMARK_READY (\d[\w.+-]{0,62}(?: (?:dev|beta|canary))?)$/.exec(line);
+  assert(marker, "Expected picker readiness and WebView version");
+  return marker[1];
+}
+
+/**
  * Require readiness, completed native UI assertions and a normal process exit, in order.
  * @param {import("node:child_process").ChildProcessWithoutNullStreams} child - Process with pipes.
  * @param {number} started - Monotonic timestamp before spawn.
@@ -75,14 +91,13 @@ function result(line) {
 export async function observe(child, started, idleMs = 2000, timeoutMs = 90000, inspect = () => {}) {
   const timeout = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
   const stdout = createInterface({ input: child.stdout });
-  const exit = once(child, "exit");
+  // A fatal startup marker can still be in the pipe when the child exits.
+  const exit = once(child, "close");
   const pipeError = once(child.stdin, "error");
   try {
     const [line] = await Promise.race([once(stdout, "line"), exit]);
     const readyMs = Math.round(performance.now() - started);
-    assert.equal(typeof line, "string", "Exited or timed out before readiness");
-    const marker = /^DAYMARK_READY (\d[\w.-]*(?: (?:dev|beta|canary))?)$/.exec(line);
-    assert(marker, "Expected picker readiness and WebView version");
+    const webview = readiness(line);
     await sleep(idleMs);
     const rootRssBytes = rootRss(child.pid);
     inspect(child.pid);
@@ -94,7 +109,7 @@ export async function observe(child, started, idleMs = 2000, timeoutMs = 90000, 
     child.stdin.end("QUIT\n");
     const [code] = await Promise.race([exit, pipeError]);
     assert.equal(code, 0, "Failed or timed out during shutdown");
-    return { webview: marker[1], readyMs, rootRssBytes, ...metrics };
+    return { webview, readyMs, rootRssBytes, ...metrics };
   } finally {
     clearTimeout(timeout);
     stdout.close();

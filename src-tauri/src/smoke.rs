@@ -27,9 +27,18 @@ fn expect_line(expected: &str) -> bool {
         && line.trim() == expected
 }
 
+/// Emit a fixed startup failure without forwarding OS or WebView diagnostics.
+fn startup_failure(window: &WebviewWindow, stage: &'static str) {
+    println!("DAYMARK_FAILED {stage}");
+    let _ = io::stdout().flush();
+    window.app_handle().exit(1);
+}
+
 /// Dispatch the real UI scenario after the runner has measured idle memory.
 fn drive(window: WebviewWindow, script: &str) {
-    let version = tauri::webview_version().unwrap_or_else(|_| "unknown".into());
+    let Ok(version) = tauri::webview_version() else {
+        return startup_failure(&window, "engine");
+    };
     println!("DAYMARK_READY {version}");
     let ok = expect_line("RUN") && window.eval(script).is_ok() && expect_line("QUIT");
     window.app_handle().exit(if ok { 0 } else { 1 });
@@ -41,7 +50,7 @@ fn changed(window: WebviewWindow, title: &str, script: &str) {
         let script = script.to_owned();
         std::thread::spawn(move || drive(window, &script));
     } else if title == "DAYMARK_FAILED" {
-        window.app_handle().exit(1);
+        startup_failure(&window, "startup");
     } else if title.len() <= 80
         && (title.starts_with("DAYMARK_FAILED ") || title.starts_with("DAYMARK_DONE "))
         && title
@@ -79,7 +88,7 @@ pub fn instrument(builder: Picker<'_>) -> Result<Picker<'_>, Box<dyn std::error:
         .initialization_script(include_str!("../../tests/support/native-flow-network.js"))
         .on_page_load(move |window, event| {
             if event.event() == PageLoadEvent::Finished && window.eval(&ready).is_err() {
-                window.app_handle().exit(1);
+                startup_failure(&window, "startup");
             }
         })
         .on_document_title_changed(move |window, title| changed(window, &title, &script)))

@@ -53,6 +53,75 @@ test("exit without a usable picker cannot pass", async () => {
   );
 });
 
+test("startup rejects unknown and oversized markers without forwarding their contents", async () => {
+  for (const line of ["DAYMARK_FAILED private", "DAYMARK_READY " + "1".repeat(90)]) {
+    await assert.rejects(
+      simulate(`console.log("${line}"); process.stdin.resume()`),
+      (error) => error.message.includes("Expected picker") && !error.message.includes(line),
+    );
+  }
+  await assert.rejects(simulate('console.log("DAYMARK_FAILED engine")'), /during engine$/);
+});
+
+test("the protocol accepts a WebKit bundle version and a WebView2 channel suffix", async () => {
+  for (const version of ["20621.1.15.11.3", "149.0.4022.80 beta"]) {
+    const sample = await simulate(run.replace("123.4.5", version) + "process.stdin.resume()");
+    assert.equal(sample.webview, version);
+  }
+});
+
+/**
+ * Run the actual readiness probe against a minimal picker with one synthetic fault.
+ * @param {string} fault - Name of the browser precondition to break.
+ * @returns {Promise<string>} The exact document title sent to the native host.
+ */
+async function pickerTitle(fault) {
+  const control = {
+    getBoundingClientRect: () => ({ top: 0, bottom: 20, height: 20, width: 40 }),
+  };
+  const nodes = {
+    "#picker": fault === "startup" ? null : { inert: fault === "timeout" },
+    "#status": control,
+    "#status.error": fault === "current" ? { textContent: "private" } : null,
+    "#mode": { textContent: fault === "labels" ? "private" : "Local only" },
+    "#create-label": { textContent: "Create repository" },
+    "#restore-label": { textContent: "Restore backup" },
+  };
+  const document = {
+    querySelector: (selector) => nodes[selector],
+    querySelectorAll: () => (fault === "controls" ? [] : [control, {}, {}]),
+    activeElement: fault === "focus" ? null : control,
+    documentElement: { lang: "en" },
+    fonts: { load: () => (fault === "fonts" ? new Promise(() => {}) : [{}]) },
+  };
+  let time = 0;
+  await runInNewContext(readFileSync("tests/support/smoke-ready.js", "utf8"), {
+    document,
+    window: {
+      daymarkRequests: () => 0,
+      __TAURI_INTERNALS__: fault === "bridge" ? undefined : { invoke: () => {} },
+    },
+    performance: { now: () => (time += 10001) },
+    setTimeout: (callback) => setTimeout(callback, 1),
+    clearTimeout,
+    innerHeight: fault === "bounds" ? 5 : 700,
+  });
+  return document.title;
+}
+
+test("only a usable picker signals readiness and every failed precondition has a safe code", async () => {
+  assert.equal(await pickerTitle("none"), "DAYMARK_READY");
+  assert.equal(await pickerTitle("timeout"), "DAYMARK_FAILED current");
+  assert.equal(await pickerTitle("bridge"), "DAYMARK_FAILED current");
+  for (const stage of ["startup", "current", "fonts", "controls", "focus", "labels", "bounds"]) {
+    const title = await pickerTitle(stage);
+    assert.equal(title, "DAYMARK_FAILED " + stage);
+    await assert.rejects(simulate(`console.log("${title}"); process.stdin.resume()`), {
+      message: "Native assertion failed during " + stage,
+    });
+  }
+});
+
 test("a startup message cannot replace a readiness signal or leak raw output", async () => {
   await assert.rejects(
     simulate('console.log("private text"); process.stdin.resume()'),
