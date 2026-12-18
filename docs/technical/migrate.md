@@ -89,6 +89,8 @@ The first approved transaction creates revision 1 in an isolated new repository 
 
 ## Three-way comparison
 
+Only an initial import receipt with an explicit `report.compare` value of `false` authorizes comparison. A reconciled file records the merged result and keeps **Last import report** available. Treating the merged result as a new baseline would misclassify the unchanged source title as a fresh edit after a pilot-only rename. The host rejects that comparison before reading the selected folder. Retry from the original pilot.
+
 Compare the immutable baseline with both a fresh proposal and committed live pilot records. Field-only edits and additions on one side survive automatically. Equal values coalesce. A changed field on both sides, unmatched competing additions under one ID or one-sided deletion requires a choice. A child present at baseline, removed in the source and renamed in the pilot yields a deletion conflict on its task. Choosing Pilot retains the renamed child. Keep its occurrence and parent edge as well. Inconsistent links prevent publication. A moved task with no matching source identity remains explicitly reviewable without guessing from its title. Pilot-only records keep their own IDs and attached bytes.
 
 The review checks undisputed topic names together, including archived topics. A pilot rename and a new folder can collide even when both inputs have distinct names. Daymark compares Unicode lowercase names after collapsing whitespace using the same rule as local edits. Disputed names are checked after choosing sides. A collision stops publication and leaves both inputs untouched. Repeat the comparison with distinct folder mappings. Matching titles never merge identities.

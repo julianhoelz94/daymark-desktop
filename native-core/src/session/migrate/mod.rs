@@ -102,9 +102,19 @@ fn unchanged(db: &mut Connection, pilot: &str, root: &Path, digest: &str) -> Res
     Ok(files)
 }
 
+/// Only an initial import represents the source before pilot edits. A reconciled
+/// file stores the combined result, so reusing it could undo a pilot-only change.
+fn pilot(db: &Connection) -> Result<Value> {
+    let receipt = publish::receipt(db)?;
+    if receipt["report"]["compare"] != false {
+        return Err("migration_baseline");
+    }
+    Ok(receipt)
+}
+
 /// Build a comparison directly from saved records, without a renderer-supplied baseline.
 fn comparison(db: &Connection, inv: &mut Inventory) -> Result<merge::Comparison> {
-    let baseline = publish::receipt(db)?;
+    let baseline = pilot(db)?;
     let records =
         serde_json::from_value(baseline["baseline"].clone()).map_err(|_| "migration_baseline")?;
     let graph = rows::read(db)?;
@@ -140,7 +150,7 @@ impl Review {
             return Err("stale_revision");
         }
         let names = if compare {
-            serde_json::from_value(publish::receipt(db)?["report"]["names"].clone())
+            serde_json::from_value(pilot(db)?["report"]["names"].clone())
                 .map_err(|_| "migration_baseline")?
         } else {
             Names::new()

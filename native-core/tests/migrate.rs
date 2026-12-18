@@ -738,3 +738,42 @@ fn cutover_checks_normalized_titles_before_and_after_choices() {
         );
     }
 }
+
+/// A second comparison against an unchanged source would undo an independent pilot rename.
+#[test]
+fn reconciled_output_keeps_its_report_without_becoming_a_pilot() {
+    let (folder, mut host, root, pilot) = fixture();
+    let meeting = uuid();
+    let note = "Daymark/雪/Review.md";
+    let source = format!("---\nid: {meeting}\n---\n# Source title");
+    put(&root, CONFIG, r#"{"taskStore":"markdown"}"#);
+    put(&root, note, &source);
+    let initial = inspect(&mut host, &root, 0, false);
+    send(&mut host, consent(&initial), Some(&pilot)).unwrap();
+    open(&mut host, &pilot, "open");
+    edit(
+        &mut host,
+        json!({"kind":"rename","meetingId":meeting,"title":"Pilot title"}),
+        1,
+    );
+    let check = inspect(&mut host, &root, 2, true);
+    let target = folder.path().join("final.daymark");
+    let report = send(&mut host, consent(&check), Some(&target)).unwrap();
+    let saved = open(&mut host, &target, "open");
+    assert_eq!(saved["meetings"][0]["title"], "Pilot title");
+    let before = fs::read(&target).unwrap();
+    let repeat = json!({"kind":"inspect","expectedRevision":1,"compare":true});
+    assert_eq!(
+        send(&mut host, repeat, Some(&root)).err(),
+        Some("migration_baseline")
+    );
+    assert_eq!(
+        send(&mut host, json!({"kind":"report"}), None).unwrap(),
+        report
+    );
+    assert_eq!(fs::read(&target).unwrap(), before);
+    assert_eq!(fs::read_to_string(root.join(note)).unwrap(), source);
+    open(&mut host, &pilot, "open");
+    let retry = inspect(&mut host, &root, 2, true);
+    assert_eq!(retry["changes"], check["changes"]);
+}

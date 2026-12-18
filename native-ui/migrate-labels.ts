@@ -75,5 +75,5 @@ export const migrateLabels = {
   migration_unsafe:
     "Choose a separate, closed local source without links or journals and a new destination outside it.",
   migration_baseline:
-    "Open the pilot created by an approved import to compare changes or read its report.",
+    "Compare changes from the original pilot. Read the last import report in the pilot or the reconciled file.",
 } as const;
