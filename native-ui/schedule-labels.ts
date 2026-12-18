@@ -1,0 +1,41 @@
+/** @file English resources for the device-local File → Backups panel. */
+
+/** Public label keys for independent destinations, retention and recovery states. */
+export const scheduleLabels = {
+  trialBatch: "Trial batches",
+  schedulesOpen: "File → Backups",
+  scheduleTitle: "Backups",
+  scheduleHelp:
+    "Daily on change by default. Keep the repository open for automatic backups, or catch up on next open. A copy on the same disk cannot cover device loss.",
+  scheduleAdd: "Add destination",
+  scheduleRefresh: "Refresh status",
+  schedulePreview: "Restore from file…",
+  scheduleEmpty: "No automatic backups. Add a local folder or removable drive.",
+  scheduleLast: "Last verified",
+  scheduleNext: "Next check",
+  scheduleNever: "No verified backup yet",
+  scheduleReady: "Nothing pending",
+  schedulePending: "Revision {number} pending",
+  scheduleWhenOpen: "At next open or within one minute while open",
+  scheduleFailed: "Latest failure · {message}",
+  scheduleManual: "Back up now",
+  scheduleRetry: "Retry pending backup",
+  scheduleRemove: "Remove destination",
+  scheduleKeep: "Stop backups and cancel pending delivery? Existing copies will stay in this folder.",
+  scheduleRemoveYes: "Stop backups here",
+  scheduleSettings: "Schedule and retention",
+  scheduleInterval: "Interval in hours",
+  scheduleDaily: "Daily",
+  scheduleWeekly: "Weekly",
+  scheduleMonthly: "Monthly",
+  scheduleSave: "Apply settings",
+  scheduleRetention:
+    "Keep one automatic version per occupied period. Reducing counts can retire older automatic versions. The newest verified backup stays protected.",
+  scheduleVersions: "Verified versions",
+  schedulePin: "Pin",
+  scheduleUnpin: "Unpin",
+  scheduleProtected: "Manual · kept",
+  scheduleVersion: "Revision {number} · {time}",
+  schedule_unavailable: "Cannot access local backup settings. Check the device's storage and try again.",
+  destination_unavailable: "Reconnect the original drive or check the folder permissions.",
+};

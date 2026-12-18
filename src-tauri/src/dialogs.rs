@@ -24,6 +24,7 @@ pub(super) fn confirm(kind: &str) -> bool {
 pub(super) fn selection(kind: &str) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new().set_title("Daymark");
     match kind {
+        "addDestination" => dialog.pick_folder(),
         "preview" => dialog
             .add_filter("Daymark", &["daymark-backup", "daymark"])
             .pick_file(),

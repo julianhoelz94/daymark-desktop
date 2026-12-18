@@ -1,6 +1,6 @@
 # Native backup and offline recovery
 
-The [recovery service](../../native-core/src/recovery/mod.rs) implements local backup, comparison, independent copy and protected publication for [#18](https://github.com/julianhoelz94/daymark-desktop/issues/18) and [#19](https://github.com/julianhoelz94/daymark-desktop/issues/19). Start with [Restore a backup offline](../user/restore-offline.md) for user steps. The [portable repository decision](portable-repository.md) describes the ownership model and longer-term compatibility rules.
+The [recovery service](../../native-core/src/recovery/mod.rs) implements local backup, comparison, independent copy and protected publication for [#18](https://github.com/julianhoelz94/daymark-desktop/issues/18) and [#19](https://github.com/julianhoelz94/daymark-desktop/issues/19). Start with [Restore a backup offline](../user/restore-offline.md) for user steps. [Scheduled backups](scheduled-backups.md) reuse this verifier for automatic local versions. The [portable repository decision](portable-repository.md) describes the ownership model and longer-term compatibility rules.
 
 ## What counts as a backup?
 
@@ -17,7 +17,7 @@ An independent copy changes the repository and history UUIDs in one transaction.
 
 ## Upgrade and explicit replacement
 
-Schema 1 supports read-only opening and a protected upgrade to schema 2. Schema 2 adds the reverse attachment index. A compatible future reader projection may be inspected, but changed writer requirements block mutations. A schema 1 independent copy still requires a separate upgrade.
+Schemas 1 and 2 support read-only opening and a protected upgrade to schema 3. Schema 2 adds the reverse attachment index. Schema 3 adds topic presentation, agenda and task fields, and a trial batch table. For a legacy file the comparison projects the exact new defaults and row-based positions, treating the missing trial table as empty. Verification hashes all actual values after migration. A compatible future reader projection may be inspected, but changed writer requirements block mutations. A legacy independent copy still requires a separate upgrade.
 
 The host requires a single bound window for either operation. Replacement additionally requires a writable owner and matching repository and history IDs. The comparison stages the selected file on the target volume. It reports added, removed and changed keys per table, including local changes. A digest over the current IDs, schema, revision and ordered record hashes binds confirmation to that review. The host revalidates both revisions before proceeding. Restoration never merges or reconciles histories.
 
