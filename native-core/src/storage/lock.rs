@@ -226,10 +226,16 @@ impl LockedFile {
     /// Revalidate the held handle against the selected name before use.
     ///
     /// # Errors
-    /// Stops on disappearance, replacement or unexplained sidecars.
+    /// Stops on disappearance, replacement, multiple names or unexplained sidecars.
     pub fn check(&self) -> Result<()> {
         self.check_source()?;
-        reject_sidecars(&self.path, &["-journal"])
+        reject_sidecars(&self.path, &["-journal"])?;
+        // SQLite locates rollback journals by path. A second hard link can hide
+        // an interrupted transaction even after the writer's OS lock is gone.
+        if !self.unique()? {
+            return Err("unsafe_path");
+        }
+        Ok(())
     }
 
     /// Even a recovery source must be in rollback mode and match the original handle.

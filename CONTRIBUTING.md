@@ -63,7 +63,7 @@ Run `npm run preview` after setup. A disposable browser session starts with an e
 4. Run `npm run format`, `npm run check:all` and the relevant E2E scenario with a second seed. Check `git diff --cached` for unexpected content. Push only after local tests pass.
 5. Open a draft PR linked to the issue. Report coverage, the hardest function and file, E2E evidence and limitations. Inspect all Actions jobs. Fix failures before merging. Confirm acceptance criteria and update the backlog.
 
-A draft receives one Linux job for the portable checks. Marking it ready starts the platform jobs. Coordinate Windows and macOS evidence through [#65](https://github.com/julianhoelz94/daymark-desktop/issues/65) before doing so. See [runner use](docs/technical/native-quality.md#runner-use).
+Pull request revisions and updates to `main` run the portable checks on Linux. Coordinate manual Windows and macOS jobs through [#65](https://github.com/julianhoelz94/daymark-desktop/issues/65). See [runner use](docs/technical/native-quality.md#runner-use).
 
 ## Calibrate the Rust checks
 

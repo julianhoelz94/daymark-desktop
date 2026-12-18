@@ -27,7 +27,7 @@ Run **`npm run check:all`** from the project root. Exit 0 means the checks avail
 
 ## Runner use
 
-A draft pull request runs one read-only Linux job on the head commit. It uses Chromium, runs the Rust calibration and checks the full portable suite. Feature branch pushes have no separate push job. The existing browser matrix, native launch, native quality and calibration jobs run when a pull request is marked ready, when an active review is updated or when a change lands on `main`. Manual workflows remain available on the default branch. The scheduled job covers browser checks. Inspect the event and the revision when comparing results.
+Pull requests run one read-only Linux job per head revision. Pushes to `main` verify the integrated revision on Linux. Each job runs the Rust calibration and the portable suite with Chromium. Feature pushes and marking a draft ready have no separate job. The browser matrix, native launch, native quality and standalone calibration workflows are available by manual dispatch. For a repeated browser check, run `npm run e2e -- --repeat-each=10` locally.
 
 Keep the desktop checks deferred until the [qualification checkpoint](https://github.com/julianhoelz94/daymark-desktop/issues/65). An omitted desktop job supplies no platform evidence. A failed Linux job must be fixed before requesting desktop review.
 

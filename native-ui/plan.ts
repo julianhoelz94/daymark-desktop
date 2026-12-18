@@ -89,12 +89,18 @@ export class Plan {
    */
   mount(occurrence: Occurrence, revision: number): void {
     const select = element<HTMLSelectElement>("move-from");
+    // Another window may have moved the draft's source. Never substitute a different day.
+    if (!select.value) {
+      const prompt = new Option(text("choosePlan"), "", true, true);
+      prompt.disabled = true;
+      select.add(prompt, 0);
+    }
     const chip = element("plan-chip");
     const target = element<HTMLButtonElement>("next-monday");
     element("plan-controls").hidden = false;
     /** Keep the drop target in sync with the selected assignment. */
     const update = () => {
-      const next = monday(select.value);
+      const next = select.value && monday(select.value);
       chip.hidden = target.hidden = !next;
       chip.textContent = text("planDrag", { day: calendarDay(select.value) });
       target.textContent = text("planMonday", { day: calendarDay(next) });

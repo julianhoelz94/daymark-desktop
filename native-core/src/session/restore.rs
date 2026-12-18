@@ -50,7 +50,6 @@ impl Sessions {
 
     /// Preview only verified records and report differences when a protected replacement is possible.
     pub(super) fn review(&mut self, label: &str, path: &Path) -> Result<Value> {
-        self.reviews.remove(label);
         let info = recovery::preview(path)?;
         let digest = token(&info)?;
         let mut snapshot = recovery::preview_records(path, &digest)?;
@@ -63,6 +62,7 @@ impl Sessions {
         if let Some(report) = self.comparison(label, path, &info, &digest)? {
             result["differences"] = report["differences"].clone();
             result["target"] = report["current"]["location"].clone();
+            result["targetRevision"] = report["current"]["revision"].clone();
             current = Some(token(&report["current"])?);
         }
         self.reviews.insert(
@@ -119,6 +119,8 @@ impl Sessions {
             let owner = self.owners.remove(&path).ok_or("no_repository")?;
             recovery::replace(owner, &review.source, &review.token, current, &backup)
         };
+        // A failed replacement leaves the preview visible. Preserve its read-only boundary.
+        let review = self.reviews.remove(label);
         self.close(label);
         let owner = Owner::open(&path)?;
         if owner.identity() != (&expected.0, &expected.1)
@@ -127,6 +129,11 @@ impl Sessions {
             return Err("identity_changed");
         }
         let mut state = self.adopt(label, owner)?;
+        if result.is_err()
+            && let Some(review) = review
+        {
+            self.reviews.insert(label.into(), review);
+        }
         result?;
         state["safetyBackup"] = json!(backup.to_string_lossy());
         Ok(state)

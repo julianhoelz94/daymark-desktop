@@ -221,3 +221,37 @@ fn switched_file_is_never_rebound() {
     assert_eq!(change(&mut host, "A", 0), Err("no_repository"));
     assert_eq!(std::fs::read(&path).unwrap(), untouched);
 }
+
+/// Only the reviewing window loses mutation authority. Compare the owner's actual head.
+#[test]
+fn preview_blocks_live_changes_until_cancel_even_after_failed_replacement() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("live.daymark");
+    let backup = dir.path().join("before.daymark-backup");
+    let unexpected = dir.path().join("unexpected.daymark-backup");
+    let mut host = Sessions::default();
+    file(&mut host, "A", "create", &path).unwrap();
+    file(&mut host, "A", "backup", &backup).unwrap();
+    host.attach("A", "B");
+    change(&mut host, "B", 0).unwrap();
+    let reviewed = file(&mut host, "A", "preview", &backup).unwrap();
+    assert_eq!(reviewed["targetRevision"], 1);
+    let unchanged = std::fs::read(&path).unwrap();
+    assert_eq!(change(&mut host, "A", 1), Err("read_only"));
+    assert_eq!(
+        file(&mut host, "A", "backup", &unexpected),
+        Err("read_only")
+    );
+    assert_eq!(install(&mut host, "A", "upgrade"), Err("read_only"));
+    assert!(file(&mut host, "A", "preview", &unexpected).is_err());
+    assert_eq!(change(&mut host, "A", 1), Err("read_only"));
+    assert_eq!(std::fs::read(&path).unwrap(), unchanged);
+    assert!(!unexpected.exists());
+    change(&mut host, "B", 1).unwrap();
+    host.close("B");
+    assert_eq!(install(&mut host, "A", "replace"), Err("target_changed"));
+    assert_eq!(change(&mut host, "A", 2), Err("read_only"));
+    host.dispatch("A", json!({"kind":"cancelPreview"}), Choice::None)
+        .unwrap();
+    assert_eq!(change(&mut host, "A", 2).unwrap()["revision"], 3);
+}

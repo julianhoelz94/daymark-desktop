@@ -177,11 +177,11 @@ fn hard_linked_original_cannot_leave_behind_a_stale_writable_fork() {
     let backup = dir.path().join("checked.daymark-backup");
     let pin = dir.path().join("protected.daymark-backup");
     drop(Owner::create(&path).unwrap());
-    fs::hard_link(&path, &alias).unwrap();
     let mut owner = Owner::open(&path).unwrap();
     let db = owner.connection(false).unwrap();
     let selected = recovery::snapshot(db, &backup).unwrap();
     let comparison = recovery::compare(db, &backup, token(&selected)).unwrap();
+    fs::hard_link(&path, &alias).unwrap();
     let result = recovery::replace(
         owner,
         &backup,

@@ -71,6 +71,7 @@ export const english = {
   unscheduled: "No plan",
   noDeadline: "No deadline",
   moveFrom: "Move from",
+  choosePlan: "Choose a planned day",
   moveTo: "Move to",
   move: "Move plan",
   source: "Go to original reply",

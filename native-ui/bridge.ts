@@ -20,6 +20,7 @@ export interface Preview {
   location: string;
   time: number | null;
   target?: string;
+  targetRevision?: number;
   differences?: { table: string; added: number; removed: number; changed: number }[];
 }
 

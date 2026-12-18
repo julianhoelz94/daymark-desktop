@@ -183,6 +183,15 @@ impl Sessions {
         choice: Choice<'_>,
     ) -> Result<Value> {
         let kind = operation(&request)?;
+        // A preview owns no editor authority, even when the underlying owner is writable.
+        if self.reviews.contains_key(label)
+            && !matches!(
+                kind,
+                "preview" | "cancelPreview" | "copy" | "replace" | "close" | "current"
+            )
+        {
+            return Err("read_only");
+        }
         match (kind, choice) {
             ("current", _) if self.windows.contains_key(label) => self.read(label),
             ("execute", _) => self.command(label, request["command"].take()),

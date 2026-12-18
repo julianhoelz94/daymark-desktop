@@ -246,26 +246,39 @@ fn process_exit_releases_the_single_lease() {
     let path = dir.path().join("single.daymark");
     child(&path, "committed");
     let alias = dir.path().join("alias.daymark");
-    fs::hard_link(&path, &alias).unwrap();
     let mut owner = Owner::open(&path).unwrap();
     assert_eq!(topics(&mut owner), 1);
+    fs::hard_link(&path, &alias).unwrap();
+    assert_eq!(owner.connection(true).err(), Some("unsafe_path"));
+    assert_eq!(owner.connection(false).err(), Some("unsafe_path"));
     child(&alias, "contender");
     assert_eq!(Owner::open(&path).err(), Some("locked"));
     assert_eq!(Owner::open(&alias).err(), Some("locked"));
-    let lease = owner.into_lock().unwrap();
-    assert_eq!(lease.path(), path.canonicalize().unwrap());
-    assert!(!lease.unique().unwrap());
-    assert_eq!(Owner::open(&alias).err(), Some("locked"));
-    drop(lease);
+    assert_eq!(owner.into_lock().err(), Some("unsafe_path"));
+    refuses(&path, "unsafe_path");
+    refuses(&alias, "unsafe_path");
     fs::remove_file(&alias).unwrap();
-    assert!(
-        Owner::open(&path)
-            .unwrap()
-            .into_lock()
-            .unwrap()
-            .unique()
-            .unwrap()
-    );
+    let lease = Owner::open(&path).unwrap().into_lock().unwrap();
+    assert_eq!(lease.path(), path.canonicalize().unwrap());
+    assert!(lease.unique().unwrap());
+    assert_eq!(Owner::open(&path).err(), Some("locked"));
+}
+
+/// Opening a second name must never bypass the original name's hot journal.
+#[test]
+fn hard_link_cannot_conceal_an_interrupted_save() {
+    let dir = tempdir().unwrap();
+    let source = dir.path().join("source.daymark");
+    let alias = dir.path().join("alias.daymark");
+    let journal = dir.path().join("source.daymark-journal");
+    child(&source, "dirty");
+    let before = fs::read(&journal).unwrap();
+    fs::hard_link(&source, &alias).unwrap();
+    refuses(&alias, "unsafe_path");
+    assert_eq!(Owner::preview(&alias).err(), Some("unsafe_path"));
+    assert_eq!(daymark_core::recovery::preview(&alias), Err("unsafe_path"));
+    refuses(&source, "interrupted");
+    assert_eq!(fs::read(&journal).unwrap(), before);
 }
 
 /// A preview or detected copy cannot silently upgrade the user's repository.

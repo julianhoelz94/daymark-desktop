@@ -128,14 +128,15 @@ function report(review: Preview, current?: Editor): void {
   element("records").textContent = Object.entries(review.counts)
     .map(([key, value]) => text(tableNames[key] ?? "records") + " " + value)
     .join(" · ");
-  for (const node of document.querySelectorAll<HTMLElement>(".replacement"))
-    node.hidden = !current || !review.differences;
-  if (current && review.differences) {
+  const { differences, targetRevision } = review;
+  const canReplace = current && differences && targetRevision !== undefined;
+  for (const node of document.querySelectorAll<HTMLElement>(".replacement")) node.hidden = !canReplace;
+  if (canReplace) {
     const target = current.drafts.data;
     element("target").textContent =
-      (review.target ?? target.fileName) + " · " + text("revision", { number: target.revision });
+      (review.target ?? target.fileName) + " · " + text("revision", { number: targetRevision });
     element("differences").hidden = false;
-    for (const delta of review.differences) {
+    for (const delta of differences) {
       const item = document.createElement("li");
       item.textContent = text("changeSummary", {
         ...delta,

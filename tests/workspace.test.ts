@@ -51,6 +51,7 @@ const preview: Preview = {
   time: null,
   counts: { meeting: 2, task: 1 },
   target: "Studio/Cove.daymark",
+  targetRevision: 7,
   differences: [{ table: "task", added: 1, removed: 0, changed: 0 }],
 };
 
@@ -222,6 +223,41 @@ it("retains a stale draft when another window commits first and never submits it
   expect(last().command.mutationId).not.toEqual(original.mutationId);
 });
 
+it("keeps a move draft usable when another window changes the source day", async () => {
+  await launch(linked);
+  element("actions").querySelector("button")!.click();
+  edit("move-to", "06.01.2032");
+  const updated = {
+    ...linked,
+    revision: 5,
+    occurrences: [{ ...linked.occurrences[0], planned: ["2032-01-05"] }],
+  };
+  invoke.mockRejectedValueOnce("stale_revision").mockResolvedValueOnce(updated);
+  await click("move");
+  expect(element("status").textContent).toContain("Another window");
+  expect(element("planned-days").textContent).toBe("05.01.2032");
+  expect(element<HTMLInputElement>("move-to").value).toBe("06.01.2032");
+  expect(element("next-monday").hidden).toBe(true);
+  await click("move");
+  expect(document.activeElement).toBe(element("move-from"));
+  expect(invoke).toHaveBeenCalledTimes(3);
+  await click("refresh", updated);
+  expect(last().command.kind).toBe("read");
+  edit("move-from", "2032-01-05");
+  element("move-from").dispatchEvent(new Event("change"));
+  expect(element("next-monday").textContent).toContain("12.01.2032");
+  await click("move", {
+    ...updated,
+    revision: 6,
+    occurrences: [{ ...updated.occurrences[0], planned: ["2032-01-06"] }],
+  });
+  expect(last().command).toMatchObject({
+    expectedRevision: 5,
+    from: "2032-01-05",
+    to: "2032-01-06",
+  });
+});
+
 it("offers standalone tasks without a plan, deadline or meeting link and switches topics by identity", async () => {
   await launch({ ...topic, topics: [...topic.topics, { id: "another", title: "Studio" }] });
   const select = element<HTMLSelectElement>("topics");
@@ -259,7 +295,7 @@ it("reopens a bound workspace, saves a verified backup and keeps drafts on previ
   await click("preview", preview);
   expect(element("mode").textContent).toBe("Read only");
   expect(element("topic-form").hidden).toBe(true);
-  expect(element("target").textContent).toContain("Studio/Cove.daymark");
+  expect(element("target").textContent).toBe("Studio/Cove.daymark · Revision 7");
   expect(element("changes").textContent).toContain("1 added");
   element("actions").querySelector("button")!.click();
   expect(element("move-form").hidden).toBe(true);
@@ -291,6 +327,9 @@ it("allows startup cancellation and an independent restore without a live target
 
 it("confirms replacement separately and reports the protective backup", async () => {
   await launch(topic);
+  await click("preview", { ...preview, targetRevision: undefined });
+  expect(element("replace").hidden).toBe(true);
+  await click("cancel-preview");
   await click("preview", preview);
   await click("replace");
   expect(last().kind).toBe("preview");
