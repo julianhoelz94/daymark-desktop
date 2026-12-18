@@ -13,17 +13,22 @@
   left: 0.72rem;
   stroke: #b6c8da;
 }
-#search-shortcut {
+#sidebar #search-shortcut {
   position: absolute;
-  right: 0.75rem;
-  top: 0.7rem;
-  color: #b0c1d3;
+  right: 0.42rem;
+  top: 0.39rem;
+  background: #d3ebff12;
+  border: 1px solid #d3ebff29;
+  padding: 0.2rem 0.32rem;
+  min-height: 0;
+  width: auto;
+  border-radius: 4px;
   font: 520 0.68rem/1.35 var(--sans);
-  pointer-events: none;
+  color: #d9e7f6;
 }
 #search-panel:not(:focus-within):has(#search-query:placeholder-shown):not(:has(:checked)) #search-filter,
-#search-panel:focus-within kbd,
-#search-query:not(:placeholder-shown) ~ kbd {
+#search-query:focus ~ #search-shortcut,
+#search-query:not(:placeholder-shown) ~ #search-shortcut {
   display: none;
 }
 @container (width < 74em) {

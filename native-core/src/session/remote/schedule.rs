@@ -89,7 +89,7 @@ impl Sessions {
         for owner in self
             .owners
             .values_mut()
-            .filter(|o| o.writable() && o.schema_version() == 4)
+            .filter(|o| o.writable() && o.schema_version() == crate::storage::LATEST as u32)
         {
             for provider in [Provider::Dav, Provider::Drive] {
                 let dir = provider.path(root, owner.identity().0);

@@ -187,7 +187,7 @@ fn review(db: &Transaction<'_>, source: &Change, others: &[String]) -> Result<Ca
         .rev()
         .filter(|c| others.contains(&c.id))
     {
-        if structural(db, local, source)? {
+        if structural(db, local, source)? || cleanup::competing_filing(db, local, source)? {
             rows.extend(local.rows.iter().rev().map(Row::inverse));
         }
     }

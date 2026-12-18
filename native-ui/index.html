@@ -193,6 +193,7 @@
             </div>
             <div class="rail-scroll">
               <div id="feature-tools"></div>
+              <div id="inbox-slot" data-preserve-draft></div>
               <div id="search-panel" role="search">
                 <label for="search-query"
                   ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -201,14 +202,19 @@
                 ></label>
                 <input
                   id="search-query"
-                  aria-keyshortcuts="Control+k Meta+k"
                   type="search"
                   autocomplete="off"
                   spellcheck="false"
                   aria-controls="search-results"
                   aria-describedby="search-message"
                 />
-                <kbd id="search-shortcut" aria-hidden="true"></kbd
+                <button
+                  type="button"
+                  id="search-shortcut"
+                  data-preserve-draft
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="Control+k Meta+k"
+                ></button
                 ><label id="search-filter">
                   <input id="search-archive" type="checkbox" />
                   <span data-label="searchArchive"></span>

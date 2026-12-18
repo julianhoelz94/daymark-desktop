@@ -109,6 +109,7 @@ export function openRepository(data: Workspace, home: () => void): void {
 
 const tableNames: Record<string, Label> = {
   topic: "topicTable",
+  inbox: "table_inbox",
   agenda_template: "table_agenda_template",
   point_template: "table_point_template",
   point_origin: "table_point_origin",

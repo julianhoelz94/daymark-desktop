@@ -1,4 +1,5 @@
 /** @file A Monday-first planning board for one topic or the combined view. */
+import { mentionText } from "./mention-data";
 import type { Editor } from "./editor";
 import { isoDay } from "./date-field";
 import { element } from "./elements";
@@ -59,9 +60,12 @@ function tile(editor: Editor, card: Card): HTMLElement {
   const owner = node("small", topic.title, "week-topic");
   owner.dataset.topic = topic.id;
   tint(item, topic);
-  const title = button(task.title, () => open(editor, card));
+  const title = button(mentionText(editor.drafts.data, task.title), () => open(editor, card));
   title.className = "week-title";
-  title.setAttribute("aria-label", text("weekEdit", { title: task.title }));
+  title.setAttribute(
+    "aria-label",
+    text("weekEdit", { title: mentionText(editor.drafts.data, task.title) }),
+  );
   const roles = node("div", "", "week-roles");
   if (card.planned) roles.append(node("span", text("planned"), card.due ? "week-plan" : "sr-only"));
   if (card.due) {
@@ -141,7 +145,11 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
   pick.append(glyph(calendar), node("span", kind, card.planned ? "sr-only" : ""));
   pick.setAttribute(
     "aria-label",
-    text("weekPick", { action: kind, title: card.task.title, day: calendarDay(card.day) }) + deadline,
+    text("weekPick", {
+      action: kind,
+      title: mentionText(editor.drafts.data, card.task.title),
+      day: calendarDay(card.day),
+    }) + deadline,
   );
   const bar = node("div", "", "week-card-controls");
   item.append(bar);
@@ -189,7 +197,9 @@ function completion(editor: Editor, card: Card): HTMLButtonElement {
   const { occurrence, task } = card;
   const done = (occurrence.status ?? task.status) === "completed";
   const id = "week-complete-" + occurrence.id + "-" + card.day;
-  const label = text(done ? "weekReopen" : "weekMarkDone", { title: task.title });
+  const label = text(done ? "weekReopen" : "weekMarkDone", {
+    title: mentionText(editor.drafts.data, task.title),
+  });
   const toggle = button(label, () => setStatus(editor, occurrence, done ? "todo" : "completed", id), id);
   toggle.className = "week-complete";
   toggle.setAttribute("aria-pressed", String(done));
@@ -215,7 +225,7 @@ function unscheduled(editor: Editor, items: WeekItem[]): void {
     control.dataset.occurrence = item.occurrence.id;
     tint(control, item.topic);
     control.append(
-      node("span", item.task.title, "week-loose-title"),
+      node("span", mentionText(editor.drafts.data, item.task.title), "week-loose-title"),
       node("span", item.topic.title, "week-topic"),
       glyph(calendar),
     );

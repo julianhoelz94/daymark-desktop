@@ -159,7 +159,7 @@ export function healthPicker(): void {
  * @param editor - Active document.
  */
 export function mount(editor: Editor): void {
-  if (editor.drafts.data.schemaVersion !== 4 || !editor.drafts.data.writable) return;
+  if (editor.drafts.data.schemaVersion !== 5 || !editor.drafts.data.writable) return;
   const button = command(text("healthOpen"), () =>
     clean(editor, () => inspect(editor.drafts.data.revision)),
   );

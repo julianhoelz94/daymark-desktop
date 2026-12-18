@@ -1,4 +1,5 @@
 /** @file Show one topic or the combined view without changing record ownership. */
+import { mentionText } from "./mention-data";
 import type { Workspace } from "./bridge";
 import type { Editor } from "./editor";
 import { click, element, run } from "./elements";
@@ -149,7 +150,7 @@ function entry(
 ): void {
   const button = document.createElement("button");
   button.dataset.id = row.id;
-  button.textContent = row.title;
+  button.textContent = mentionText(editor.drafts.data, row.title);
   if (view === "meeting") button.prepend(glyph("M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6m-6 4h4"));
   if (row.id === editor.selected) button.setAttribute("aria-current", "true");
   if (editor.topic === "*") {

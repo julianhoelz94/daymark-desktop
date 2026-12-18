@@ -253,7 +253,7 @@ export function mount(editor: Editor): void {
   window.removeEventListener("focus", refocus);
   window.removeEventListener("daymark-sync-changed", refocus);
   const data = editor.drafts.data;
-  if (!data.writable || data.schemaVersion !== 4) return;
+  if (!data.writable || data.schemaVersion !== 5) return;
   /** Open the same center from the file menu and the rail. */
   const show = (): void => {
     void run(() => openCenter(editor));

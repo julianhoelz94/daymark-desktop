@@ -1,4 +1,5 @@
 /** @file Bind the window sidebar without losing the current document or search index. */
+import { bindCommands } from "./commands";
 import type { Editor } from "./editor";
 import { element } from "./elements";
 import { count, text } from "./labels";
@@ -84,18 +85,10 @@ export class Sidebar {
     }
     collapse(!empty && (this.collapsed || overlay));
     toggle.onclick = () => collapse(!sidebar.hidden);
-    sidebar.closest("main")!.onkeydown = (event) => {
-      if (
-        !(event.metaKey || event.ctrlKey) ||
-        event.key.toLowerCase() !== "k" ||
-        event.altKey ||
-        event.shiftKey
-      )
-        return;
-      event.preventDefault();
+    bindCommands(editor, sidebar.closest("main")!, () => {
       collapse(false);
       box.focus();
       box.select();
-    };
+    });
   }
 }

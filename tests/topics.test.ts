@@ -186,11 +186,17 @@ it("uses quick find to reveal the sidebar without replacing the open week", asyn
   expect(press("k", {})).toBe(true);
   expect(element("sidebar").hidden).toBe(true);
   expect(press("K", { ctrlKey: true })).toBe(false);
+  expect(document.activeElement).toBe(element("command-query"));
+  expect(element("sidebar").hidden).toBe(true);
+  edit("command-query", "Find in the sidebar");
+  element("command-query").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   expect(element("toggle-sidebar").getAttribute("aria-expanded")).toBe("true");
   expect(document.activeElement).toBe(element("search-query"));
   element("toggle-sidebar").click();
   expect(press("k", { metaKey: true })).toBe(false);
-  expect(element("sidebar").hidden).toBe(false);
+  expect(document.activeElement).toBe(element("command-query"));
+  element("command-query").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(element("sidebar").hidden).toBe(true);
   expect(target.isConnected).toBe(true);
 });
 

@@ -4,6 +4,38 @@ use std::fs;
 use tempfile::tempdir;
 use uuid::Uuid;
 
+/// An external writer can change the safety copy while the replacement is being flushed.
+#[test]
+fn staged_upgrade_refuses_a_changed_pin_before_rename() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("old.daymark");
+    let keys =
+        Keys::provision(&dir.path().join("regular"), &dir.path().join("spare"), None).unwrap();
+    let mut db = rusqlite::Connection::open_in_memory().unwrap();
+    crate::storage::initialize_v4(&mut db).unwrap();
+    let original = keys
+        .encrypt(&super::image::serialize(&mut db).unwrap())
+        .unwrap();
+    fs::write(&path, &original).unwrap();
+    let mut owner = Owner::unlock(&path, keys.clone()).unwrap();
+    let pin = owner
+        .pin_protected(&dir.path().join("safety.daymark"))
+        .unwrap();
+    crate::storage::upgrade(&mut db).unwrap();
+    let upgraded = keys
+        .encrypt(&super::image::serialize(&mut db).unwrap())
+        .unwrap();
+    let stage = super::stage(&path, &upgraded).unwrap();
+    // Even a valid ciphertext with a different schema is not the pinned generation.
+    fs::write(pin.path(), &upgraded).unwrap();
+    assert!(matches!(
+        owner.replace_staged(stage, Some(&pin)),
+        Err("backup_failed")
+    ));
+    assert_eq!(fs::read(path).unwrap(), original);
+    assert!(owner.can_upgrade());
+}
+
 /// A foreign change detected between commit and publication must not escape in a later read.
 #[test]
 fn rejected_publication_reverts_the_entire_in_memory_database() {

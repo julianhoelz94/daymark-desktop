@@ -66,7 +66,7 @@ pub(super) fn task(db: &Transaction<'_>, topic: &str, action: &Action<'_>) -> Re
 }
 
 /// Persist one relationship for navigation in both directions.
-fn link(
+pub(super) fn link(
     db: &Transaction<'_>,
     kind: &str,
     task: &str,
@@ -114,7 +114,7 @@ fn discussion(
 }
 
 /// Validate external references before creating notes, agenda links and optional new work.
-fn capture(
+pub(super) fn capture(
     db: &Transaction<'_>,
     topic: &str,
     title: &str,

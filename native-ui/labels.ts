@@ -1,5 +1,9 @@
 /** @file Local English resources for the desktop shell, including all host errors. */
 
+import { inboxLabels } from "./inbox-labels";
+import { layoutLabels } from "./layout-labels";
+import { mentionLabels } from "./mention-labels";
+import { commandLabels } from "./command-labels";
 import { healthLabels } from "./health-labels";
 import { migrateLabels } from "./migrate-labels";
 import { reconcileLabels } from "./reconcile-labels";
@@ -23,6 +27,10 @@ import { searchLabels } from "./search-labels";
 import { scheduleLabels } from "./schedule-labels";
 /** English is the required baseline. Never use localized labels as stored field values. */
 export const english = {
+  ...inboxLabels,
+  ...layoutLabels,
+  ...mentionLabels,
+  ...commandLabels,
   ...viewsLabels,
   ...healthLabels,
   ...migrateLabels,

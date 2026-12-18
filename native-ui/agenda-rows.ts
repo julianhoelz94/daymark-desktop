@@ -1,4 +1,5 @@
 /** @file Ordered questions, their replies and cross-topic references in a saved meeting. */
+import { mentionText } from "./mention-data";
 import type { Workspace } from "./bridge";
 import { protectReply } from "./orphan";
 import { icon } from "./symbol";
@@ -187,7 +188,7 @@ function references(editor: Editor, row: HTMLElement, point: Point): void {
     const button = control(row, "discuss-" + point.id + "-" + task.id, "task", () =>
       editor.openRecord("action", task.id),
     );
-    button.textContent = task.title;
+    button.textContent = mentionText(data, task.title);
     button.className = "link";
   }
 }

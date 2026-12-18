@@ -8,7 +8,7 @@ import { mount, protectionPicker } from "../native-ui/protection";
 const invoke = vi.fn();
 const bind = vi.fn();
 const paint = vi.fn();
-const sample = { schemaVersion: 4, writable: true, revision: 7, protected: true, hasKeys: true };
+const sample = { schemaVersion: 5, writable: true, revision: 7, protected: true, hasKeys: true };
 beforeEach(() => {
   vi.resetAllMocks();
   document.body.innerHTML =
@@ -108,9 +108,9 @@ it("retains drafts and omits unsupported owners", () => {
   app.drafts.data.writable = false;
   mount(app);
   app.drafts.data.writable = true;
-  app.drafts.data.schemaVersion = 3;
-  mount(app);
   app.drafts.data.schemaVersion = 4;
+  mount(app);
+  app.drafts.data.schemaVersion = 5;
   app.drafts.data.protected = undefined;
   mount(app);
   expect(document.querySelector("#protection-manage")).toBeNull();

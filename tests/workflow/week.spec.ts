@@ -87,6 +87,9 @@ test("Friday moves to Monday and both plans survive a restart in a different tim
     });
     await host.attach(second);
     await second.locator("#open").click();
+    // Reopen the saved week first, then verify the same task through its detail view.
+    expect(await verify(second)).toBe(id);
+    await second.locator("#week-back").click();
     await expect(second.locator("#planned-days")).toHaveText("30.03.2026, 31.03.2026");
     await expect(second.locator("#due-date")).toHaveText("02.04.2026");
     await second.locator("#week-show").click();

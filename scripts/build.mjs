@@ -39,6 +39,10 @@ const styles = [
   "health",
   "migrate",
   "connect",
+  "commands",
+  "mention",
+  "layout",
+  "inbox",
 ];
 
 /**

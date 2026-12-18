@@ -264,7 +264,10 @@ async function changeMonth(page: Page) {
   await expect(page.locator("#sidebar")).toBeHidden();
   expect((await grid.boundingBox())!.width).toBeGreaterThan(width + 190);
   await page.keyboard.press("Control+k");
-  await expect(page.locator("#search-query")).toBeFocused();
+  await expect(page.locator("#command-query")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#sidebar")).toBeHidden();
+  await expect(page.locator("#toggle-sidebar")).toBeFocused();
   await page.locator("#tabs .tab-title").first().click();
   await expect(page.locator("#meeting-name")).toHaveText(meetingTitle);
   await expect(page.locator("#decision-body")).toHaveText(decision);

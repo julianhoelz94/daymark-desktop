@@ -1,5 +1,9 @@
 //! Scope every view, checkpoint and change notification to the invoking window's file.
 mod checkpoint;
+mod device;
+mod layout;
+mod metadata;
+mod presets;
 
 use super::Sessions;
 use crate::{DbResult, Result};
@@ -19,8 +23,19 @@ pub(super) struct Tabs {
     incoming: HashMap<String, Vec<Value>>,
     /// The window from which a tab was originally detached.
     parents: HashMap<String, String>,
+    /// Only the first window opened on a file controls its layout.
+    primary: HashSet<String>,
     /// Recover abandoned drafts just once per window binding.
     started: HashSet<String>,
+}
+
+/// A single damaged checkpoint must never eclipse independently recoverable views.
+#[derive(Default)]
+struct Recovery {
+    /// Validated drafts leased to this window.
+    views: Vec<Value>,
+    /// Unclaimed slots reserved for inspection. Never disclose their paths to the renderer.
+    damaged: Vec<PathBuf>,
 }
 
 /// The UI can request only changes within its current host binding.
@@ -31,6 +46,35 @@ enum Edit {
     Check {
         /// Last acknowledged head.
         revision: u64,
+    },
+    /// Save a navigation-only arrangement for the primary window.
+    Layout {
+        /// Ordered tab identities, selection, split and pins.
+        layout: Value,
+    },
+    /// List this primary window's saved workspace names.
+    Presets {},
+    /// Save a new named arrangement or update the exact matching label.
+    SavePreset {
+        /// Device-only display label, never a path.
+        name: String,
+        /// Same navigation-only contract as the automatic layout.
+        layout: Value,
+    },
+    /// Retrieve a saved layout without changing any checkpoints.
+    LoadPreset {
+        /// Exact saved label.
+        name: String,
+    },
+    /// Remove one saved arrangement, retaining any open editors and their drafts.
+    DeletePreset {
+        /// Exact saved label.
+        name: String,
+    },
+    /// Read or change one whitelisted, account-independent keyboard preference.
+    Shortcut {
+        /// Omit the selection for a read.
+        value: Option<String>,
     },
     /// Publish one tab's current draft after input settles.
     Save {
@@ -66,7 +110,12 @@ impl Tabs {
     fn authorized(&self, label: &str, path: &Path) -> Result<()> {
         match self.held.get(path) {
             Some(known) if known == label => Ok(()),
-            None if !path.try_exists().map_err(|_| "storage_error")? => Ok(()),
+            None if path
+                .symlink_metadata()
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) =>
+            {
+                Ok(())
+            }
             _ => Err("repository_busy"),
         }
     }
@@ -77,16 +126,23 @@ impl Tabs {
         label: &str,
         folder: &Path,
         keys: Option<&crate::storage::Keys>,
-    ) -> Result<Vec<Value>> {
+    ) -> Result<Recovery> {
+        let mut recovered = Recovery::default();
         if self.started.contains(label) {
-            return Ok(Vec::new());
+            return Ok(recovered);
         }
-        let mut recovered = Vec::new();
         let mut files = Vec::new();
         for path in checkpoint::files(folder)? {
-            if !self.held.contains_key(&path) {
-                recovered.push(checkpoint::read(folder, &path, keys)?);
-                files.push(path);
+            if self.held.contains_key(&path) {
+                continue;
+            }
+            match checkpoint::read(folder, &path, keys) {
+                Ok(view) => {
+                    recovered.views.push(view);
+                    files.push(path);
+                }
+                Err("draft_damaged") => recovered.damaged.push(path),
+                Err(error) => return Err(error),
             }
         }
         for file in files {
@@ -125,6 +181,7 @@ impl Sessions {
             .retain(|child, parent| child != label && parent != label);
         self.tabs.incoming.remove(label);
         self.tabs.started.remove(label);
+        self.tabs.primary.remove(label);
     }
 
     /// Resolve scope from a trusted binding, including its canonical location.
@@ -194,6 +251,30 @@ impl Sessions {
             .filter(|parent| self.windows.get(*parent) == self.windows.get(label))
     }
 
+    /// Never replay a primary layout into a second live window or detached recipient.
+    fn first_window(&self, label: &str) -> bool {
+        let path = self.windows.get(label);
+        !self.tabs.parents.contains_key(label)
+            && !self
+                .tabs
+                .started
+                .iter()
+                .any(|other| self.windows.get(other) == path)
+    }
+
+    /// The shortcut is device-wide and contains no IDs or repository-derived data.
+    fn shortcut(&mut self, label: &str, value: Option<String>) -> Result<Value> {
+        if !self.owner(label)?.writable() {
+            return Err("read_only");
+        }
+        let root = self.tabs.folder.as_deref().ok_or("host_unavailable")?;
+        if let Some(value) = value {
+            device::set_shortcut(root, &value)?;
+            return Ok(Value::Null);
+        }
+        Ok(json!(device::get_shortcut(root)))
+    }
+
     /// Read the head first. A full snapshot crosses the bridge only after a newer commit.
     fn poll_tabs(&mut self, label: &str, folder: &Path, revision: u64) -> Result<Value> {
         let db = self.owner(label)?.connection(false)?;
@@ -206,11 +287,21 @@ impl Sessions {
             Value::Null
         };
         let keys = self.draft_keys(label)?;
+        let primary = self.first_window(label) && self.owner(label)?.writable();
         let recovered = self.tabs.recover(label, folder, keys.as_ref())?;
         let incoming = self.tabs.incoming.remove(label).unwrap_or_default();
-        Ok(
-            json!({"current":current,"recovered":recovered,"incoming":incoming,"returning":self.parent(label).is_some()}),
-        )
+        let mut response = json!({"current":current,"recovered":recovered.views,"incoming":incoming,"returning":self.parent(label).is_some()});
+        if !recovered.damaged.is_empty() {
+            response["draftDamaged"] = json!(true);
+        }
+        if primary {
+            self.tabs.primary.insert(label.into());
+            layout::resume(folder, keys.as_ref(), &mut response, &recovered.damaged);
+        }
+        if let Some(shortcut) = self.tabs.folder.as_deref().and_then(device::get_shortcut) {
+            response["shortcut"] = json!(shortcut);
+        }
+        Ok(response)
     }
 
     /// Protected repositories also seal the separate, device-local draft store.
@@ -227,6 +318,19 @@ impl Sessions {
         let folder = self.tab_folder(label)?;
         match edit(value)? {
             Edit::Check { revision } => return self.poll_tabs(label, &folder, revision),
+            Edit::Shortcut { value } => return self.shortcut(label, value),
+            action @ (Edit::Presets {}
+            | Edit::SavePreset { .. }
+            | Edit::LoadPreset { .. }
+            | Edit::DeletePreset { .. }) => {
+                return self.presets(label, &folder, action);
+            }
+            Edit::Layout { layout } => {
+                if !self.tabs.primary.contains(label) {
+                    return Err("repository_busy");
+                }
+                layout::save(&folder, &layout, self.draft_keys(label)?.as_ref())?;
+            }
             Edit::Save { view } => {
                 let path = checkpoint::validate(&folder, &view)?;
                 self.tabs.authorized(label, &path)?;

@@ -66,6 +66,8 @@ pub(super) fn finish(app: &AppHandle, label: &str, action: &str) -> Result<()> {
 
 /// A native close may arrive during a transaction, dialog, text composition or a scheduled backup.
 pub(super) fn event(window: &Window, event: &WindowEvent) {
+    #[cfg(not(feature = "smoke"))]
+    super::capture::observe(window, event);
     let activity = window.state::<Mutex<Activity>>();
     let Ok(mut state) = activity.lock() else {
         return;

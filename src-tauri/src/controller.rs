@@ -1,6 +1,10 @@
 //! Restrict each local document to its own host-side session. Never block the UI event loop.
 
+#[cfg(not(feature = "smoke"))]
+mod capture;
 mod lifecycle;
+#[cfg(not(feature = "smoke"))]
+mod screens;
 mod transfer;
 pub(crate) use lifecycle::on_run_event;
 
@@ -71,14 +75,33 @@ fn recover(window: &WebviewWindow, source: &std::path::Path, request: Value) -> 
     sessions(window.app_handle())?.dispatch(window.label(), request, Choice::File(&destination))
 }
 
+/// Handle local tab commands only from a live window. The smoke build never claims OS shortcuts.
+fn tab_action(window: &WebviewWindow, request: Value) -> Result<Value> {
+    let app = window.app_handle();
+    if app.get_webview_window(window.label()).is_none() {
+        return Err("host_unavailable");
+    }
+    if request["edit"]["kind"] == "detach" {
+        return second_window(window, Some(&request["edit"]));
+    }
+    #[cfg(feature = "smoke")]
+    {
+        sessions(app)?.dispatch(window.label(), request, Choice::None)
+    }
+    #[cfg(not(feature = "smoke"))]
+    {
+        capture::tabs(window, request)
+    }
+}
+
 /// Resolve dialog authority on the worker before entering the short-lived registry lock.
 fn route(window: WebviewWindow, request: Value) -> Result<Value> {
     let kind = operation(&request)?;
     if kind == "newWindow" {
         return second_window(&window, None);
     }
-    if kind == "tabs" && request["edit"]["kind"] == "detach" {
-        return second_window(&window, Some(&request["edit"]));
+    if kind == "tabs" {
+        return tab_action(&window, request);
     }
     let secure = sessions(window.app_handle())?.protected(window.label());
     if secure && kind == "saveResource" && !dialogs::confirm("readable") {
@@ -143,6 +166,8 @@ pub(super) async fn daymark(window: WebviewWindow, request: Value) -> Result<Val
 
 /// Install only the local entry point and clean up bindings on native window destruction.
 pub(super) fn install(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    #[cfg(not(feature = "smoke"))]
+    let builder = builder.manage(capture::Capture::default());
     builder
         .manage(Registry::default())
         .manage(Mutex::new(lifecycle::Activity::default()))
@@ -168,10 +193,15 @@ pub(super) fn configure(app: &tauri::App) -> std::result::Result<(), Box<dyn std
     {
         let handle = app.handle().clone();
         std::thread::spawn(move || {
+            let mut last_backup_check = std::time::Instant::now();
             loop {
-                std::thread::sleep(std::time::Duration::from_secs(60));
-                if let Ok(mut registry) = sessions(&handle) {
-                    registry.tick_schedules();
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                screens::check(&handle);
+                if last_backup_check.elapsed().as_secs() >= 60 {
+                    last_backup_check = std::time::Instant::now();
+                    if let Ok(mut registry) = sessions(&handle) {
+                        registry.tick_schedules();
+                    }
                 }
             }
         });

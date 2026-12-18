@@ -32,6 +32,7 @@ const TABLES: &[&str] = &[
     "goal_task",
     "task_estimate",
     "recycle_policy",
+    "inbox",
 ];
 /// Full fields for each stable record ID.
 pub(super) type Records = BTreeMap<String, Value>;
@@ -115,7 +116,11 @@ fn prune(db: &Connection, rows: &mut Records) -> Result<()> {
     }
     loop {
         let size = rows.len();
-        rows.retain(|_, row| {
+        rows.retain(|key, row| {
+            // A capture belongs to the repository. Its origin may be in the recycle bin.
+            if key.starts_with("inbox/") {
+                return true;
+            }
             let hidden = row.as_object().unwrap().iter().any(|(name, val)| {
                 (name == "id" || name.ends_with("_id"))
                     && val.as_str().is_some_and(|id| removed.contains(id))
@@ -135,7 +140,13 @@ fn prune(db: &Connection, rows: &mut Records) -> Result<()> {
 /// Load a complete graph, including binary attachments. Plans are one field per occurrence.
 pub(super) fn read(db: &Connection) -> Result<Graph> {
     let mut graph = Graph::default();
+    let schema: i64 = db
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .db()?;
     for table in TABLES {
+        if *table == "inbox" && schema < 5 {
+            continue;
+        }
         capture(db, table, &mut graph)?;
     }
     let mut days = db
@@ -267,4 +278,53 @@ pub(super) fn totals(graph: &Graph) -> (Value, Value) {
         }
     }
     (json!(counts), json!(topics))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage;
+    use uuid::Uuid;
+
+    /// A capture is independent from removed origins and must survive a disconnected import.
+    #[test]
+    fn migrate_pending_and_filed_inbox_with_removed_origins() {
+        let mut source = Connection::open_in_memory().unwrap();
+        storage::initialize_v4(&mut source).unwrap();
+        let before = read(&source).unwrap();
+        storage::upgrade(&mut source).unwrap();
+        assert_eq!(read(&source).unwrap().rows, before.rows);
+        let topic = Uuid::new_v4().to_string();
+        let task = Uuid::new_v4().to_string();
+        source
+            .execute("INSERT INTO topic(id,title) VALUES(?,'Studio')", [&topic])
+            .unwrap();
+        source
+            .execute(
+                "INSERT INTO task(id,topic_id,title,deleted) VALUES(?,?,'Old',1)",
+                (&task, &topic),
+            )
+            .unwrap();
+        source
+            .execute(
+                "INSERT INTO occurrence(id,task_id) VALUES(?,?)",
+                (Uuid::new_v4().to_string(), &task),
+            )
+            .unwrap();
+        source.execute("INSERT INTO inbox VALUES(?,'Pending',23,'task',?,NULL,NULL),(?,'Filed',17,NULL,NULL,'task',?)",
+            (Uuid::new_v4().to_string(),&task,Uuid::new_v4().to_string(),&task)).unwrap();
+        let graph = read(&source).unwrap();
+        let (totals, by_topic) = totals(&graph);
+        assert_eq!(totals["inbox"], 2);
+        assert!(by_topic[&topic]["inbox"].is_null());
+        assert!(totals["task"].is_null());
+        let mut dest = Connection::open_in_memory().unwrap();
+        storage::initialize_v4(&mut dest).unwrap();
+        storage::upgrade(&mut dest).unwrap();
+        let tx = dest.transaction().unwrap();
+        graph.write(&tx).unwrap();
+        tx.commit().unwrap();
+        storage::verify(&dest).unwrap();
+        assert_eq!(read(&dest).unwrap().rows, graph.rows);
+    }
 }

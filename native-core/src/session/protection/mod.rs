@@ -129,7 +129,6 @@ impl Sessions {
             "preview"
                 | "replace"
                 | "copy"
-                | "upgrade"
                 | "addDestination"
                 | "schedule"
                 | "trialPreview"
@@ -302,3 +301,6 @@ impl Sessions {
         }
     }
 }
+
+#[cfg(test)]
+mod upgrade_tests;

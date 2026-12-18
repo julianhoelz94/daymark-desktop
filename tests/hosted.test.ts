@@ -53,7 +53,7 @@ beforeEach(() => {
     drafts: {
       data: {
         repositoryId: "paper",
-        schemaVersion: 4,
+        schemaVersion: 5,
         hasKeys: true,
         protected: false,
         writable: true,
@@ -115,7 +115,7 @@ it.each([true, false])(
       repositoryId: "paper",
       fileName: "Paper.daymark",
       revision: 7,
-      schemaVersion: 4,
+      schemaVersion: 5,
       topics: [],
       topicIds: [],
       meetings: [],

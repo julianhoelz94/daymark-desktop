@@ -1,4 +1,6 @@
 /** @file Navigate by stable IDs and send meeting and planning changes through the local host. */
+import { mountInbox } from "./inbox";
+import { mount as mentions } from "./mention";
 import { mount as health } from "./health";
 import { mount as migrate } from "./migrate";
 import { mount as reconcile } from "./reconcile";
@@ -167,6 +169,8 @@ export class Editor {
       if (this.drafts.data.protected !== undefined)
         for (const mount of [health, migrate, reconcile, remote, hosted, protection]) mount(this);
     }
+    mountInbox(this);
+    mentions(this);
     return focus;
   }
 

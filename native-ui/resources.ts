@@ -37,6 +37,7 @@ declare module "./bridge" {
 export interface Panel {
   editor: Editor;
   target?: ResourceTarget;
+  focusId?: string;
   host: HTMLDialogElement;
   data: Library;
   destination: HTMLSelectElement;
@@ -174,17 +175,32 @@ export function openResources(editor: Editor, target?: ResourceTarget): void {
 }
 
 /**
+ * Open the exact resource in its own topic, including when outside the current filter.
+ * @param editor - Current file binding.
+ * @param id - Stable resource identity from the current snapshot.
+ * @param preserveDraft - Leave the main editor untouched for a companion pane preview.
+ */
+export function openResource(editor: Editor, id: string, preserveDraft = false): void {
+  if (!preserveDraft && editor.saveBeforeNavigation?.(() => openResource(editor, id))) return;
+  const item = editor.drafts.data.workflows?.resources?.items.find((row) => row.id === id);
+  if (!item) return status(text("mentionChanged"), true);
+  show(editor, undefined, item.topicId, "", id);
+}
+
+/**
  * Rebuild a fresh library after each acknowledged write. Errors stay in the current dialog.
  * @param editor - Current window.
  * @param target - Optional paperclip owner.
  * @param selected - Last explicit destination.
  * @param message - Local confirmation after a successful operation.
+ * @param focusId - Requested resource to show first, independent of title or position.
  */
 function show(
   editor: Editor,
   target: ResourceTarget | undefined,
   selected: string,
   message: string,
+  focusId?: string,
 ): void {
   const data = editor.drafts.data.workflows!.resources!;
   const host = dialog(text("resource"));
@@ -200,6 +216,7 @@ function show(
   const panel: Panel = {
     editor,
     target,
+    focusId,
     host,
     data,
     destination: picker,
@@ -232,5 +249,6 @@ function show(
   const paste = editor.drafts.data.writable ? intake(panel) : undefined;
   host.append(notice);
   library(panel);
-  paste?.focus();
+  if (focusId) host.querySelector<HTMLElement>(".resources-item")?.focus();
+  else paste?.focus();
 }
