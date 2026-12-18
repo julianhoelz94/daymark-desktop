@@ -1,6 +1,7 @@
 //! Durable local storage and commands shared by the desktop and isolated test harnesses.
 
 pub mod meetings;
+pub mod recovery;
 pub mod storage;
 
 /// Only stable codes cross the WebView boundary. Keep paths and raw SQLite errors private.

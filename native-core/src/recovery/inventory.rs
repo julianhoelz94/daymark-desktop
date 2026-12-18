@@ -1,0 +1,176 @@
+//! Compare stable record identities and values, including unsent changes and retry receipts.
+
+use crate::{DbResult, Result, storage};
+use rusqlite::{Connection, Row, types::ValueRef};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// Static projections only. The first one or two columns form each local identity.
+const TABLES: &[(&str, usize)] = &[
+    ("topic", 1),
+    ("meeting", 1),
+    ("point", 1),
+    ("reply", 1),
+    ("task", 1),
+    ("occurrence", 1),
+    ("planned_day", 2),
+    ("meeting_task", 1),
+    ("resource", 1),
+    ("resource_blob", 1),
+    ("task_resource", 2),
+    ("change_record", 1),
+    ("revision", 1),
+    ("mutation_receipt", 1),
+];
+
+/// SHA-256, with no user text crossing the comparison boundary.
+type Hash = [u8; 32];
+
+/// Preserve ordering for a stable fingerprint regardless of query plan.
+type Records = BTreeMap<Hash, Hash>;
+
+/// Include type and length so values, nulls and column boundaries are unambiguous.
+fn fingerprint(row: &Row<'_>, columns: usize) -> rusqlite::Result<Hash> {
+    let mut hash = Sha256::new();
+    for column in 0..columns {
+        let value = row.get_ref(column)?;
+        match value {
+            ValueRef::Null => hash.update([0]),
+            ValueRef::Integer(number) => {
+                hash.update([1]);
+                hash.update(number.to_be_bytes());
+            }
+            ValueRef::Real(number) => {
+                hash.update([2]);
+                hash.update(number.to_be_bytes());
+            }
+            ValueRef::Text(bytes) | ValueRef::Blob(bytes) => {
+                hash.update([if matches!(value, ValueRef::Text(_)) {
+                    3
+                } else {
+                    4
+                }]);
+                hash.update((bytes.len() as u64).to_be_bytes());
+                hash.update(bytes);
+            }
+        }
+    }
+    Ok(hash.finalize().into())
+}
+
+/// The history foreign key is validated separately and must change on an independent copy.
+fn records(db: &Connection, table: &str, keys: usize) -> Result<Records> {
+    let projection = match table {
+        "change_record" => "change_id, operation, affected_id, base_revision",
+        _ => "*",
+    };
+    let mut statement = db
+        .prepare(&format!("SELECT {projection} FROM {table}"))
+        .db()?;
+    let columns = statement.column_count();
+    statement
+        .query_map([], |row| {
+            Ok((fingerprint(row, keys)?, fingerprint(row, columns)?))
+        })
+        .db()?
+        .collect::<rusqlite::Result<_>>()
+        .db()
+}
+
+/// A verified committed revision with all local content, excluding physical layout and indexes.
+#[derive(PartialEq, Eq)]
+pub(super) struct Inventory {
+    /// Logical collection, independent of file name.
+    pub repository: String,
+    /// Logical history, independent of commit numbering.
+    pub history: String,
+    /// Portable schema generation.
+    pub version: i64,
+    /// Last committed local revision.
+    pub revision: i64,
+    /// Record comparisons by table.
+    rows: BTreeMap<&'static str, Records>,
+}
+
+impl Inventory {
+    /// Verify the schema, foreign keys, integrity, resources and history before selecting rows.
+    pub fn read(db: &Connection) -> Result<Self> {
+        storage::verify(db)?;
+        let (repository, history, version, revision) = db
+            .query_row(
+                "SELECT repository_id,history_id,schema_version,head_revision FROM repository",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .db()?;
+        let mut rows = BTreeMap::new();
+        for &(name, keys) in TABLES {
+            rows.insert(name, records(db, name, keys)?);
+        }
+        Ok(Self {
+            repository,
+            history,
+            version,
+            revision,
+            rows,
+        })
+    }
+
+    /// Reject changes made between showing the comparison and accepting it, including no-op receipts.
+    pub fn token(&self) -> String {
+        let mut hash = Sha256::new();
+        hash.update(self.repository.as_bytes());
+        hash.update(self.history.as_bytes());
+        hash.update(self.version.to_be_bytes());
+        hash.update(self.revision.to_be_bytes());
+        for (name, records) in &self.rows {
+            hash.update(name);
+            hash.update((records.len() as u64).to_be_bytes());
+            for (key, value) in records {
+                hash.update(key);
+                hash.update(value);
+            }
+        }
+        format!("{:x}", hash.finalize())
+    }
+
+    /// Baseline after an explicit independent copy. No previous intent remains replayable.
+    pub fn rebind(&mut self, repository: String, history: String) {
+        self.repository = repository;
+        self.history = history;
+        self.rows.insert("mutation_receipt", Records::new());
+    }
+
+    /// Describe only verified content, without raw requests, notes, or resource bytes.
+    pub fn describe(&self, path: &Path, time: Option<u64>, token: &str) -> Value {
+        let counts: BTreeMap<_, _> = self.rows.iter().map(|(k, v)| (k, v.len())).collect();
+        json!({
+            "repositoryId": self.repository, "historyId": self.history,
+            "schemaVersion": self.version, "revision": self.revision,
+            "integrity": "verified", "counts": counts, "snapshotTime": time,
+            "token": token, "location": path.to_string_lossy(),
+        })
+    }
+
+    /// Aggregate the effect of replacing current records with the source, not merely count changes.
+    pub fn differences(&self, current: &Self) -> Value {
+        let mut changes = Vec::new();
+        for (name, source) in &self.rows {
+            let previous = &current.rows[name];
+            let common = source.keys().filter(|k| previous.contains_key(*k)).count();
+            let equal = source
+                .iter()
+                .filter(|(k, v)| previous.get(*k) == Some(*v))
+                .count();
+            if equal != previous.len() || equal != source.len() {
+                changes.push(json!({
+                    "table": name, "added": source.len() - common,
+                    "removed": previous.len() - common, "changed": common - equal,
+                }));
+            }
+        }
+        Value::Array(changes)
+    }
+}

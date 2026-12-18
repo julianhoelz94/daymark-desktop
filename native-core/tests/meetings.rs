@@ -762,3 +762,34 @@ fn invalid_images_and_failed_image_links_leave_no_orphan() {
         1
     );
 }
+
+/// Exercise the complete command-to-backup path including the resource bytes and exact link.
+#[test]
+fn disconnected_copy_keeps_the_image_on_the_same_task() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use daymark_core::recovery;
+    let (dir, mut owner) = fresh();
+    let request = image_request(&mut owner);
+    let mut expected = send(&mut owner, request);
+    let backup = dir.path().join("transfer.daymark-backup");
+    let other = dir.path().join("independent.daymark");
+    let report = recovery::snapshot(owner.connection(false).unwrap(), &backup).unwrap();
+    drop(owner);
+    let copy =
+        recovery::independent_copy(&backup, report["token"].as_str().unwrap(), &other).unwrap();
+    assert_ne!(copy["repositoryId"], expected["repositoryId"]);
+    expected["repositoryId"] = copy["repositoryId"].clone();
+    let mut restored = Owner::open(&other).unwrap();
+    assert_eq!(read(&mut restored), expected);
+    let bytes: Vec<u8> = restored
+        .connection(false)
+        .unwrap()
+        .query_row(
+            "SELECT bytes FROM resource_blob JOIN resource USING(hash)
+         JOIN task_resource ON resource.id=resource_id WHERE task_id=?",
+            [expected["images"][0]["taskId"].as_str().unwrap()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(STANDARD.encode(bytes), PIXEL);
+}
