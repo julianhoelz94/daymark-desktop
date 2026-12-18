@@ -73,25 +73,38 @@ fn claim(file: File) -> Result<Lease> {
 /// beyond the largest database instead. A read-only descriptor can only share a read lease.
 #[cfg(target_os = "macos")]
 fn claim(file: File) -> Result<Lease> {
+    let kind = if writable_descriptor(&file)? {
+        libc::F_WRLCK
+    } else {
+        libc::F_RDLCK
+    };
+    set_lease(&file, kind)?;
+    Ok(file)
+}
+
+/// Use the same nonblocking open-file-description range for acquisition and explicit release.
+#[cfg(target_os = "macos")]
+fn set_lease(file: &File, kind: libc::c_short) -> Result<()> {
     use std::os::fd::AsRawFd;
     let mut range = libc::flock {
         l_start: 1_i64 << 60,
         l_len: 1,
         l_pid: 0,
-        l_type: if writable_descriptor(&file)? {
-            libc::F_WRLCK
-        } else {
-            libc::F_RDLCK
-        },
+        l_type: kind,
         l_whence: libc::SEEK_SET as i16,
     };
-    // SAFETY: the live descriptor owns the lease and Darwin reads the initialized
-    // flock synchronously. F_OFD_SETLK never retains the pointer or waits for another owner.
-    let result = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &mut range) };
-    if result != 0 {
-        return Err("locked");
+    loop {
+        // SAFETY: Darwin reads the initialized range synchronously from a live descriptor.
+        // F_OFD_SETLK never retains the pointer or waits for another owner.
+        if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &mut range) } == 0 {
+            return Ok(());
+        }
+        match std::io::Error::last_os_error().kind() {
+            ErrorKind::Interrupted => continue,
+            ErrorKind::WouldBlock | ErrorKind::PermissionDenied => return Err("locked"),
+            _ => return Err("storage_error"),
+        }
     }
-    Ok(file)
 }
 
 /// A read-only lease cannot become a writer if its permissions change after opening.
@@ -334,10 +347,14 @@ impl LockedFile {
     }
 }
 
-/// Release flock explicitly before closing, even while another thread is forking a child.
-#[cfg(all(unix, not(target_os = "macos")))]
+/// A concurrent process launch can briefly retain a duplicate of the open file description.
+/// End the lease at owner shutdown even when the OS has not closed that duplicate yet.
+#[cfg(unix)]
 impl Drop for LockedFile {
     fn drop(&mut self) {
+        #[cfg(target_os = "macos")]
+        let _ = set_lease(&self.lease, libc::F_UNLCK);
+        #[cfg(not(target_os = "macos"))]
         let _ = self.lease.unlock();
     }
 }
@@ -351,4 +368,21 @@ pub(crate) fn replace_stage(file: tempfile::TempPath, destination: &Path) -> std
         return Err(error);
     }
     Ok(())
+}
+
+/// Reproduce the descriptor inherited during a concurrent fork without depending on timing.
+#[cfg(all(test, unix))]
+#[test]
+fn closing_the_owner_releases_its_lease_before_a_duplicate_closes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("held.daymark");
+    let first = LockedFile::create(&path).unwrap();
+    let inherited = first.lease.try_clone().unwrap();
+    assert_eq!(LockedFile::opaque(&path).err(), Some("locked"));
+    drop(first);
+    let next = LockedFile::opaque(&path).unwrap();
+    drop(inherited);
+    assert_eq!(LockedFile::opaque(&path).err(), Some("locked"));
+    drop(next);
+    LockedFile::opaque(&path).unwrap();
 }
