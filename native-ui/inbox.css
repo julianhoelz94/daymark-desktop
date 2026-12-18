@@ -24,16 +24,16 @@
 }
 #sidebar #capture-open {
   justify-content: center;
-  color: #bad1e3;
+  color: var(--quiet);
   width: 2rem;
   padding: 4px;
 }
 #inbox-open svg {
-  color: #b4d2ec;
+  color: var(--quiet);
 }
 #inbox-count {
-  color: #d5f3ed;
-  background: #9fdfcf19;
+  color: var(--quiet);
+  background: #e3e7ed;
   min-width: 1.55rem;
   padding: 2px 6px;
   margin-inline-start: auto;
@@ -43,8 +43,8 @@
   border-radius: 8px;
 }
 #sidebar #inbox-slot button:hover {
-  color: #fff;
-  background: #c5e0ff14;
+  color: var(--ink);
+  background: var(--ice);
 }
 .inbox-panel {
   width: min(34rem, 94vw);

@@ -24,7 +24,7 @@ export const weekLabels = {
   weekFri: "Friday",
   weekSat: "Saturday",
   weekSun: "Sunday",
-  weekCounts: "Cards {cards} · Planned {planned} · Due {deadlines}",
+  weekCounts: "This week · {cards} total · {planned} planned · {deadlines} due",
   weekHidden: "Hidden on weekends · {count}",
   weekAll: "All topics",
   weekDue: "Due",
@@ -58,6 +58,7 @@ export const weekLabels = {
   weekHigh: "High",
   weekAgenda: "Agenda",
   weekAction: "Action item",
+  weekActionShort: "Meeting",
   weekDelete: "Delete task",
   weekDeleteWarning:
     "Delete this task and all its planned days? It will disappear from meetings and Week.",

@@ -17,6 +17,23 @@
   color: var(--blue);
   border: 0;
 }
+/* The unlink target can use the card's end padding without crowding the date. */
+#week .week-card .planner-reference {
+  margin-inline-end: -0.3125rem;
+  gap: 0;
+}
+#week .week-card .planner-link {
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+  color: var(--event-tone);
+  font-weight: 525;
+  text-decoration: underline;
+  text-underline-offset: 0.15rem;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+}
+#week .week-card .planner-link:hover {
+  text-decoration-color: currentColor;
+}
 .planner-reference .symbol,
 #week .planner-reference .symbol,
 #week .planner-select {
@@ -41,7 +58,7 @@
 #week .planner-selected {
   outline: 2px solid var(--blue);
   outline-offset: -2px;
-  background-color: var(--week-wash);
+  --event-fill: 22%;
 }
 #week .planner-select[aria-pressed="true"] {
   background: var(--blue);
@@ -106,7 +123,7 @@
   height: 1.9rem;
   font: 500 0.8rem var(--sans);
 }
-#week .week-card[data-current="true"] {
+#week .week-card[data-current="true"]:not(.planner-selected) {
   outline: 1px solid var(--blue);
   outline-offset: -1px;
 }

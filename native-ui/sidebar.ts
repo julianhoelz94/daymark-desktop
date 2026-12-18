@@ -1,7 +1,10 @@
 /** @file Bind the window sidebar without losing the current document or search index. */
 import { bindCommands } from "./commands";
 import type { Editor } from "./editor";
-import { element } from "./elements";
+import type { Workspace } from "./bridge";
+import { element, run } from "./elements";
+import { dialog } from "./features";
+import { topicColors } from "./topic-colors";
 import { count, text } from "./labels";
 import { month } from "./month";
 import { search } from "./search";
@@ -31,11 +34,64 @@ function shortcuts(editor: Editor): void {
     button.append(badge);
     button.dataset.id = topic.id;
     if (topic.id === editor.topic) button.setAttribute("aria-current", "true");
-    if (topic.color && /^#[a-f0-9]{6}$/i.test(topic.color))
-      button.style.setProperty("--color", topic.color);
     button.onclick = () => editor.filterTopic(topic.id);
-    list.append(button);
+    const row = document.createElement("div");
+    row.className = "topic-row";
+    const dot = document.createElement("button");
+    dot.className = "topic-dot";
+    dot.type = "button";
+    dot.id = "topic-dot-" + topic.id;
+    dot.disabled = !data.writable;
+    dot.title = text("changeTopicColor", { topic: topic.title });
+    dot.setAttribute("aria-label", dot.title);
+    dot.setAttribute("aria-haspopup", "dialog");
+    dot.style.setProperty("--color", topic.color ?? "#007AFF");
+    dot.onclick = () => colorDialog(editor, topic, dot);
+    row.append(button, dot);
+    list.append(row);
   }
+}
+
+/**
+ * Edit the selected dot without switching filters or navigating away from a draft.
+ * @param editor - Repository that owns this sidebar.
+ * @param topic - Bound identity and original color.
+ * @param dot - Control to focus again after a successful update.
+ */
+function colorDialog(editor: Editor, topic: Workspace["topics"][number], dot: HTMLButtonElement): void {
+  const panel = dialog(dot.title);
+  panel.classList.add("color-dialog");
+  const swatches = document.createElement("div");
+  const custom = document.createElement("input");
+  const original = topic.color ?? "#007AFF";
+  custom.type = "color";
+  custom.value = original;
+  custom.setAttribute("aria-label", text("topicCustomColor"));
+  const label = document.createElement("label");
+  const code = document.createElement("code");
+  code.textContent = original.toUpperCase();
+  label.append(custom, text("topicCustomColor"), code);
+  /** Apply one saved choice. @param value - Six-digit native or preset color. */
+  async function change(value: string): Promise<void> {
+    await editor.drafts.commit({
+      kind: "manageTopic",
+      edit: { topicId: topic.id, field: "color", value },
+    });
+    panel.close();
+    editor.paint();
+    document.getElementById(dot.id)?.focus();
+  }
+  custom.onchange = () =>
+    run(async () => {
+      try {
+        await change(custom.value);
+      } finally {
+        custom.value = original;
+      }
+    });
+  topicColors(swatches, original, change);
+  panel.append(swatches, label);
+  (swatches.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? custom).focus();
 }
 
 /** Keep the sidebar preference within one repository window, including tab changes. */

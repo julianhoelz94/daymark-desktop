@@ -23,6 +23,7 @@ const styles = [
   "tabs",
   "schedule",
   "folio",
+  "topic-colors",
   "month",
   "features",
   "views",

@@ -133,7 +133,7 @@ it("paginates without hiding an exact record and never offers creation with no a
 
 it("filters an open week without changing its anchor or leaving the planner", async () => {
   await open();
-  const topics = element("topic-list").querySelectorAll("button");
+  const topics = element("topic-list").querySelectorAll<HTMLButtonElement>("button[data-id]");
   expect(topics).toHaveLength(2);
   expect(topics[0].getAttribute("aria-current")).toBe("true");
   topics[1].click();
@@ -220,4 +220,119 @@ it("explains equal names without copying a display ID into the saved title", asy
   });
   expect(element("topic-collision").hidden).toBe(true);
   expect(element("topics").textContent).not.toContain("02308eeb");
+});
+
+it("browses seven labeled colors and saves the chosen topic without discarding its name draft", async () => {
+  await open();
+  element<HTMLDetailsElement>("topic-settings").open = true;
+  edit("topic-name", "Draft name");
+  const area = element("topic-swatches");
+  expect(area.getAttribute("aria-label")).toBe("Topic color");
+  const buttons = Array.from(area.querySelectorAll("button"));
+  expect(buttons.map((button) => button.dataset.color)).toEqual([
+    "#007AFF",
+    "#FF3B30",
+    "#34C759",
+    "#FFCC00",
+    "#32ADE6",
+    "#FF2D55",
+    "#00A99D",
+  ]);
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "Blue",
+    "Red",
+    "Green",
+    "Yellow",
+    "Sky blue",
+    "Pink",
+    "Teal",
+  ]);
+  expect(area.querySelector("[aria-pressed=true]")).toBeNull();
+  expect(element("topic-color-value").textContent).toBe("#125C3C");
+  const calls = invoke.mock.calls.length;
+  buttons[0].focus();
+  for (const [key, index] of [
+    ["ArrowLeft", 6],
+    ["Home", 0],
+    ["End", 6],
+    ["ArrowRight", 0],
+    ["ArrowDown", 1],
+    ["ArrowUp", 0],
+  ] as const) {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    expect(document.activeElement).toBe(buttons[index]);
+  }
+  buttons[0].dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowRight", ctrlKey: true, bubbles: true }),
+  );
+  expect(document.activeElement).toBe(buttons[0]);
+  expect(invoke).toHaveBeenCalledTimes(calls);
+  invoke.mockResolvedValueOnce({ ...data, topics: [{ ...group, color: "#007aff" }, other] });
+  buttons[0].click();
+  await settle();
+  expect(invoke.mock.lastCall![1].request.command).toMatchObject({
+    kind: "manageTopic",
+    edit: { topicId: group.id, field: "color", value: "#007AFF" },
+  });
+  const selected = element("topic-swatches").querySelector<HTMLButtonElement>("[aria-pressed=true]")!;
+  expect(selected.dataset.color).toBe("#007AFF");
+  expect(selected.querySelector("svg")).not.toBeNull();
+  expect(document.activeElement).toBe(selected);
+  expect(element<HTMLInputElement>("topic-name").value).toBe("Draft name");
+  selected.click();
+  await settle();
+  expect(invoke).toHaveBeenCalledTimes(calls + 1);
+});
+
+it("keeps the saved custom color after rejected writes and permits another custom choice", async () => {
+  await open();
+  element<HTMLDetailsElement>("topic-settings").open = true;
+  invoke.mockRejectedValueOnce("stale_revision");
+  edit("topic-color", "#11fe11");
+  await settle();
+  expect(element<HTMLInputElement>("topic-color").value).toBe(group.color);
+  expect(element("topic-swatches").querySelector("[aria-pressed=true]")).toBeNull();
+  invoke.mockResolvedValueOnce({ ...data, topics: [{ ...group, color: "#00a99d" }, other] });
+  edit("topic-color", "#00a99d");
+  await settle();
+  expect(document.activeElement).toBe(element("topic-color"));
+  expect(
+    element("topic-swatches").querySelector("[aria-pressed=true]")?.getAttribute("aria-label"),
+  ).toBe("Teal");
+  expect(element("topic-color-value").textContent).toBe("#00A99D");
+});
+
+it("changes another topic's color from Week without navigating or changing the topic filter", async () => {
+  await open();
+  element("week-open").click();
+  const original = element<HTMLInputElement>("week-jump").value;
+  element("topic-dot-cloud").click();
+  const dialog = document.querySelector<HTMLDialogElement>(".color-dialog")!;
+  expect(dialog.getAttribute("aria-label")).toContain(other.title);
+  expect(document.activeElement).toBe(dialog.querySelector("input"));
+  invoke.mockResolvedValueOnce({ ...data, topics: [group, { ...other, color: "#34C759" }] });
+  dialog.querySelector<HTMLButtonElement>('[data-color="#34C759"]')!.click();
+  await settle();
+  expect(invoke.mock.lastCall![1].request.command.edit).toEqual({
+    topicId: other.id,
+    field: "color",
+    value: "#34C759",
+  });
+  expect(element<HTMLSelectElement>("topics").value).toBe(group.id);
+  expect(element<HTMLInputElement>("week-jump").value).toBe(original);
+  expect(document.activeElement).toBe(element("topic-dot-cloud"));
+  element("topic-dot-cloud").click();
+  expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+  const input = document.querySelector<HTMLInputElement>(".color-dialog input")!;
+  invoke.mockResolvedValueOnce({ ...data, topics: [group, { ...other, color: "#012345" }] });
+  input.value = "#012345";
+  input.dispatchEvent(new Event("change"));
+  await settle();
+  expect(invoke.mock.lastCall![1].request.command.edit.value).toBe("#012345");
+  expect(element("topic-dot-cloud").style.getPropertyValue("--color")).toBe("#012345");
+});
+it("keeps the assigned shade visible but disables the palette in read-only files", async () => {
+  await open({ writable: false });
+  expect(element<HTMLButtonElement>("topic-dot-fern").disabled).toBe(true);
+  expect(element("topic-dot-fern").style.getPropertyValue("--color")).toBe(group.color);
 });

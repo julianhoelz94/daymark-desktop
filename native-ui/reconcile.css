@@ -1,5 +1,5 @@
 #sidebar #sync-state {
-  color: #c6dcec;
+  color: var(--quiet);
   font-size: 0.75rem;
   margin: 0;
   padding: 2px 3px;
@@ -7,7 +7,7 @@
   line-height: 1.35;
 }
 #sidebar #sync-state:is([data-state="syncReview"], [data-state="syncCheck"]) {
-  color: #ffd3a0;
+  color: #9c2542;
 }
 #sync-center {
   width: min(42rem, 94vw);

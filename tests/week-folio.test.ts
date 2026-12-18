@@ -274,3 +274,11 @@ it("keeps the date editor on demand and adds a task to the selected day", () => 
   find(".week-steps .week-new").click();
   expect(element<HTMLInputElement>("plan").value).toBe("14.12.2026");
 });
+
+it("shortens single plan dates but keeps different years explicit", () => {
+  expect(find(".week-plans").textContent).toBe("Planned for Dec 14");
+  expect(find(".week-plans").title).toBe("14.12.2026");
+  editor.drafts.data.occurrences[0].planned = ["2025-12-14"];
+  paint();
+  expect(find(".week-plans").textContent).toBe("Planned for 14.12.2025");
+});

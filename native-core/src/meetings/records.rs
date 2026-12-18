@@ -8,6 +8,11 @@ use uuid::Uuid;
 /// Missing records and inconsistent parent/child IDs have the same public error.
 const SCOPE: &str = "out_of_scope";
 
+/// Default colors cycle by topic count, including archived topics, independently of display order.
+const TOPIC_COLORS: [&str; 7] = [
+    "#007AFF", "#FF3B30", "#34C759", "#FFCC00", "#32ADE6", "#FF2D55", "#00A99D",
+];
+
 /// Allocate a fresh identity for each independent record, including relationships.
 pub(super) fn new_id() -> String {
     Uuid::new_v4().to_string()
@@ -29,13 +34,18 @@ pub(super) fn require_topic(db: &Transaction<'_>, topic: &str) -> Result<()> {
 fn topic(db: &Transaction<'_>, title: &str) -> Result<String> {
     super::topics::unique(db, title, "")?;
     let id = new_id();
+    let (position, count): (i64, i64) = db
+        .query_row(
+            "SELECT coalesce(max(position),0)+1,count(*) FROM topic",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .db()?;
+    let count = usize::try_from(count).map_err(|_| "corrupt")?;
+    let color = TOPIC_COLORS[count % TOPIC_COLORS.len()];
     db.execute(
-        "INSERT INTO topic(id,title,position,color)
-         SELECT ?,?,coalesce(max(position),0)+1,
-            CASE count(*)%6 WHEN 0 THEN '#376F9B' WHEN 1 THEN '#B35261'
-            WHEN 2 THEN '#308275' WHEN 3 THEN '#52627B' WHEN 4 THEN '#8C6649'
-            ELSE '#607342' END FROM topic",
-        [&id, title],
+        "INSERT INTO topic(id,title,position,color) VALUES(?,?,?,?)",
+        params![id, title, position, color],
     )
     .db()?;
     Ok(id)

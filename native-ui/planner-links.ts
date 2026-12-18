@@ -7,7 +7,7 @@ import { status } from "./elements";
 import { command, dialog, save } from "./features";
 import { calendarDay, text } from "./labels";
 import { icon } from "./symbol";
-import { button, node } from "./week-controls";
+import { button, node, shortDate } from "./week-controls";
 import type { WeekItem } from "./week-days";
 
 /** One relation with a possibly unavailable target. */
@@ -60,15 +60,18 @@ function review(editor: Editor, link: MeetingLink, caption: string, title: strin
  * @param editor - Current workspace.
  * @param item - The card's exact occurrence.
  * @param ref - Typed relationship and resolved meeting.
+ * @param day - Optional anchor for compact Week links.
  * @returns Visible link with an independent remove command for writers.
  */
-function reference(editor: Editor, item: WeekItem, ref: Reference): HTMLElement {
+function reference(editor: Editor, item: WeekItem, ref: Reference, day?: string): HTMLElement {
   const { link, meeting } = ref;
   const row = node("div", "", "planner-reference");
   const kind = text(link.kind === "action" ? "weekAction" : "weekAgenda");
   const when = meeting?.day ? calendarDay(meeting.day) : text("plannerUndated");
   const caption = [kind, when, meeting?.title ?? text("plannerMissing")].join(" · ");
-  const jump = button(kind + " · " + when, () => {
+  const role = day && link.kind === "action" ? text("weekActionShort") : kind;
+  const date = day && meeting?.day ? shortDate(meeting.day, day) : when;
+  const jump = button(role + " · " + date, () => {
     const focus = destination(editor.drafts.data, link);
     if (!focus) return status(text("plannerMissing"), true);
     editor.calendar.occurrence = item.occurrence.id;
@@ -114,7 +117,8 @@ export function meetingLinks(
   const group = node("div", "", "planner-links");
   const list = node("details");
   list.append(node("summary", text("plannerMore", { count: refs.length - 2 })));
-  refs.forEach((ref, i) => (i < 2 ? group : list).append(reference(editor, item, ref)));
+  const anchor = host.classList.contains("week-card") ? day : undefined;
+  refs.forEach((ref, i) => (i < 2 ? group : list).append(reference(editor, item, ref, anchor)));
   if (refs.length > 2) group.append(list);
   host.append(group);
 }
