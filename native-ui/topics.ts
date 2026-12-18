@@ -42,7 +42,7 @@ function settings(editor: Editor, topic: Topic, index: number): void {
     await editor.drafts.commit({ kind: "manageTopic", edit: { topicId, field, value } });
     redraw();
   }
-  element<HTMLInputElement>("topic-name").value = topic.title;
+  element<HTMLInputElement>("topic-name").value = topic.originalTitle ?? topic.title;
   editor.drafts.bind(
     "topic-rename",
     topicId,
@@ -103,6 +103,7 @@ export function topics(editor: Editor): void {
   const index = data.topics.findIndex((t) => t.id === editor.topic);
   if (index >= 0 && data.writable) settings(editor, data.topics[index], index);
   element("topic-archived").hidden = !data.topics[index]?.archived;
+  element("topic-collision").hidden = !data.topics[index]?.originalTitle;
   editor.drafts.bind(
     "topic-form",
     "",

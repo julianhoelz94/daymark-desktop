@@ -7,7 +7,7 @@ export interface Workflows {}
 /** Saved content plus the file metadata needed to enable safe actions. */
 export interface Workspace extends Snapshot {
   workflows?: Workflows;
-  topics: { id: string; title: string; archived?: boolean; color?: string }[];
+  topics: { id: string; title: string; originalTitle?: string; archived?: boolean; color?: string }[];
   tabsEnabled?: boolean;
   trial?: { seed: string; anchor: string; version: number; initialRevision: number; batchId: string };
   images?: { taskId: string; hash: string; size: number }[];

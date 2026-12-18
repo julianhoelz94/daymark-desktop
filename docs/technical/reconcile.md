@@ -24,6 +24,8 @@ When a device forwards both sides of a conflict, the optional `held` map records
 | Attachment                                                 | Verify the binary digest before exposing any linked record.                                                                                                                                                           |
 | Undo or decision                                           | Publish a fresh checked action. An intervening change invalidates a stale choice. Incompatible peer decisions require review.                                                                                         |
 
+Two independent topics can have the same normalized name after sync. Store both originals by UUID so later edits and linked tasks retain their owners. The workspace adds short IDs only to matching display names, including archived topics. It reserves literal names first and resolves prefix collisions in UUID order. Equal topic positions also sort by UUID. The rename field shows the original title. Local creation and renaming still reject duplicate names.
+
 The prose comparison treats each line as literal text. It cannot infer semantic equivalence, preserve independent rich-text structure or safely combine overlapping paragraph edits.
 
 ## Deletion decisions

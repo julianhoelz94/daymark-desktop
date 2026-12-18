@@ -782,3 +782,88 @@ fn selective_removal_rejects_late_unreviewed_cascades() {
         90
     );
 }
+
+/// Matching titles must not abort a packet or cause later actions to target the wrong topic.
+#[test]
+fn same_name_offline_topics_retain_ownership_and_can_be_renamed_after_restart() {
+    let (dir, mut a, mut b, saved) = peers();
+    let left = edit(&mut a, json!({"kind":"topic","title":"Print  desk"}));
+    let right = edit(&mut b, json!({"kind":"topic","title":"PRINT desk"}));
+    let first = &left["topicIds"][1];
+    let second = &right["topicIds"][1];
+    let literal = format!("{} · Print desk", &first.as_str().unwrap()[..8]);
+    edit(&mut a, json!({"kind":"topic","title":literal}));
+    for (peer, id, label) in [(&mut a, first, "North"), (&mut b, second, "South")] {
+        edit(
+            peer,
+            json!({"kind":"task","topicId":id,"action":{"title":label,"planned":[]}}),
+        );
+    }
+    move_to(&mut b, &saved, "2028-02-11");
+    let from_a = shuffled(&mut a);
+    let from_b = shuffled(&mut b);
+    assert_eq!(inbound(&mut a, &from_b).unwrap()["conflicts"], 0);
+    assert_eq!(inbound(&mut b, &from_a).unwrap()["conflicts"], 0);
+    drop((a, b));
+    let mut a = Owner::open(&dir.path().join("left.daymark")).unwrap();
+    let mut b = Owner::open(&dir.path().join("right.daymark")).unwrap();
+    let left = read(&mut a);
+    let right = read(&mut b);
+    assert_eq!(left["topics"], right["topics"]);
+    assert_eq!(left["topicIds"], right["topicIds"]);
+    assert_eq!(left["topics"][3]["title"], literal);
+    for records in [&left, &right] {
+        assert_eq!(records["occurrences"][0]["planned"], json!(["2028-02-11"]));
+        for (id, name, label) in [
+            (first, "Print  desk", "North"),
+            (second, "PRINT desk", "South"),
+        ] {
+            let topic = records["topics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["id"] == *id)
+                .unwrap();
+            assert_eq!(topic["originalTitle"], name);
+            assert!(
+                topic["title"]
+                    .as_str()
+                    .unwrap()
+                    .contains(&id.as_str().unwrap()[..8])
+            );
+            let task = records["tasks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["title"] == label)
+                .unwrap();
+            assert_eq!(&task["topicId"], id);
+        }
+    }
+    edit(
+        &mut a,
+        json!({"kind":"manageTopic","edit":{"topicId":first,"field":"color","value":"#001122"}}),
+    );
+    assert_eq!(inbound(&mut b, &shuffled(&mut a)).unwrap()["conflicts"], 0);
+    let renamed = edit(
+        &mut b,
+        json!({"kind":"manageTopic","edit":{"topicId":second,"field":"title","value":"Press"}}),
+    );
+    let latest = shuffled(&mut b);
+    assert_eq!(inbound(&mut a, &latest).unwrap()["conflicts"], 0);
+    assert_eq!(inbound(&mut a, &latest).unwrap()["received"], 0);
+    let actual = read(&mut a);
+    assert_eq!(actual["topics"], renamed["topics"]);
+    let topics = actual["topics"].as_array().unwrap();
+    assert!(topics.iter().all(|t| t.get("originalTitle").is_none()));
+    assert!(
+        topics
+            .iter()
+            .any(|t| t["id"] == *first && t["title"] == "Print  desk")
+    );
+    assert!(
+        topics
+            .iter()
+            .any(|t| t["id"] == *second && t["title"] == "Press")
+    );
+}

@@ -329,6 +329,7 @@
   inset: 16px 2.125rem auto auto;
 }
 #topic-settings[open],
+#topic-collision,
 #topic-archived {
   padding: 0.5rem;
   border-radius: 6px;
@@ -337,6 +338,7 @@
 #topic-settings label span {
   font-size: 0.8rem;
 }
+#topic-collision,
 #topic-archived {
   color: #c5e0f3;
 }

@@ -52,6 +52,7 @@ pub(crate) fn snapshot(db: &Transaction<'_>) -> Result<Value> {
     let json: String = db.query_row(projection, [], |row| row.get(0)).db()?;
     let mut snapshot = stored(&json)?;
     if version >= 4 {
+        topics::distinguish(&mut snapshot)?;
         snapshot["workflows"] = workflow::view(db)?;
     }
     Ok(snapshot)

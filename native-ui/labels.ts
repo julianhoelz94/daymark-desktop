@@ -92,6 +92,8 @@ export const english = {
   topicUnarchive: "Restore topic",
   topicArchived: "{title} (archived)",
   topicDestination: "Save in topic",
+  topicCollision:
+    "Two or more topics share this name. Short IDs distinguish them until you rename one in Topic settings.",
   topicUnavailable: "This topic is archived. Restore it to add work.",
   duplicate_topic: "That name is in use. Choose another or restore the existing topic.",
   showWeek: "Week",

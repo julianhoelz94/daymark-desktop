@@ -1,6 +1,6 @@
 # Review sync changes
 
-Use the **Sync center** to check what your provider confirmed and choose between competing edits. A verified backup has its own schedule.
+The **Sync center** shows confirmed changes and competing edits. Backups have their own schedule.
 
 ## Steps
 
@@ -13,5 +13,7 @@ Use the **Sync center** to check what your provider confirmed and choose between
 ## Result
 
 Unrelated work can still transfer while decisions wait. A third device can review conflicting edits forwarded together. If you see **Check connection**, open the center and follow the message. Keep the local file and queued edits. Verify the destination before reconnecting.
+
+If two devices use the same topic name, short IDs distinguish them. Each keeps its own records. Rename either topic in **Topic settings**.
 
 To switch methods, finish transfers and reviews, select **Disconnect**, then choose the new connection. Daymark makes a verified safety copy before switching. Disconnecting preserves your file, backups and unresolved changes.

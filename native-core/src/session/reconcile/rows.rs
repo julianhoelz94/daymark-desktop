@@ -114,13 +114,6 @@ fn validate(db: &Transaction<'_>, row: &Row) -> Result<()> {
         })
         .map_err(|_| BAD)?;
     }
-    if row.table == "topic" && !row.after.is_null() {
-        crate::meetings::topics::unique(
-            db,
-            row.after["title"].as_str().ok_or(BAD)?,
-            row.after["id"].as_str().ok_or(BAD)?,
-        )?;
-    }
     Ok(())
 }
 
@@ -133,6 +126,8 @@ pub(super) fn apply(db: &Transaction<'_>, row: &Row) -> Result<()> {
         return schedule(db, row);
     }
     let table = checked(db, row)?;
+    // Separate offline topics may have equal names. Keep the original UUID, title and
+    // dependent records together. The workspace disambiguates only their display labels.
     validate(db, row)?;
     if row.after.is_null() {
         let sql = format!("DELETE FROM \"{}\" WHERE {}", table.name, predicate(&table));
