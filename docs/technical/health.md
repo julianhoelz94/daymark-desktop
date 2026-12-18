@@ -27,3 +27,5 @@ The device pins a verified pre-batch image outside scheduled retention. It reope
 ## Verification
 
 The [native tests](../../native-core/tests/health.rs) inject damage, stale approvals and interrupted operations using generated files. The [renderer tests](../../tests/health.test.ts) exercise review and cancellation. The [offline workflow](../../tests/workflow/health.spec.ts) changes one task on a second profile, removes unchanged records after restart and opens the pre-removal version separately.
+
+The [asset test](../../scripts/native-assets.test.mjs) compares the names and hashes of a clean picker build with an upgrade over stale assets. It rejects a sample repository added to the bundle directory. The [production launch check](../../scripts/verify-release.mjs) separately inspects the package inputs and the executable for leaked test content. A staged asset upgrade does not exercise a signed installer.
