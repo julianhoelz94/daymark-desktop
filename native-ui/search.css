@@ -1,0 +1,50 @@
+#search-panel {
+  padding-bottom: 0.8rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+#search-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  color: var(--quiet);
+}
+#search-filter span,
+#search-message {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+#search-archive {
+  width: auto;
+  accent-color: var(--accent);
+  margin: 0;
+}
+#search-message:not(:empty) {
+  margin-top: 0.6rem;
+}
+#search-panel[data-index="failed"] #search-message {
+  color: #963a2d;
+}
+#search-results {
+  max-height: 19rem;
+  overflow: auto;
+  scroll-padding: 0.25rem;
+}
+#search-results button {
+  display: block;
+  width: 100%;
+  margin: 0.35rem 0 0;
+  text-align: left;
+  border-color: var(--line);
+  overflow-wrap: anywhere;
+}
+#search-results button:focus-visible {
+  outline-offset: -3px;
+}
+#search-results small {
+  display: block;
+  color: var(--quiet);
+  margin-bottom: 0.25rem;
+  font-weight: 400;
+}
