@@ -605,3 +605,136 @@ fn attachments_skip_private_components_and_databases() {
         .unwrap();
     assert_eq!(counts, (1, "synthetic sketch".to_owned()));
 }
+
+/// A sixteenth component is accepted. A seventeenth invalidates the entire selection.
+#[test]
+fn reject_trees_beyond_the_depth_limit() {
+    let (_folder, mut host, root, pilot) = fixture();
+    put(&root, CONFIG, r#"{"taskStore":"markdown"}"#);
+    let prefix = "a/".repeat(15);
+    put(&root, &format!("{prefix}ok.txt"), "outer");
+    let preview = inspect(&mut host, &root, 0, false);
+    assert_eq!(preview["counts"]["task"], 1);
+    let deep = format!("{prefix}a/deep.txt");
+    put(&root, &deep, "inner");
+    let command = json!({"kind":"inspect","expectedRevision":0,"compare":false});
+    assert_eq!(
+        send(&mut host, command, Some(&root)),
+        Err("migration_unsafe")
+    );
+    assert_eq!(
+        send(&mut host, consent(&preview), Some(&pilot)),
+        Err("migration_review")
+    );
+    assert_eq!(fs::read_to_string(root.join(deep)).unwrap(), "inner");
+    assert!(!pilot.exists());
+}
+
+/// Refused catalogues must leave the entire selected file intact and never import stale Markdown.
+fn rejected_catalogue(sql: &str) {
+    let (_folder, mut host, root, pilot) = fixture();
+    put(&root, CONFIG, r#"{"taskStore":"sqlite"}"#);
+    let path = root.join("Daymark/tasks.sqlite");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(sql).unwrap();
+    drop(db);
+    let before = fs::read(&path).unwrap();
+    let command = json!({"kind":"inspect","expectedRevision":0,"compare":false});
+    assert_eq!(
+        send(&mut host, command, Some(&root)),
+        Err("migration_invalid")
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(!pilot.exists());
+}
+
+/// A view must be refused even if it supplies every expected field with a valid value.
+#[test]
+fn refuse_a_view_masquerading_as_the_task_store() {
+    rejected_catalogue(
+        "CREATE VIEW tasks(path,block,title,status,due,planned,parent) AS
+         SELECT 'Daymark/雪/Tasks.md','a','海','todo',NULL,NULL,NULL;",
+    );
+}
+
+/// A malformed row after a valid record blocks the whole proposal.
+#[test]
+fn refuse_partial_import_of_a_malformed_task_store() {
+    rejected_catalogue(
+        "CREATE TABLE tasks(path,block,title,status,due,planned,parent);
+         INSERT INTO tasks VALUES
+         ('Daymark/雪/Tasks.md','a','海','todo',NULL,NULL,NULL),
+         ('Daymark/雪/Tasks.md','b',X'FF','waiting',NULL,NULL,NULL);",
+    );
+}
+
+/// A pilot rename can collide with a later source-only folder despite both inputs
+/// having unique names individually. Keep the two topic identities independent.
+#[test]
+fn cutover_checks_normalized_titles_before_and_after_choices() {
+    let (folder, mut host, root, pilot) = fixture();
+    put(&root, CONFIG, r#"{"taskStore":"markdown"}"#);
+    let initial = inspect(&mut host, &root, 0, false);
+    send(&mut host, consent(&initial), Some(&pilot)).unwrap();
+    let saved = open(&mut host, &pilot, "open");
+    let original = saved["topicIds"][0].as_str().unwrap();
+    edit(
+        &mut host,
+        json!({"kind":"manageTopic","edit":{"topicId":original,"field":"title","value":"PrÜf   Studio"}}),
+        1,
+    );
+    let unchanged = fs::read(&pilot).unwrap();
+    let path = "Daymark/PRÜF Studio/Tasks.md";
+    put(&root, path, "- [ ] New job ^job");
+    let target = folder.path().join("final.daymark");
+    let blocked = inspect(&mut host, &root, 2, true);
+    assert_eq!(blocked["warnings"][0]["reason"], "duplicateTopic");
+    assert_eq!(
+        send(&mut host, consent(&blocked), Some(&target)),
+        Err("migration_review")
+    );
+
+    // Make the pilot rename a disputed field. Only a choice of Pilot now collides.
+    let check = inspect(&mut host, &root, 2, true);
+    let revised=send(&mut host,json!({"kind":"review","token":check["token"],"store":"markdown","names":{original:"Editorial"}}),None).unwrap();
+    assert_eq!(revised["warnings"], json!([]));
+    let index = revised["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|change| change["required"] == true && change["field"] == "title")
+        .unwrap();
+    let mut apply = consent(&revised);
+    apply["decisions"][index.to_string()] = json!("pilot");
+    assert_eq!(
+        send(&mut host, apply, Some(&target)),
+        Err("duplicate_topic")
+    );
+    assert!(!target.exists());
+    assert_eq!(fs::read(&pilot).unwrap(), unchanged);
+    assert_eq!(
+        fs::read_to_string(root.join(path)).unwrap(),
+        "- [ ] New job ^job"
+    );
+
+    let check = inspect(&mut host, &root, 2, true);
+    let added = check["mapping"]["topic/PRÜF Studio"].as_str().unwrap();
+    let fixed = send(
+        &mut host,
+        json!({"kind":"review","token":check["token"],"store":"markdown","names":{added:"Press"}}),
+        None,
+    )
+    .unwrap();
+    assert_eq!(fixed["warnings"], json!([]));
+    send(&mut host, consent(&fixed), Some(&target)).unwrap();
+    let final_file = open(&mut host, &target, "open");
+    let topics = final_file["topics"].as_array().unwrap();
+    assert_eq!(topics.len(), 2);
+    for (id, name) in [(original, "PrÜf   Studio"), (added, "Press")] {
+        assert!(
+            topics
+                .iter()
+                .any(|topic| topic["id"] == id && topic["title"] == name)
+        );
+    }
+}

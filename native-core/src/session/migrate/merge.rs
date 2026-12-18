@@ -74,6 +74,17 @@ fn change(key: &str, field: &str, b: &Value, p: &Value, s: &Value) -> Value {
     json!({"key":key,"field":field,"kind":kind,"required":required,"base":b,"pilot":p,"source":s})
 }
 
+/// Check the combined set of topic identities, including archived topics, against
+/// the exact whitespace and Unicode case rules used for ordinary local edits.
+fn duplicate(rows: &Records) -> Option<String> {
+    let mut keys = BTreeSet::new();
+    rows.iter()
+        .filter(|(id, _)| id.starts_with("topic/"))
+        .filter_map(|(_, row)| row["title"].as_str())
+        .find(|name| !keys.insert(crate::meetings::topics::key(name)))
+        .map(str::to_owned)
+}
+
 /// One fixed comparison, reused at consent instead of trusting a renderer diff.
 pub(super) struct Comparison {
     /// Local-only original pilot records, independent of the import proposal.
@@ -89,6 +100,29 @@ impl Comparison {
             changes: changes(base, &pilot.rows, &source.rows),
             pilot,
         }
+    }
+
+    /// Warn before approval about unambiguous collisions. Leave disputed names out
+    /// until the user actually chooses a side, since a choice can remove the collision.
+    pub fn duplicate_title(&self, source: &Graph) -> Result<Option<String>> {
+        let mut topics: Records = source
+            .rows
+            .iter()
+            .filter(|(id, _)| id.starts_with("topic/"))
+            .map(|(id, row)| (id.clone(), row.clone()))
+            .collect();
+        for diff in &self.changes {
+            let key = diff["key"].as_str().ok_or(CONFLICT)?;
+            if !key.starts_with("topic/") || !matches!(diff["field"].as_str(), Some("" | "title")) {
+                continue;
+            }
+            if diff["required"] == true {
+                topics.remove(key);
+            } else if diff["source"] == diff["base"] {
+                apply(&mut topics, diff)?;
+            }
+        }
+        Ok(duplicate(&topics))
     }
 
     /// Retain both independent edits. Deleting a record always needs explicit approval.
@@ -109,6 +143,9 @@ impl Comparison {
         }
         if !decisions.is_empty() {
             return Err(CONFLICT);
+        }
+        if duplicate(&result.rows).is_some() {
+            return Err("duplicate_topic");
         }
         let known = result.order.iter().cloned().collect::<BTreeSet<_>>();
         result.order.extend(

@@ -30,7 +30,7 @@ enum Field {
 }
 
 /// Fold every run of whitespace to one space for comparison only.
-fn key(title: &str) -> String {
+pub(crate) fn key(title: &str) -> String {
     title
         .split_whitespace()
         .collect::<Vec<_>>()

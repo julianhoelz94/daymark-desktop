@@ -108,13 +108,7 @@ impl Inventory {
             if !text(label) || label.len() > 256 || label.chars().any(char::is_control) {
                 return Err(INVALID);
             }
-            if !titles.insert(
-                label
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" ")
-                    .to_lowercase(),
-            ) {
+            if !titles.insert(crate::meetings::topics::key(label)) {
                 self.warn("duplicateTopic", &folder);
             }
             self.register("topic", &folder, &topic);

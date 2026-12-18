@@ -103,7 +103,7 @@ fn unchanged(db: &mut Connection, pilot: &str, root: &Path, digest: &str) -> Res
 }
 
 /// Build a comparison directly from saved records, without a renderer-supplied baseline.
-fn comparison(db: &Connection, inv: &Inventory) -> Result<merge::Comparison> {
+fn comparison(db: &Connection, inv: &mut Inventory) -> Result<merge::Comparison> {
     let baseline = publish::receipt(db)?;
     let records =
         serde_json::from_value(baseline["baseline"].clone()).map_err(|_| "migration_baseline")?;
@@ -115,7 +115,13 @@ fn comparison(db: &Connection, inv: &Inventory) -> Result<merge::Comparison> {
     {
         return Err(REVIEW);
     }
-    Ok(merge::Comparison::new(&records, graph, &inv.graph))
+    let compare = merge::Comparison::new(&records, graph, &inv.graph);
+    if !inv.warnings.iter().any(|w| w["reason"] == "duplicateTopic")
+        && let Some(title) = compare.duplicate_title(&inv.graph)?
+    {
+        inv.warn("duplicateTopic", &title);
+    }
+    Ok(compare)
 }
 
 impl Review {
@@ -141,9 +147,11 @@ impl Review {
         };
         let root = root.canonicalize().map_err(|_| source::UNSAFE)?;
         let files = source::read(&root)?;
-        let inventory = inventory::scan(&root, &files, "", &names, device)?;
+        let mut inventory = inventory::scan(&root, &files, "", &names, device)?;
         Ok(Self {
-            compare: compare.then(|| comparison(db, &inventory)).transpose()?,
+            compare: compare
+                .then(|| comparison(db, &mut inventory))
+                .transpose()?,
             root,
             digest: source::fingerprint(&files),
             pilot: recovery::trial_token(db)?,
@@ -168,7 +176,7 @@ impl Review {
         labels.extend(names.clone());
         self.inventory = inventory::scan(&self.root, &tree, store, &labels, device)?;
         if self.compare.is_some() {
-            self.compare = Some(comparison(db, &self.inventory)?);
+            self.compare = Some(comparison(db, &mut self.inventory)?);
         }
         self.token = Uuid::new_v4().to_string();
         Ok(self)
