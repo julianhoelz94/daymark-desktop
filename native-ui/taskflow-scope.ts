@@ -3,6 +3,7 @@ import type { Occurrence, TaskStatus } from "../src/entities/commands";
 import type { Editor } from "./editor";
 import { dialog, save } from "./features";
 import { text, calendarDay, type Label } from "./labels";
+import { upcoming } from "./taskflow-calendar";
 import { descendants, isClosed, series, type Task } from "./taskflow-state";
 import { button, node, statuses } from "./week-controls";
 import { today } from "./week-days";
@@ -128,6 +129,26 @@ function parentChoice(
 }
 
 /**
+ * Predict whether the shared parent identity survives a recurring deletion. The host checks
+ * the actual remaining records after generating any successor in the same transaction.
+ * @param editor - Reviewed snapshot.
+ * @param occurrence - Instance selected for deletion.
+ * @param edit - Scope and date already chosen for this command.
+ * @returns Whether child links must stay intact.
+ */
+function retained(editor: Editor, occurrence: Occurrence, edit: Review): boolean {
+  const data = editor.drafts.data;
+  const slots = data.occurrences.filter((row) => row.taskId === occurrence.taskId);
+  if (edit.scope === "series") return slots.some((row) => isClosed(row.status ?? "todo"));
+  if (slots.some((row) => row.id !== occurrence.id)) return true;
+  const current = series(data, occurrence.taskId)!;
+  if (current.ended) return false;
+  const { rule, through } = current;
+  const cursor = rule.missed === "one" && through < edit.today ? edit.today : through;
+  return upcoming(rule, cursor).length > 0;
+}
+
+/**
  * Bind both decisions to the original task and occurrence.
  * @param editor - Active workspace.
  * @param occurrence - Exact selected occurrence.
@@ -153,8 +174,14 @@ export function review(
   };
   /** Commit the complete review in a single transaction. */
   const submit = () => save(editor, "taskflow", edit, focus);
-  /** Continue to the independent hierarchy question. */
-  const proceed = () => parentChoice(editor, edit, task.title, children, submit);
+  /** Skip parent-level decisions when only occurrences are being removed. */
+  const proceed = () => {
+    if (edit.target === "delete" && edit.scope && retained(editor, occurrence, edit)) {
+      edit.reviewed = [];
+      return submit();
+    }
+    parentChoice(editor, edit, task.title, children, submit);
+  };
   if (series(data, task.id) && (target === "delete" || target === "not_relevant")) {
     const title = text("flowScope", { title: task.title, day: calendarDay(occurrence.originalKey!) });
     return ask(

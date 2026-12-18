@@ -210,16 +210,35 @@ fn target(db: &Transaction<'_>, revision: i64) -> Result<String> {
     .ok_or(INVALID)
 }
 
-/// Never drop newer plans, a generated successor's edits or an intervening status choice.
+/// Compare and undo must reject the same outstanding edits and missing dependencies.
+/// A later change and its reversal cancel only when both follow the reviewed revision.
+/// A device handoff can remove and insert a reminder together, so check the net row count.
 pub fn eligible(db: &Transaction<'_>, revision: i64) -> Result<bool> {
-    let blocked:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM timeline_event WHERE undo_of=?1 OR (revision=?1 AND undo_of IS NOT NULL))
-        OR EXISTS(SELECT 1 FROM timeline_delta a JOIN timeline_delta b USING(occurrence_id)
-        WHERE a.revision=?1 AND b.revision>?1 AND (a.entity='planned_day' OR a.entity='occurrence_skip'
-            OR (a.entity='occurrence' AND a.previous IS NULL)))
-        OR EXISTS(SELECT 1 FROM timeline_delta d JOIN recycle r ON d.entity='task'
-          AND coalesce(d.latest,d.previous)->>'id'=r.id AND r.kind='task'
-          WHERE d.revision=?1 AND r.revision<>?1)",
-        [revision],|r|r.get(0)).db()?;
+    let blocked: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM timeline_event
+            WHERE undo_of=?1 OR (revision=?1 AND undo_of IS NOT NULL))
+        OR EXISTS(
+            SELECT 1 FROM timeline_delta a JOIN timeline_delta b USING(occurrence_id)
+            JOIN timeline_event e ON e.revision=b.revision
+            WHERE a.revision=?1 AND b.revision>?1
+              AND (a.entity IN ('planned_day','occurrence_skip')
+                   OR (a.entity='occurrence' AND a.previous IS NULL))
+              AND (e.undo_of IS NULL OR e.undo_of<?1)
+              AND NOT EXISTS(SELECT 1 FROM timeline_event u WHERE u.undo_of=b.revision))
+        OR EXISTS(
+            SELECT 1 FROM timeline_delta WHERE revision=?1 AND entity='hours_reminder'
+            GROUP BY revision
+            HAVING (SELECT count(*) FROM hours_reminder)
+                   + sum((latest IS NULL) - (previous IS NULL)) > 1)
+        OR EXISTS(
+            SELECT 1 FROM timeline_delta d JOIN recycle r ON d.entity='task'
+              AND coalesce(d.latest,d.previous)->>'id'=r.id AND r.kind='task'
+            WHERE d.revision=?1 AND r.revision<>?1)",
+            [revision],
+            |r| r.get(0),
+        )
+        .db()?;
     Ok(!blocked && bin::available(db, revision)?)
 }
 

@@ -10,7 +10,7 @@ A `task_edge` can name either a structural parent or a followed task. Both forei
 
 The workflow dispatcher first checks the mutation receipt and repository revision. A transition then recomputes sorted affected task IDs inside the transaction. An outdated preview is rejected. Completion visits open descendants through closed ancestors. Already closed rows retain their status. Promotion detaches only live direct children. Follow-ups are outside the tree. Repeating children continue after completion. Cascading deletion requires a second, matching list of series IDs before ending them.
 
-The timeline journal records one reversible group per command, including generated successors, visibility, promotions and deletion markers. A recycled occurrence retains its key through `occurrence_skip`. A task with no remaining occurrences is soft-deleted. Checked undo refuses conflicting changes.
+The timeline journal records one reversible group per command, including generated successors, visibility, promotions and deletion markers. The transaction distinguishes a skipped date from removal of the task. Only removal allows deletion or promotion of children. A recycled occurrence retains its key through `occurrence_skip`. A task with no remaining occurrences is soft-deleted. Checked undo refuses conflicting changes.
 
 ## Calendar policy
 

@@ -11,6 +11,8 @@ The recycle bin keeps deleted items for 30 days by default. Each entry shows its
 
 ## Result
 
-A recovered meeting keeps its original answers and links. Tasks keep any edits made while the meeting was in the bin.
+A recovered meeting keeps its original answers and links. Recovered replies return to their original position.
+
+If a meeting disappears while you have a draft in another window, copy the draft from the recovery notice before discarding it. Restore the meeting and paste the correction back. Tasks keep any edits made while the meeting was in the bin.
 
 If a linked task is also in the bin, restore that task first, then review the meeting again. Once the deadline passes, the bin cannot restore the item. You can [inspect an older backup](restore-offline.md) and open an independent copy. Expiry does not erase backups or shared attachments.

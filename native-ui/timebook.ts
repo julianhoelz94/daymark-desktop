@@ -8,6 +8,9 @@ import { today, offset } from "./week-days";
 import { isClosed } from "./taskflow-state";
 import { watch, permission, type Hours } from "./timebook-reminder";
 
+/** A reminder write redraws this window. Carry only the reviewed date and any unsent edit across it. */
+const reports = new WeakMap<Editor, { date: string; total?: string }>();
+
 /** Validate an unambiguous hours-and-minutes value.
  * @param raw - User-entered duration.
  * @returns Whole minutes including zero, or undefined on invalid input.
@@ -75,6 +78,10 @@ function preferences(editor: Editor, book: Hours, panel: HTMLElement): void {
     choice.disabled = true;
     if (mode !== "off") await permission();
     choice.disabled = false;
+    if (!panel.isConnected) return;
+    const total = element<HTMLInputElement>("hours-total");
+    const date = element<HTMLInputElement>("hours-date").value;
+    reports.set(editor, { date, total: total.value === total.defaultValue ? undefined : total.value });
     save(editor, "timebook", { kind: "remind", mode }, "daily-hours");
   };
   label.append(choice);
@@ -108,6 +115,7 @@ function report(editor: Editor, panel: HTMLElement, book: Hours): void {
       total.focus();
       return;
     }
+    reports.delete(editor);
     save(
       editor,
       "timebook",
@@ -125,6 +133,7 @@ function report(editor: Editor, panel: HTMLElement, book: Hours): void {
     }
     const saved = book.hours[day];
     total.value = saved === undefined ? "" : duration(saved);
+    total.defaultValue = total.value;
     total.disabled = submit.disabled = !day || !editor.drafts.data.writable;
     state.textContent = !day
       ? text("invalid_date")
@@ -159,7 +168,11 @@ function report(editor: Editor, panel: HTMLElement, book: Hours): void {
   hint.textContent = text("hoursHint");
   panel.append(tools, shortcuts, label, row, hint);
   dateField(field.id, "hoursDate");
-  select(today());
+  const pending = reports.get(editor);
+  reports.delete(editor);
+  field.value = pending?.date ?? calendarDay(today());
+  refresh();
+  if (pending?.total !== undefined) total.value = pending.total;
   total.focus();
 }
 

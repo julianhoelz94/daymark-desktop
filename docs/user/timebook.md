@@ -13,4 +13,6 @@ Record one daily total, including a day off. Use a task’s focus timer separate
 
 Each reported date shows one total. Zero is a reported day. A blank date remains unreported. Focus intervals never add hours.
 
+Changing a reminder saves only that setting. Reopen **Daily hours** in the same window to finish entering your total for the selected date.
+
 If another window changed the file, check the updated total before trying again.

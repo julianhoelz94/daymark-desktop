@@ -11,6 +11,6 @@ Reverse one saved action while keeping unrelated edits. Moving several selected 
 
 ## Result
 
-Undo adds one revision. Other tasks keep their later edits. If two plans for one occurrence merged on the same day, undo restores the earlier set of days.
+Undo adds one revision. Other tasks keep their later edits. To reverse two moves on the same occurrence, undo the newest one first. A reminder change cannot be undone if it would turn on reminders for a second device. If two plans for one occurrence merged on the same day, undo restores the earlier set of days.
 
 If a task changed again or a dependency is missing, choose **Review latest changes** and compare the affected records. A failed undo leaves the whole group unchanged. For deleted items, use the [recycle bin](timeline-recycle.md).

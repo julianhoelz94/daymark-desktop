@@ -181,3 +181,49 @@ test("distinct daily assignments and ending a weekly series survive an offline r
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+test("skipping a recurring parent keeps the linked child while ending it reviews the hierarchy", async ({
+  page,
+}) => {
+  const folder = mkdtempSync(join(tmpdir(), "daymark-skip-parent-"));
+  const host = worker(folder);
+  try {
+    await page.clock.setFixedTime(new Date(2028, 0, 31, 12));
+    await host.attach(page);
+    await begin(page);
+    await page.locator("#flow-repeat").click();
+    await page.locator("#flow-start-repeat").click();
+    await expect(page.locator("#flow-history option")).toHaveCount(1);
+    await page.locator("#flow-child").click();
+    await page.locator("#flow-title").fill("Proof");
+    await page.locator("#flow-create").click();
+    await expect(page.locator("#week-edit .flow-actions summary")).toContainText("0/1");
+    await page.locator("#week-show").click();
+    const parent = page.locator(".week-card").filter({ has: page.getByText("Cover", { exact: true }) });
+    const child = page.locator(".week-card").filter({ has: page.getByText("Proof", { exact: true }) });
+    const original = await parent.getAttribute("data-occurrence");
+    const kept = await child.getAttribute("data-occurrence");
+    await parent.locator(".flow-command").click();
+    await page.locator("#menu-flow-delete").click();
+    await page.getByRole("button", { name: "Only this occurrence" }).click();
+    await expect(parent).toHaveAttribute("data-day", "2028-02-01");
+    await expect(child).toHaveAttribute("data-occurrence", kept!);
+    await expect(child).toHaveAttribute("data-day", "2028-01-31");
+    await expect(child).toContainText("Subtask of Cover");
+    await page.locator("#timeline-open").press("ControlOrMeta+z");
+    await expect(parent).toHaveAttribute("data-occurrence", original!);
+    await parent.locator(".flow-command").click();
+    await page.locator("#menu-flow-delete").click();
+    await page.getByRole("button", { name: "End series", exact: true }).click();
+    await page.getByRole("button", { name: "Promote subtasks to independent tasks" }).click();
+    await expect(parent).toHaveCount(0);
+    await expect(child.locator(".flow-caption")).toHaveCount(0);
+    await page.locator("#timeline-open").press("ControlOrMeta+z");
+    await expect(parent).toHaveAttribute("data-occurrence", original!);
+    await expect(child).toHaveAttribute("data-occurrence", kept!);
+    await expect(child).toContainText("Subtask of Cover");
+  } finally {
+    await host.stop();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});

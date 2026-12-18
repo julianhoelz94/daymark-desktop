@@ -70,6 +70,11 @@ pub fn preview(source: &Path) -> Result<Value> {
 /// Rechecks the preview token before projecting records. Refuses a swapped or damaged file.
 pub fn preview_records(source: &Path, token: &str) -> Result<Value> {
     let candidate = Candidate::checked(source, &std::env::temp_dir(), token)?;
+    read_candidate(&candidate)
+}
+
+/// Run the window's complete read against an isolated file without granting edit authority.
+fn read_candidate(candidate: &Candidate) -> Result<Value> {
     let mut db = open(&candidate.path, false)?;
     meetings::execute(&mut db, json!({"version":1,"kind":"read"}))
 }

@@ -63,6 +63,25 @@ it("resolves one anchor over plain text and leaves nested markup entirely inert"
   }
 });
 
+it("keeps HTML cell boundaries when the alternate text collapses empty cells", async () => {
+  const html = "<table><tr><td>A</td><td></td><td>B</td></tr></table>";
+  for (const plain of ["A B", "A\tB", "A\t\tB\nextra"]) {
+    const item = fromText({ plain, html });
+    expect(item.kind).toBe("table");
+    await copyClipboard({ ...item, filename: null }, Promise.resolve(item.payload));
+    expect(writeText).toHaveBeenLastCalledWith("A\t\tB");
+  }
+  const tsv = "other\t\tcolumns\r\n";
+  expect(literal(fromText({ plain: "A B", html, tsv }).payload)).toBe(tsv);
+  expect(literal(fromText({ plain: "A\t\tB", html }).payload)).toBe("A\t\tB");
+  expect(literal(fromText({ plain: tsv, html: "<table><tr><td>label</td></tr></table>" }).payload)).toBe(
+    tsv,
+  );
+  expect(
+    literal(fromText({ plain: "A\tB", html: "<table><tr><td>A\tB</td></tr></table>" }).payload),
+  ).toBe('"A\tB"');
+});
+
 it("keeps quoted cell boundaries and original whitespace through copy", async () => {
   const cells = 'a\t\t"x\ny"\n"b""c"\tz\t';
   const html =

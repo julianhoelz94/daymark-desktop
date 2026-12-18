@@ -384,3 +384,108 @@ fn bounded_reconnect() {
         Err("out_of_scope")
     );
 }
+
+/// A skip with a successor retains the entire tree. A stale cascade must not change its edges.
+#[test]
+fn skip_parent_keeps_links_and_restores_the_original_occurrence() {
+    let (_dir, mut repo, base) = fixture();
+    let db = repo.connection(true).unwrap();
+    let id = &base["occurrences"][0]["id"];
+    tree(db, &base);
+    let before = edit(db, start(id, "daily", "one", "2028-01-31")).unwrap();
+    let mut skip = change(id, "delete");
+    skip["scope"] = json!("one");
+    let mut unsafe_choice = skip.clone();
+    unsafe_choice["reviewed"] = review(&before, 3);
+    for choice in ["all", "promote"] {
+        unsafe_choice["children"] = json!(choice);
+        assert_eq!(edit(db, unsafe_choice.clone()), Err("invalid_request"));
+        assert_eq!(read(db), before);
+    }
+    let saved = edit(db, skip).unwrap();
+    assert_eq!(saved["tasks"], before["tasks"]);
+    assert_eq!(
+        saved["workflows"]["taskflow"]["edges"],
+        before["workflows"]["taskflow"]["edges"]
+    );
+    let after = saved["occurrences"].as_array().unwrap();
+    assert_eq!(&after[..4], &before["occurrences"].as_array().unwrap()[1..]);
+    assert_eq!(after[4]["originalKey"], "2028-02-01");
+    assert_eq!(after[4]["taskId"], base["tasks"][0]["id"]);
+    let restored = undo(db, &saved).unwrap();
+    assert_eq!(restored["occurrences"], before["occurrences"]);
+    assert_eq!(
+        restored["workflows"]["taskflow"],
+        before["workflows"]["taskflow"]
+    );
+}
+
+/// Ending a series retains its structural identity when completed work survives.
+#[test]
+fn end_parent_with_history_keeps_children() {
+    let (_dir, mut repo, base) = fixture();
+    let db = repo.connection(true).unwrap();
+    let id = &base["occurrences"][0]["id"];
+    edit(db, start(id, "daily", "one", "2028-01-31")).unwrap();
+    let next = edit(db, change(id, "completed")).unwrap();
+    let before = related(db, &base["tasks"][0]["id"], "child", "Proof").unwrap();
+    let mut end = change(&next["occurrences"][1]["id"], "delete");
+    end["scope"] = json!("series");
+    let retained = edit(db, end).unwrap();
+    assert_eq!(
+        retained["occurrences"],
+        json!([before["occurrences"][0], before["occurrences"][2]])
+    );
+    assert_eq!(
+        retained["workflows"]["taskflow"]["edges"],
+        before["workflows"]["taskflow"]["edges"]
+    );
+    assert_eq!(
+        retained["workflows"]["taskflow"]["series"][0]["ended"],
+        true
+    );
+    let restored = undo(db, &retained).unwrap();
+    assert_eq!(restored["occurrences"], before["occurrences"]);
+    assert_eq!(
+        restored["workflows"]["taskflow"],
+        before["workflows"]["taskflow"]
+    );
+}
+
+/// Deleting the final slot or ending without retained history needs an explicit parent decision.
+#[test]
+fn remove_final_parent_reviews_children_and_undo_restores_both_choices() {
+    for (scope, choice) in [("one", "promote"), ("series", "promote"), ("series", "all")] {
+        let (_dir, mut repo, base) = fixture();
+        let db = repo.connection(true).unwrap();
+        let id = &base["occurrences"][0]["id"];
+        related(db, &base["tasks"][0]["id"], "child", "Proof").unwrap();
+        let mut schedule = start(id, "daily", "one", "2028-01-31");
+        if scope == "one" {
+            schedule["rule"]["stop"] = json!("2028-01-31");
+        }
+        let before = edit(db, schedule).unwrap();
+        let mut remove = change(id, "delete");
+        remove["scope"] = json!(scope);
+        remove["reviewed"] = review(&before, 1);
+        assert_eq!(edit(db, remove.clone()), Err("invalid_request"));
+        assert_eq!(read(db), before);
+        remove["children"] = json!(choice);
+        let saved = edit(db, remove).unwrap();
+        if choice == "all" {
+            assert_eq!(saved["tasks"], json!([]));
+        } else {
+            assert_eq!(saved["tasks"], json!([before["tasks"][1]]));
+            assert_eq!(
+                saved["workflows"]["taskflow"]["edges"][0]["parentId"],
+                Value::Null
+            );
+        }
+        let restored = undo(db, &saved).unwrap();
+        assert_eq!(restored["occurrences"], before["occurrences"]);
+        assert_eq!(
+            restored["workflows"]["taskflow"],
+            before["workflows"]["taskflow"]
+        );
+    }
+}

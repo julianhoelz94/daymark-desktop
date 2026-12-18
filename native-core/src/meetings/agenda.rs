@@ -209,7 +209,8 @@ fn reply(db: &Transaction<'_>, edit: &Value) -> Result<Option<String>> {
     let answer = id(value)?;
     let current: String = db
         .query_row(
-            "SELECT text FROM reply WHERE id=? AND point_id=?",
+            "SELECT text FROM reply WHERE id=? AND point_id=?
+             AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.kind='reply' AND r.id=reply.id)",
             [answer, point],
             |row| row.get(0),
         )
@@ -235,7 +236,8 @@ fn remove_reply(db: &Transaction<'_>, edit: &Value) -> Result<String> {
     let linked: bool = db
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM meeting_task WHERE reply_id=reply.id)
-         FROM reply WHERE point_id=? AND id=?",
+         FROM reply WHERE point_id=? AND id=?
+         AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.kind='reply' AND r.id=reply.id)",
             [point, answer],
             |row| row.get(0),
         )
@@ -245,7 +247,13 @@ fn remove_reply(db: &Transaction<'_>, edit: &Value) -> Result<String> {
     if linked {
         return Err("reply_linked");
     }
-    db.execute("DELETE FROM reply WHERE id=?", [answer]).db()?;
+    // Retain only the slot during recovery. Undo updates it in place, preserving order.
+    // Always change the value so the journal records even a literal “Removed” answer.
+    db.execute(
+        "UPDATE reply SET text=CASE text WHEN 'Removed' THEN '[Removed]' ELSE 'Removed' END WHERE id=?",
+        [answer],
+    )
+    .db()?;
     Ok(answer.to_owned())
 }
 

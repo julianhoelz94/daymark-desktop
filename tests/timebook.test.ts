@@ -129,6 +129,47 @@ it("keeps denied or absent system permissions optional", async () => {
   });
 });
 
+it("keeps the chosen date and unsent correction while saving only the reminder", async () => {
+  mount(editor);
+  field("#daily-hours").click();
+  field(".hours-row button:nth-child(2)").click();
+  field("#hours-total").value = "7:35";
+  field("#hours-mode").value = "morning";
+  field("#hours-mode").dispatchEvent(new Event("change"));
+  await vi.advanceTimersByTimeAsync(1);
+  expect(commit).toHaveBeenCalledOnce();
+  expect(commit).toHaveBeenCalledWith({
+    kind: "workflow",
+    feature: "timebook",
+    edit: { kind: "remind", mode: "morning" },
+  });
+  field("dialog").remove();
+  field("#daily-hours").click();
+  expect(field("#hours-date").value).toBe("31.12.2026");
+  expect(field("#hours-total").value).toBe("7:35");
+  expect(field("output").textContent).toBe("Reported 0:00");
+  field("#hours-total").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await vi.advanceTimersByTimeAsync(1);
+  expect(commit).toHaveBeenLastCalledWith({
+    kind: "workflow",
+    feature: "timebook",
+    edit: { kind: "report", day: "2026-12-31", minutes: 455 },
+  });
+  field("dialog").remove();
+  field("#daily-hours").click();
+  expect(field("#hours-total").value).toBe("");
+});
+
+it("ignores a permission response after the owning dialog disappears", async () => {
+  mount(editor);
+  field("#daily-hours").click();
+  field("#hours-mode").value = "morning";
+  field("#hours-mode").dispatchEvent(new Event("change"));
+  field("dialog").remove();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(commit).not.toHaveBeenCalled();
+});
+
 it("offers focus in the exact task menu, including stop and resume", async () => {
   mount(editor);
   field("details button").click();

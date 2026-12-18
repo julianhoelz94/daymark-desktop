@@ -27,8 +27,14 @@ async function intervals(page: Page) {
   await page.locator("#daily-hours").click();
   await expect(page.locator("#hours-date")).toHaveValue("01.01.2027");
   await expect(page.locator("#hours-total")).toHaveValue("");
+  await page.getByRole("button", { name: "Yesterday", exact: true }).click();
+  await page.locator("#hours-total").fill("7:35");
   await page.locator("#hours-mode").selectOption("morning");
   await expect(page.locator("#status")).toContainText("31.12.2026");
+  await page.locator("#daily-hours").click();
+  await expect(page.locator("#hours-date")).toHaveValue("31.12.2026");
+  await expect(page.locator("#hours-total")).toHaveValue("7:35");
+  await expect(page.locator(".hours output")).toHaveText("Unreported");
 }
 
 /** Review the last local day of the previous year.
@@ -67,7 +73,6 @@ test("Focus, daily reporting, a concurrent correction and deduplicated reminder 
     const first = await context.newPage();
     await host.attach(first);
     await intervals(first);
-    await yesterday(first);
     await first.locator("#hours-total").fill("0:00");
     await first.locator("#hours-total").press("Enter");
     await first.locator("#new-window").click();

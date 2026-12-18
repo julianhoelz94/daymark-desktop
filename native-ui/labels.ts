@@ -235,6 +235,8 @@ export const english = {
   incompatible_writer: "Use a compatible version of Daymark to edit this file.",
   unsafe_path: "Choose a separate local destination outside the live repository.",
   upgrade_unavailable: "A safe upgrade is unavailable. Leave the original intact.",
+  upgrade_read_failed:
+    "The upgraded file could not be opened. Your original is unchanged. Keep it and the safety backup.",
   publish_failed: "Could not publish the verified file. Check the destination before retrying.",
 };
 

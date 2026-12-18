@@ -108,7 +108,7 @@ function bookmark(value: string, caption?: string): ResourceInput {
   return stringItem("bookmark", value, caption?.trim() || value.split("/")[2].split(/[?#]/)[0]);
 }
 /**
- * Convert table cells using spreadsheet quoting when no plain alternative exists.
+ * Convert table cells using spreadsheet quoting, independently of any plain text.
  * @param table - Inert clipboard table.
  * @returns TSV preserving empty cells, quotes, tabs and embedded newlines.
  */
@@ -119,6 +119,20 @@ function spreadsheet(table: HTMLTableElement): string {
       return /[\t\r\n"]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
     }).join("\t"),
   ).join("\n");
+}
+/**
+ * Keep an equivalent plain export byte-for-byte, including BOM and platform line endings.
+ * A single HTML wrapper cell adds no structure to an already tab-separated export.
+ * @param table - Inert HTML representation.
+ * @param alternative - Plain clipboard representation, which may have lost separators.
+ * @returns TSV with the original cell boundaries.
+ */
+function tableText(table: HTMLTableElement, alternative?: string): string {
+  const cells = spreadsheet(table);
+  if (!alternative) return cells;
+  if (!/[\t\n]/.test(cells) && alternative.includes("\t")) return alternative;
+  const normalized = alternative.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
+  return normalized === cells || normalized === cells + "\n" ? alternative : cells;
 }
 /**
  * Parse a disconnected template. Never insert its nodes into the document, even for previews.
@@ -141,9 +155,10 @@ function inspect(html: string): DocumentFragment {
  */
 export function fromText(data: Flavors): ResourceInput {
   if (Object.values(data).some((item) => item && item.length > maxBytes / 8)) throw Error("resTooLarge");
+  if (data.tsv) return stringItem("table", data.tsv);
   const fragment = inspect(data.html ?? "");
   const table = fragment.querySelector("table");
-  if (data.tsv || table) return stringItem("table", data.tsv || data.plain || spreadsheet(table!));
+  if (table) return stringItem("table", tableText(table, data.plain));
   const anchors = fragment.querySelectorAll("a[href]");
   if (anchors.length === 1) return bookmark(anchors[0].getAttribute("href")!, anchors[0].textContent);
   const uri = data.uri?.split(/\r?\n/).filter((v) => v && !v.startsWith("#"));

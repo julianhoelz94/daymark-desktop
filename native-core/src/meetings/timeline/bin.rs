@@ -55,7 +55,8 @@ pub fn observe(db: &Transaction<'_>, time: i64, operation: &str) -> Result<()> {
     if operation == "timeline.undo" {
         return Ok(());
     }
-    db.execute("WITH removals(kind,id,name) AS (
+    db.execute(
+        "WITH removals(kind,id,name) AS (
         SELECT 'task',latest->>'id',latest->>'title' FROM temp.timeline_stage WHERE entity='task'
           AND previous->>'deleted'=0 AND latest->>'deleted'=1
         UNION ALL
@@ -63,10 +64,13 @@ pub fn observe(db: &Transaction<'_>, time: i64, operation: &str) -> Result<()> {
           JOIN occurrence o ON o.id=s.latest->>'occurrence_id' JOIN task t ON t.id=o.task_id
           WHERE s.entity='occurrence_skip' AND s.previous IS NULL
         UNION ALL
-        SELECT 'reply',previous->>'id',previous->>'text' FROM temp.timeline_stage WHERE entity='reply' AND latest IS NULL
+        SELECT 'reply',previous->>'id',previous->>'text' FROM temp.timeline_stage
+          WHERE entity='reply' AND ?3='agenda.removeReply'
     ) INSERT INTO recycle(kind,id,revision,deleted_ms,expires_ms,name)
         SELECT kind,id,head_revision,?1,?2,substr(name,1,160) FROM removals CROSS JOIN repository",
-        params![time,time+days(db)?*86_400_000]).db()?;
+        params![time, time + days(db)? * 86_400_000, operation],
+    )
+    .db()?;
     Ok(())
 }
 
@@ -143,7 +147,11 @@ pub fn retire(db: &Transaction<'_>, time: i64) -> Result<()> {
                 )
                 .db()?;
             }
-            _ => (), // Replies were already removed. Occurrences share the task's title.
+            "reply" => {
+                // Once recovery is closed the scrubbed position is no longer needed.
+                db.execute("DELETE FROM reply WHERE id=?", [&id]).db()?;
+            }
+            _ => (), // Occurrences share the task's title.
         }
     }
     Ok(())

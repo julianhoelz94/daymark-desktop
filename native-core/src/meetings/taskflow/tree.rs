@@ -110,17 +110,18 @@ pub(super) fn descendants(
     Ok(rows)
 }
 
-/// Recycle an empty series or one-off task. Retain the identity when closed instances remain.
-pub(super) fn recycle(db: &Transaction<'_>, task: &str) -> Result<()> {
-    db.execute(
-        "UPDATE task SET deleted=1 WHERE id=?1 AND (
+/// Report whether the task itself was recycled. A live or historical occurrence keeps its parent identity.
+pub(super) fn recycle(db: &Transaction<'_>, task: &str) -> Result<bool> {
+    let rows = db
+        .execute(
+            "UPDATE task SET deleted=1 WHERE id=?1 AND (
         NOT EXISTS(SELECT 1 FROM task_series WHERE task_id=?1) OR
         NOT EXISTS(SELECT 1 FROM occurrence WHERE task_id=?1 AND id NOT IN
         (SELECT occurrence_id FROM occurrence_skip)))",
-        [task],
-    )
-    .db()?;
-    Ok(())
+            [task],
+        )
+        .db()?;
+    Ok(rows == 1)
 }
 
 /// Close existing open instances only. A repeating child resumes its own cadence.

@@ -334,3 +334,33 @@ it("limits background batches and supports a manual continuation after undo", as
   expect(commit).toHaveBeenCalledTimes(2);
   expect(last()).toMatchObject({ kind: "sync", taskId: "a", today: "2028-07-01" });
 });
+
+it.each([
+  ["flowOne", false, null, "todo", false],
+  ["flowOne", false, start, "todo", true],
+  ["flowOne", true, null, "todo", true],
+  ["flowOne", false, start, "completed", false],
+  ["flowEnd", false, null, "completed", false],
+  ["flowEnd", false, null, "todo", true],
+] as const)(
+  "limits parent review for %s with ended=%s, stop=%s, history=%s",
+  (key, ended, stop, history, removes) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2028-01-31T12:00:00"));
+    data.workflows!.taskflow!.series.push({ ...series, ended, rule: { ...rule, stop } });
+    if (history === "completed")
+      data.occurrences.push({ ...parent, id: "prior", originalKey: "2028-01-30", status: history });
+    review(editor, { ...parent, originalKey: start }, "delete");
+    element("flow-" + key).click();
+    if (removes) {
+      expect(commit).not.toHaveBeenCalled();
+      expect(find("dialog").textContent).toContain("Job b");
+      element("flow-flowPromote").click();
+      expect(last()).toMatchObject({ children: "promote", reviewed: ["b", "c", "d"] });
+    } else {
+      expect(find("dialog")).toBeNull();
+      expect(last()).toMatchObject({ target: "delete", occurrenceId: parent.id, reviewed: [] });
+      expect(last().children).toBeUndefined();
+    }
+  },
+);

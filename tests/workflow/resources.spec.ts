@@ -49,7 +49,7 @@ async function blankClipboard(page: Page): Promise<void> {
 }
 
 /**
- * Create a meeting with ordinary editor paste followed by four library entries.
+ * Create a meeting with ordinary editor paste followed by five library entries.
  * @param page - New empty repository.
  * @param seed - Generated synthetic name.
  * @param url - Literal test address, never opened.
@@ -95,6 +95,13 @@ async function capture(
     }),
   ).toBe(true);
   await expect(list).toHaveCount(2);
+  expect(
+    await paste(target, {
+      "text/plain": "A B",
+      "text/html": "<table><tr><td>A</td><td></td><td>B</td></tr></table>",
+    }),
+  ).toBe(true);
+  await expect(list).toHaveCount(3);
   const image = await target.evaluate(async (button, payload) => {
     const canvas = document.createElement("canvas");
     canvas.width = 64;
@@ -114,10 +121,10 @@ async function capture(
     );
     return btoa(String.fromCharCode(...new Uint8Array(await png.arrayBuffer())));
   }, bytes);
-  await expect(list).toHaveCount(4);
-  await expect(page.getByRole("button", { name: "Detach", exact: true })).toHaveCount(4);
+  await expect(list).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Detach", exact: true })).toHaveCount(5);
   await list.filter({ hasText: "試作.bin" }).getByText("Detach").click();
-  await expect(page.getByRole("button", { name: "Detach", exact: true })).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Detach", exact: true })).toHaveCount(4);
   await page.keyboard.press("Escape");
   await page.locator("#file-options").click();
   await page.locator("#backup").click();
@@ -143,10 +150,11 @@ async function verify(
   await blankClipboard(page);
   await page.locator("#resources-open").click();
   const rows = page.locator(".resources-item");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   for (const [title, expected] of [
     ["Label", url],
     ["cells", table],
+    ["A B", "A\t\tB"],
     ["Pixel.png", image],
   ]) {
     await rows.filter({ hasText: title }).getByText("Copy", { exact: true }).click();

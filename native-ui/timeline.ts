@@ -1,5 +1,6 @@
 /** @file Local action history, keyboard undo and independent meeting completion controls. */
 import type { Editor } from "./editor";
+import { status } from "./elements";
 import { command, dialog, save, toolbar } from "./features";
 import { glyph, icon } from "./symbol";
 import { text, dateTime } from "./labels";
@@ -85,9 +86,13 @@ function meeting(editor: Editor, state: Timeline): void {
     stamp.textContent = text("timelineCompleted", { time: dateTime(state.completed[id]) });
     area.append(stamp);
   } else {
-    const complete = command(text("timelineComplete"), () =>
-      save(editor, "timeline", { kind: "complete", meetingId: id }),
-    );
+    const complete = command(text("timelineComplete"), () => {
+      if (document.querySelector("#meeting-view .composer .draft-conflict"))
+        return status(text("tabChoose"), true);
+      save(editor, "timeline", { kind: "complete", meetingId: id });
+    });
+    // The composer flushes and replays identified commands only after the save succeeds.
+    complete.id = "timeline-complete-" + id;
     complete.prepend(glyph("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"));
     area.append(complete);
   }

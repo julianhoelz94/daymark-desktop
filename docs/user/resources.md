@@ -13,6 +13,6 @@ Keep a file, image, web link, excerpt, code sample or spreadsheet cells in a top
 
 ## Result
 
-A verified backup includes the content and its references. Restore a copy to use them on another computer. Web destinations may require internet access.
+A verified backup includes the content and its references. Restore a copy to use them on another computer. Spreadsheet copies keep empty cells when the clipboard supplies tab-separated data or an HTML table. Web destinations may require internet access.
 
 Keep each selection within 16 items and 8 MiB, with up to 1 MiB per text item. If clipboard access fails, try keyboard paste or **Add files**. Avoid secrets, signed links and local paths.

@@ -141,7 +141,7 @@ pub fn replace(
 /// Upgrade only an authorized older repository, using a fresh verified safety copy as input.
 ///
 /// # Errors
-/// Refuses unsupported writers, failed protection, incomplete migrations and publication errors.
+/// Refuses unsupported writers, failed protection, unreadable migrations and publication errors.
 pub fn upgrade(mut owner: Owner, backup: &Path) -> Result<Value> {
     if !owner.can_upgrade() {
         return Err("upgrade_unavailable");
@@ -150,5 +150,7 @@ pub fn upgrade(mut owner: Owner, backup: &Path) -> Result<Value> {
     let (protection, mut candidate) = protect(owner, backup, &current)?;
     storage::upgrade(&mut open(&candidate.path, true)?)?;
     candidate.inventory.version = storage::LATEST;
+    // Schema and inventory checks alone cannot detect limits in the new workspace projection.
+    super::read_candidate(&candidate).map_err(|_| "upgrade_read_failed")?;
     install(protection, candidate, backup)
 }

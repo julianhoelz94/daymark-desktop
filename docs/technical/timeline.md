@@ -12,9 +12,9 @@ A regular snapshot includes 20 recent action headers. The [review query](../../n
 
 ## Reversal and correction
 
-[Reversal](../../native-core/src/meetings/timeline/patch.rs) checks the expected head, previously undone revisions, exact current rows, touched occurrences, foreign keys and missing dependencies. Deltas run in reverse order. A conflict or unexpected cascade rolls everything back, including partially reversed rows. Unrelated actions may remain in place. The original revision stays immutable. The new revision records its source in `undo_of`.
+[Reversal](../../native-core/src/meetings/timeline/patch.rs) checks the expected head, previously undone revisions, exact current rows, touched occurrences, foreign keys and missing dependencies. Deltas run in reverse order. A conflict or unexpected cascade rolls everything back, including partially reversed rows. Unrelated actions may remain in place. On later moves, a fully reversed change and its inverse no longer block recovery. A reversed reminder preference must preserve the single designated device. The original revision stays immutable. The new revision records its source in `undo_of`.
 
-Meeting completion is an independent timestamp keyed by meeting ID. Explicit restoration can change only the reviewed meeting title, day, note, decision, question or reply text. It checks the comparison's exact head again and changes only the differing fields. A concurrent change requires a fresh comparison. Restoring content neither generates another meeting nor transfers any point. Existing point origins, series membership and task links keep their stable keys.
+The completion command goes through the active editor’s commit handler. Missing meeting and point owners expose their drafts for manual recovery. Meeting completion is an independent timestamp keyed by meeting ID. Explicit restoration can change only the reviewed meeting title, day, note, decision, question or reply text. It checks the comparison's exact head again and changes only the differing fields. A concurrent change requires a fresh comparison. Restoring content neither generates another meeting nor transfers any point. Existing point origins, series membership and task links keep their stable keys.
 
 ## Recycle lifecycle
 

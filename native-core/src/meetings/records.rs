@@ -187,7 +187,8 @@ fn from_reply(
         .query_row(
             "SELECT m.topic_id, p.id FROM meeting m
          JOIN point p ON p.meeting_id=m.id JOIN reply r ON r.point_id=p.id
-         WHERE m.id=? AND r.id=?",
+         WHERE m.id=? AND r.id=?
+         AND NOT EXISTS(SELECT 1 FROM recycle b WHERE b.kind='reply' AND b.id=r.id)",
             [meeting, reply],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )

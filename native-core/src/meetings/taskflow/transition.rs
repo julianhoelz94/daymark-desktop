@@ -114,6 +114,18 @@ fn end_scope(edit: &Value, instance: &Instance, target: &str) -> Result<bool> {
     }
 }
 
+/// A skip can leave an existing occurrence, a successor or closed history. Only retiring
+/// the parent identity warrants a hierarchy decision. Reject stale, wider deletion intents.
+fn remove(db: &Transaction<'_>, edit: &Value, task: &str, today: &str) -> Result<()> {
+    if tree::recycle(db, task)? {
+        return cascade(db, edit, task, true, today);
+    }
+    if edit.get("children").is_some() || edit.get("endSeries").is_some() {
+        return Err(INVALID);
+    }
+    Ok(())
+}
+
 /// Apply a checked transition and any reviewed descendants as one reversible operation.
 pub(super) fn apply(db: &Transaction<'_>, edit: &Value, today: &str) -> Result<Option<String>> {
     let id = request::id(&edit["occurrenceId"])?;
@@ -126,8 +138,8 @@ pub(super) fn apply(db: &Transaction<'_>, edit: &Value, today: &str) -> Result<O
     let task = &instance.task;
     let deleting = target == "delete";
     match target {
-        "completed" | "not_relevant" | "delete" => cascade(db, edit, task, deleting, today)?,
-        "todo" | "waiting" | "in_progress" => {}
+        "completed" | "not_relevant" => cascade(db, edit, task, false, today)?,
+        "todo" | "waiting" | "in_progress" | "delete" => {}
         _ => return Err(INVALID),
     }
     if ending {
@@ -140,7 +152,7 @@ pub(super) fn apply(db: &Transaction<'_>, edit: &Value, today: &str) -> Result<O
         }
     }
     if deleting {
-        tree::recycle(db, task)?;
+        remove(db, edit, task, today)?;
     }
     Ok(Some(id.to_owned()))
 }

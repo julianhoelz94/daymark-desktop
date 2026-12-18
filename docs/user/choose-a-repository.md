@@ -13,4 +13,6 @@ Open Daymark offline and choose where to keep your test work. Use only generated
 
 An open repository shows its name, saved revision and topics. **New window** opens the same file. To work in another repository, choose **Close** in that new window and open a different file. **Refresh** loads saved changes from another window.
 
+If an upgrade cannot open the new file, keep the original and the safety backup. Open the original read-only until the problem is resolved.
+
 If Windows reports a missing web view, use the WebView2 Runtime from prepared offline media. If a file is missing, locate the original before continuing.
