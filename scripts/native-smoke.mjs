@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import { once } from "node:events";
-import { statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { arch, cpus, platform, release, totalmem } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -56,11 +56,11 @@ function result(line) {
       line,
     );
   if (failure) throw Error("Native assertion failed during " + failure[1]);
-  const values = /^DAYMARK_DONE (\d+) (\d+) (\d+)$/.exec(line);
+  const values = /^DAYMARK_DONE (\d+) (\d+) (\d+) (\d+)$/.exec(line);
   assert(values, "Expected completed native operation");
-  const [, meetingMs, actionMs, outbound] = values.map(Number);
+  const [, meetingMs, actionMs, moveMs, outbound] = values.map(Number);
   assert.equal(outbound, 0, "WebView outbound attempt");
-  return { meetingMs, actionMs, outbound };
+  return { meetingMs, actionMs, moveMs, outbound };
 }
 
 /**
@@ -103,6 +103,45 @@ export async function observe(child, started, idleMs = 2000, timeoutMs = 90000, 
 }
 
 /**
+ * Summarize actual foreground saves and launches. Exclude restarts and placeholder timings.
+ * @param {object[]} fresh - One complete observation per fresh profile.
+ * @returns {object} Median, nearest-rank p95 and original millisecond samples for the audit.
+ */
+export function baseline(fresh) {
+  assert(fresh.length > 0, "Missing timing samples");
+  const report = {};
+  for (const field of ["readyMs", "meetingMs", "actionMs", "moveMs"]) {
+    const samplesMs = fresh.map((row) => row[field]);
+    assert(
+      samplesMs.every((t) => Number.isSafeInteger(t) && t > 0),
+      "Missing " + field,
+    );
+    const sorted = samplesMs.toSorted((a, b) => a - b);
+    const n = sorted.length;
+    const median = (sorted[Math.floor((n - 1) / 2)] + sorted[Math.floor(n / 2)]) / 2;
+    report[field] = { n, median, p95: sorted[Math.ceil(n * 0.95) - 1], samplesMs };
+  }
+  return report;
+}
+
+/**
+ * Require a complete debug run, including process exit and local network observations.
+ * @param {string} binary - Debug executable path on this runner.
+ * @param {string} profile - Private temporary directory.
+ * @param {object} scenario - A phase and the generated records for that phase.
+ * @returns {Promise<object>} Sanitized measurements for this run.
+ */
+async function phase(binary, profile, scenario) {
+  console.log("Starting " + scenario.run);
+  const started = performance.now();
+  const child = launch(binary, profile, scenario);
+  const sample = await observe(child, started, 2000, 90000, checkSockets);
+  assert.equal(remainingProcesses(), 0, "Daymark process survived shutdown");
+  console.log(JSON.stringify({ run: scenario.run, ...sample, socketSamples: 2 }));
+  return sample;
+}
+
+/**
  * Create a clean profile once, retaining the file only for restart and restore checks.
  * @param {string} binary - Absolute path to a dedicated smoke build.
  * @param {string} profile - Temporary directory used only by this test run.
@@ -125,13 +164,13 @@ async function measure(binary, profile) {
   );
   const primary = join(profile, "primary.daymark");
   const backup = join(profile, "transfer.daymark-backup");
+  const fresh = [];
+  const count = Number(process.env.DAYMARK_SAMPLES || 5);
+  assert(Number.isInteger(count) && count >= 1 && count <= 30, "Expected 1 to 30 fresh runs");
   let original, hash;
   for (const run of ["fresh", "reopen", "restore", "zoom"]) {
-    console.log("Starting " + run);
-    const started = performance.now();
-    const child = launch(binary, profile, { run, data });
-    const sample = await observe(child, started, 2000, 90000, checkSockets);
-    assert.equal(remainingProcesses(), 0, "Daymark process survived shutdown");
+    const sample = await phase(binary, profile, { run, data });
+    if (run === "fresh") fresh.push(sample);
     const current = inspectStorage(primary, seed);
     original ??= current;
     hash ??= digest(backup);
@@ -139,8 +178,16 @@ async function measure(binary, profile) {
     assert(hash === digest(backup), "Backup changed during preview or restore");
     if (run === "restore")
       compareCopy(original, inspectStorage(join(profile, "restored.daymark"), seed));
-    console.log(JSON.stringify({ run, ...sample, socketSamples: 2 }));
   }
+  while (fresh.length < count) {
+    const isolated = mkdtempSync(join(profile, "timing-"));
+    const sample = await phase(binary, isolated, { run: "fresh", data });
+    assert.equal(sample.webview, fresh[0].webview, "Engine changed between samples");
+    inspectStorage(join(isolated, "primary.daymark"), seed);
+    digest(join(isolated, "transfer.daymark-backup"));
+    fresh.push(sample);
+  }
+  console.log(JSON.stringify({ freshDebug: baseline(fresh) }));
 }
 
 /**

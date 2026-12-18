@@ -384,6 +384,7 @@ async function paste(...files: ClipboardFile[]): Promise<boolean> {
 it("checks file count, MIME type, size and PNG signature without consuming ordinary text paste", async () => {
   await launch(notes);
   element("meetings").querySelectorAll("button")[1].click();
+  expect(element("task").dispatchEvent(new Event("paste", { cancelable: true }))).toBe(true);
   expect(await paste()).toBe(false);
   for (const values of [
     [file, file],
@@ -434,4 +435,51 @@ it("retains a pending PNG on host errors and preview, then renders only the comm
   expect(document.body.textContent?.includes(image)).toBe(false);
   await click("source-reply");
   expect(element("image-pending").hidden).toBe(true);
+});
+
+it("opens a task-only topic and does not invent a meeting link", async () => {
+  await launch({ ...topic, tasks: linked.tasks, occurrences: linked.occurrences, writable: false });
+  expect(element("action-name").textContent).toBe("Lights");
+  expect(element("source-reply").hidden).toBe(true);
+});
+
+it("distinguishes a meeting-only link from a reply when the agenda has no answer", async () => {
+  await launch(topic);
+  edit("meeting", "Standup");
+  edit("point", "Unanswered");
+  const point = { id: "point", meetingId: first.id, text: "Unanswered" };
+  await click("save-meeting", { ...topic, revision: 2, meetings: [first], points: [point] });
+  expect(last().command.point.reply).toBeUndefined();
+  expect(element("action-form").hidden).toBe(true);
+  await click("refresh", {
+    ...linked,
+    meetings: [first],
+    points: [point],
+    replies: [],
+    links: [{ ...linked.links[0], meetingId: first.id, replyId: null }],
+  });
+  element("actions").querySelector("button")!.click();
+  expect(element("source-reply").textContent).toBe("Go to meeting");
+  await click("source-reply");
+  expect(document.activeElement!.id).toBe("meeting-name");
+});
+
+it("opens a copy only after explicit draft discard and a successful destination selection", async () => {
+  await launch(topic);
+  edit("meeting", "Unsent");
+  await click("preview", {
+    ...preview,
+    snapshot: empty,
+    target: undefined,
+    counts: { other: 1 },
+    differences: [{ table: "other", added: 1, removed: 0, changed: 0 }],
+  });
+  expect(element("target").textContent).toContain(topic.fileName);
+  expect(element("empty-title").textContent).toBe("No topics in this repository.");
+  expect(element("changes").textContent).toContain("Records");
+  await click("save-copy");
+  expect(last().kind).toBe("preview");
+  await click("confirm-replace", { ...empty, repositoryId: "independent" });
+  expect(last().kind).toBe("copy");
+  expect(element("file-name").dataset.id).toBe("independent");
 });

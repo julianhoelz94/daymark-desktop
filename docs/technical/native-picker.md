@@ -1,19 +1,19 @@
 # Offline picker verification
 
-The [first desktop build](../../CONTRIBUTING.md#build-the-desktop-picker) exercises one local Tauri window. It cannot change a repository. There is no installer, update service, test server, sign-in or database adapter. This is a feasibility build for [#10](https://github.com/julianhoelz94/daymark-desktop/issues/10).
+The [desktop build](../../CONTRIBUTING.md#build-the-desktop-picker) starts at an account-free local picker. No repository opens until a user chooses one or requests a second window on the current file.
 
-## What ships in the test build
+## What ships
 
-- [Build script](../../scripts/build.mjs) bundles the small TypeScript entry point with esbuild and copies an explicit set of local assets. The browser experiment and long-language fixture live outside the embedded directory. Keep generated output out of source control.
-- [Picker](../../native-ui/picker.ts) uses English text resources for labels, descriptions, status and unavailable actions. Missing keys retain English speech hints. The interface has no dates. Changing locale leaves the DD.MM.YYYY calendar convention alone. The local font covers Latin text and falls back to system fonts for other characters.
-- [Host](../../src-tauri/src/main.rs) creates the configured window once and accepts only the virtual Tauri document address for that platform. It rejects popups. The [policy](../../src-tauri/tauri.conf.json) blocks network connections and permits local scripts, images, fonts and styles. No file or service commands are registered. WebView storage is ephemeral. The engine can still create operating system cache files.
-- Native failures use embedded English resources so a missing Windows runtime can be explained before rendering HTML. The Windows configuration selects an offline installer for future packaging. Bundling is disabled until installer work starts.
+- The [build script](../../scripts/build.mjs) bundles TypeScript and copies local assets. The browser experiment, alternate-language fixture, test pipe and hosted driver stay outside the production asset tree.
+- The [picker](../../native-ui/picker.ts) uses English resources, fallback labels and keyboard focus. Calendar dates follow DD.MM.YYYY independently of the interface language.
+- The [host](../../src-tauri/src/main.rs) restricts navigation to the platform's virtual Tauri document and denies popups. Its [policy](../../src-tauri/tauri.conf.json) permits local assets and Tauri's IPC scheme and virtual IPC host. The only application command routes to a [window-bound session](ownership.md). Browser storage is ephemeral. Operating system caches can still exist.
+- Startup failures use bundled English messages. Native file dialogs select paths, and an additional native prompt guards protected replacement and upgrade. The host shows failed backup destinations locally and keeps raw paths out of driver logs. The Windows configuration selects an offline runtime installer for future packaging. Bundling remains disabled.
 
 ## Repeat the checks
 
-1. Run `npm run check`. The configuration tests reject a remote window, server, asset directory, extra font source and online bootstrapper. Protocol tests use temporary Node processes. The [browser checks](../../tests/e2e/picker.spec.ts) open local files offline, watch requests and sockets through close, check keyboard order, reload twice and check storage. The second fixture deliberately omits one label. Repeat with `DAYMARK_BROWSER=webkit npm run e2e` in Bash. These tests run against the assets outside Tauri.
-2. Run the [native workflow](../../.github/workflows/native.yml) on disposable GitHub-hosted Windows and macOS runners. The debug-only smoke build uses a temporary working directory, a Windows WebView profile override and a nonpersistent web view. Its [driver](../../src-tauri/src/smoke.rs) checks the focused picker and bundled font after page load. The last reopen injects the separate long-language fixture, checks the English fallback and sizes text to 200%. It signals readiness on stdout and waits for a quit request on stdin. The [runner](../../scripts/native-smoke.mjs) records the first launch, two reopens, process exit, leftover repository files in the profile, WebView version, OS, CPU, RAM, build ID and binary size. Startup runs from spawn to the signal. Memory is the root process working set or RSS after two idle seconds. It excludes WebView helpers.
-3. The workflow builds a separate release executable, checks it for driver markers and requires Cargo to reject a release with the smoke feature. Release artifacts stay on the runner. The timing samples are debug baselines only.
+1. Run `npm run check:all` following the [quality guide](native-quality.md). The [browser checks](../../tests/e2e/picker.spec.ts) watch requests and sockets, check keyboard order, reload twice, inspect storage and exercise long labels with a missing translation. The separate Rust-backed workflow tests the actual data services through a pipe.
+2. Follow the [native automation guide](native-automation.md) on disposable hosted runners. Record engine, OS, revision and profiling limitations. Check the release build independently.
+3. Complete the [framework evidence](pilot-decision.md) with the clean-machine checks below and a verified handoff in both directions.
 
 ## Remaining clean-machine checks
 

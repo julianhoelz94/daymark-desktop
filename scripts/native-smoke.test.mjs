@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { observe } from "./native-smoke.mjs";
+import { baseline, observe } from "./native-smoke.mjs";
 import { verifyBuild } from "./verify-release.mjs";
 import { compareCopy, fixture, inspectStorage } from "../tests/support/native-flow-storage.js";
 
@@ -25,7 +25,7 @@ const ready = 'console.log("DAYMARK_READY 123.4.5");';
 const run = `${ready}
     process.stdin.once("data", (chunk) => {
       if (chunk.toString() !== "RUN\\n") process.exit(1);
-      console.log("DAYMARK_DONE 25 15 0");
+      console.log("DAYMARK_DONE 25 15 12 0");
     });
 `;
 
@@ -41,6 +41,7 @@ test("measures a ready process, a completed transaction and a clean exit over st
   assert(sample.rootRssBytes > 0);
   assert.equal(sample.meetingMs, 25);
   assert.equal(sample.actionMs, 15);
+  assert.equal(sample.moveMs, 12);
   assert.equal(sample.outbound, 0);
 });
 
@@ -77,7 +78,7 @@ test("capture failure and outbound requests cannot be counted as native passes",
     simulate(ready + 'process.stdin.once("data", () => console.log("DAYMARK_FAILED meeting"));'),
     /meeting/,
   );
-  await assert.rejects(simulate(run.replace("25 15 0", "25 15 1")), /outbound/);
+  await assert.rejects(simulate(run.replace("25 15 12 0", "25 15 12 1")), /outbound/);
 });
 
 test("the WebView observer counts blocked URLs and lookalike domains without logging them", () => {
@@ -131,4 +132,13 @@ test("a restored copy needs fresh scope but must retain the original record link
   compareCopy(original, copy);
   assert.throws(() => compareCopy(original, original), /Inherited/);
   assert.throws(() => compareCopy(original, { ...copy, recordIds: ["reply", "task"] }), /Linked/);
+});
+
+test("timing baselines exclude placeholders and preserve original observations", () => {
+  const values = Array.from({ length: 20 }, (_, i) => 20 - i);
+  const rows = values.map((n) => ({ readyMs: n, meetingMs: n + 2, actionMs: n + 4, moveMs: n + 5 }));
+  assert.deepEqual(baseline(rows).readyMs, { n: 20, median: 10.5, p95: 19, samplesMs: values });
+  assert.equal(baseline(rows.slice(0, 3)).moveMs.median, 24);
+  assert.throws(() => baseline([]), /Missing timing/);
+  assert.throws(() => baseline([{ ...rows[0], moveMs: 0 }]), /Missing moveMs/);
 });

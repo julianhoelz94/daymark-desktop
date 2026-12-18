@@ -17,7 +17,11 @@ Treat each platform separately. Require both the native scenario and independent
 
 Only the native file chooser is replaced by predetermined paths in the dedicated debug build. Button handlers, Tauri IPC, the worker, SQLite and recovery logic are the production implementations. The driver uses inherited pipes. It exposes no listening port or test command. The production check observes the native window externally and does not repeat the transaction through a release hook. Signed packages remain untested.
 
-The job summary includes a synthetic seed and per-run JSON measurements. Only the fresh run measures meeting and action saves. Those timings run from button activation through visible refresh, using the WebView clock and a 10 ms polling interval. The remaining zero values mean no save was requested. Report one observation per save and one first launch per job. These debug observations cannot establish release performance or a reliable p95. Exclude WebView subprocesses from the reported memory figure.
+The job summary records the synthetic seed, monotonic timings and environment. The default is five fresh profiles. Set **samples** on a manual run to select 1–30. Only the first profile runs the additional restart, restore and enlarged-text phases. Every fresh measurement requires the complete capture and independent storage verification. A failure stops the report.
+
+The `freshDebug` summary lists raw milliseconds, sample count, arithmetic median and nearest-rank p95 for process launch to picker readiness, saving a meeting, creating an action with an image, and moving the plan without an attachment write. The latter three measure button activation through visible refresh on the WebView clock, polling every 10 ms. Reopen, restore and zoom phases do not contribute placeholder zeroes. The new processes can share operating system caches. Exclude WebView subprocesses from the reported memory figure. Treat debug timings as preliminary measurements.
+
+The [offline driver check](../../tests/workflow/driver.spec.js) replays the same scenario script through the Rust test pipe. For a diagnostic series, set `DAYMARK_DRIVER_SAMPLES=30` and `DAYMARK_DRIVER_SEED=563228705` in the environment before `npm run test:workflow`. This measures new browser contexts on a running engine and new Rust workers. Keep those numbers separate from desktop launches.
 
 ## Network and privacy boundaries
 

@@ -3,7 +3,8 @@
   const { run, data } = window.daymarkCase;
   let operation = "picker";
   let meetingMs = 0,
-    actionMs = 0;
+    actionMs = 0,
+    moveMs = 0;
 
   /**
    * Resolve a visible, enabled control on the current screen.
@@ -180,7 +181,9 @@
     await dragAndUndo();
     operation = "move";
     fill("move-to", data.moved);
+    const beforeMove = performance.now();
     await press("#move");
+    moveMs = Math.round(performance.now() - beforeMove);
     await press("#source-reply");
     operation = "rename";
     fill("rename", data.renamed);
@@ -228,7 +231,7 @@
 
   try {
     await scenario();
-    document.title = ["DAYMARK_DONE", meetingMs, actionMs, window.daymarkRequests()].join(" ");
+    document.title = ["DAYMARK_DONE", meetingMs, actionMs, moveMs, window.daymarkRequests()].join(" ");
   } catch {
     document.title = "DAYMARK_FAILED " + operation;
   }

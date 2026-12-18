@@ -10,6 +10,10 @@ on:
         description: Optional replay seed from the job summary
         type: string
         required: false
+      samples:
+        description: Fresh debug runs for timing (1 to 30)
+        type: number
+        default: 5
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ jobs:
             extension: ""
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+      DAYMARK_SAMPLES: ${{ inputs.samples }}
       DAYMARK_SEED: ${{ inputs.seed }}
     defaults:
       run:

@@ -1,21 +1,22 @@
 # Daymark Desktop
 
-Turn a meeting reply into a task, plan the work and keep its deadline separate. Daymark is an early prototype for an offline Windows and macOS app.
+Turn a meeting reply into a task, plan the work and keep its deadline separate. Daymark is an experimental offline desktop app for Windows and macOS.
 
-**There is no installer yet.** The current browser experiment uses temporary SQLite files and fictional input. Keep real notes out of it.
+**Use generated data only.** The format can change. Backups are unencrypted. Both desktop platforms still need native validation before the pilot can start. There is no installer yet.
 
 ## Start here
 
-- [Check the local desktop picker](docs/user/choose-a-repository.md)
-- [Try the offline workflow](docs/user/plan-an-action.md)
+- [Choose a local repository](docs/user/choose-a-repository.md)
+- [Save a meeting and plan an action](docs/user/meeting-action.md)
+- [Back up and restore offline](docs/user/restore-offline.md)
 - [Set up a development environment](CONTRIBUTING.md)
 - [Follow the work on GitHub Issues](https://github.com/julianhoelz94/daymark-desktop/issues)
 - [Read the architecture](docs/technical/architecture.md), [implementation plan](docs/plans/daymark-desktop.md) or [testing plan](docs/plans/daymark-testing.md)
 
 ## What works today
 
-The automated scenario saves a meeting, a reply and one linked action. It changes the planned day, snapshots the open database and reopens the copy in a fresh offline browser session. Tests verify the original deadline, reply and identifiers.
+The desktop code creates local SQLite repositories, saves a multiline reply and links a task back to that exact reply. You can move its planned day across a week boundary, reopen the file, review verified backups and restore a separate copy without an account. Replacement requires a matching history, a fresh comparison, confirmation and a verified safety backup.
 
-The [version 1 command reference](docs/technical/commands.md) adds executable examples for meetings without replies, tasks with multiple planned days and safe retries. These run in a separate in-memory test implementation. The preview still requires one planned day, a due date and a reply.
+[Native checks](docs/technical/native-automation.md) cover the desktop workflow on isolated runners. The [framework decision](docs/technical/pilot-decision.md) lists the evidence still needed. The [two-device experiment](docs/technical/sync-trial.md) uses disposable local services. Live sync, imports and the full calendar remain future work.
 
-The native Tauri build opens a local-only repository picker. Create, open and restore are still unavailable. User-managed repositories, import, the full calendar and two-device sync are planned. The experimental database format can change.
+The separate [browser preview](docs/user/plan-an-action.md) uses temporary data and a narrower workflow. The [command reference](docs/technical/commands.md) explains the versioned operations and safe retries.
