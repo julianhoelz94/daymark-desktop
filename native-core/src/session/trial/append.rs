@@ -137,12 +137,17 @@ fn meeting(tx: &Transaction<'_>, graph: &Graph) -> Result<()> {
     Ok(())
 }
 
-/// Publish one activity and batch marker in the same commit as the generated work.
-pub(super) fn append(tx: &Transaction<'_>, graph: &Graph, batch: &str) -> Result<()> {
+/// Insert the exact graph in the caller's protected trial transaction.
+pub(in crate::session) fn records(tx: &Transaction<'_>, graph: &Graph) -> Result<()> {
     topic(tx, &graph.id("studio"), &graph.topics[0], "#24766C")?;
     topic(tx, &graph.id("garden"), &graph.topics[1], "#904E32")?;
     tasks(tx, graph)?;
-    meeting(tx, graph)?;
+    meeting(tx, graph)
+}
+
+/// Publish one activity and batch marker in the same commit as the generated work.
+pub(super) fn append(tx: &Transaction<'_>, graph: &Graph, batch: &str) -> Result<()> {
+    records(tx, graph)?;
     let change = graph.id("change");
     tx.execute(
         "INSERT INTO change_record(change_id,history_id,operation,affected_id,base_revision)

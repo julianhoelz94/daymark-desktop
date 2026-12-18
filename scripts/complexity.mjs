@@ -70,7 +70,7 @@ function filesUnder(dir) {
     .map((p) => dir + "/" + p.replaceAll("\\", "/"));
 }
 
-const results = ["src", "native-ui", "scripts", "tests"]
+const results = ["src", "native-ui", "scripts", "tests", "server/src", "server/tests"]
   .flatMap(filesUnder)
   .concat(readdirSync(".").filter((file) => file.endsWith(".config.ts")))
   .map(measure);

@@ -21,5 +21,12 @@ tauri = { version = "=2.13.1", default-features = false, features = ["wry", "com
 [profile.dev]
 debug = 0
 
+# Use the full passphrase work factor at interactive speed in the development shell.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3
+
 [profile.release]
 strip = true

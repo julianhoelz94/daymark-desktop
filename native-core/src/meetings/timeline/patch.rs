@@ -217,7 +217,7 @@ pub fn eligible(db: &Transaction<'_>, revision: i64) -> Result<bool> {
     let blocked: bool = db
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM timeline_event
-            WHERE undo_of=?1 OR (revision=?1 AND undo_of IS NOT NULL))
+            WHERE undo_of=?1 OR (revision=?1 AND (undo_of IS NOT NULL OR action IN ('fixture.add','fixture.remove'))))
         OR EXISTS(
             SELECT 1 FROM timeline_delta a JOIN timeline_delta b USING(occurrence_id)
             JOIN timeline_event e ON e.revision=b.revision
@@ -245,8 +245,17 @@ pub fn eligible(db: &Transaction<'_>, revision: i64) -> Result<bool> {
 /// A cascade touching even one unreviewed relationship cancels the entire undo.
 pub fn undo(db: &Transaction<'_>, revision: i64) -> Result<Option<String>> {
     let target = target(db, revision)?;
+    if !eligible(db, revision)? {
+        return Err(CONFLICT);
+    }
+    reverse_group(db, revision)?;
+    Ok(Some(target))
+}
+
+/// Reverse a whole group in a private recovery candidate or after ordinary undo authorization.
+pub(crate) fn reverse_group(db: &Transaction<'_>, revision: i64) -> Result<()> {
     let changes = load(db, revision)?;
-    if changes.is_empty() || !eligible(db, revision)? {
+    if changes.is_empty() {
         return Err(CONFLICT);
     }
     for change in &changes {
@@ -260,7 +269,7 @@ pub fn undo(db: &Transaction<'_>, revision: i64) -> Result<Option<String>> {
     if count != changes.len() as i64 {
         return Err(CONFLICT);
     }
-    Ok(Some(target))
+    Ok(())
 }
 
 /// Recheck the comparison's head even if the display was refreshed during a modal review.

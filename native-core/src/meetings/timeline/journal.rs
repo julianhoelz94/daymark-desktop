@@ -39,7 +39,7 @@ const TABLES: &[&str] = &[
 ];
 
 /// Only known, validated schema columns may become SQL identifiers.
-pub(super) struct Table {
+pub(crate) struct Table {
     /// Checked static SQL table name.
     pub name: &'static str,
     /// All writable columns in physical order.
@@ -153,7 +153,7 @@ fn action(input: &Value) -> String {
 /// Add stable owners to each delta for targeted review and conflict checks.
 fn index(db: &Transaction<'_>) -> Result<()> {
     db.execute_batch("WITH rows AS (
-      SELECT rowid AS seq,entity,previous,latest,coalesce(latest,previous) AS item
+      SELECT row_number() OVER (ORDER BY rowid) AS seq,entity,previous,latest,coalesce(latest,previous) AS item
       FROM temp.timeline_stage WHERE previous IS NOT latest
     )
     INSERT INTO timeline_delta(revision,seq,entity,previous,latest,meeting_id,occurrence_id)
@@ -176,7 +176,9 @@ pub(super) fn record(db: &Transaction<'_>, input: &Value, _target: &str) -> Resu
         .then(|| input["edit"]["revision"].as_i64())
         .flatten();
     let time = super::now(db)?;
-    super::bin::observe(db, time, &operation)?;
+    if operation != "fixture.remove" {
+        super::bin::observe(db, time, &operation)?;
+    }
     db.execute(
         "INSERT INTO timeline_event(revision,action,device_id,recorded_ms,undo_of)
          SELECT head_revision,?1,(SELECT id FROM temp.device_identity),?2,?3 FROM repository",
@@ -197,4 +199,18 @@ pub(super) fn record(db: &Transaction<'_>, input: &Value, _target: &str) -> Resu
         return Err(CONFLICT);
     }
     super::bin::retire(db, time)
+}
+
+/// Remote changes carry their own recycle markers. Record the rows actually merged
+/// without emitting local deletion markers or re-running a remote side effect.
+pub(crate) fn received(db: &Transaction<'_>, device: &str, action: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO timeline_event(revision,action,device_id,recorded_ms)
+         SELECT head_revision,?1,?2,?3 FROM repository
+         WHERE EXISTS(SELECT 1 FROM temp.timeline_stage WHERE previous IS NOT latest)",
+        params![action, device, super::now(db)?],
+    )
+    .db()?;
+    index(db)?;
+    super::integrity::received(db)
 }

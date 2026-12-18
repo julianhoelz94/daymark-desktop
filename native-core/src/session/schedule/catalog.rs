@@ -19,7 +19,7 @@ const UNAVAILABLE: &str = "schedule_unavailable";
 /// Frequency and the number of occupied UTC periods retained independently.
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub(super) struct Policy {
+pub(crate) struct Policy {
     /// Elapsed hours per check.
     interval_hours: u32,
     /// Distinct UTC dates.
@@ -46,7 +46,7 @@ impl Policy {
 
 /// A revision number alone is ambiguous after restoring and editing another branch.
 #[derive(Clone, Serialize, Deserialize)]
-pub(super) struct Source {
+pub(crate) struct Source {
     /// Stable identifier of the committed change at this head.
     pub change: String,
     /// User-facing revision of the snapshot.
@@ -79,7 +79,7 @@ impl Source {
 
 /// Delivery ownership and identity are stored in the local catalog, never inferred from filenames.
 #[derive(Clone, Serialize, Deserialize)]
-pub(super) struct Version {
+pub(crate) struct Version {
     /// Random immutable version ID reused during retries.
     pub id: String,
     /// A named committed source revision.

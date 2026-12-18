@@ -1,0 +1,28 @@
+{
+  "name": "daymark-hosted",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='src/*.ts' tests/*.test.ts",
+    "types": "tsc --noEmit",
+    "pretest": "node node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js",
+    "peers": "node node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js && node tests/peers.ts"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/linux-x64": "17.12.0-beta.19"
+  }
+}

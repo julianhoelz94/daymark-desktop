@@ -1,0 +1,57 @@
+/** @file English status and conflict review resources for all sync methods. */
+/** Keep native diagnostic codes independent of endpoint names and transport responses. */
+export const reconcileLabels = {
+  syncCenter: "Sync center",
+  syncLocal: "Saved locally",
+  syncPending: "Sync pending",
+  syncReview: "Review changes",
+  syncCheck: "Check connection",
+  syncConfirmed: "Synced",
+  syncConfirmedAt: "Last confirmed",
+  syncNoConfirmation: "No confirmation yet",
+  syncUpload: "Awaiting upload",
+  syncDownload: "Awaiting download",
+  syncConflicts: "Changes to review",
+  syncUnavailable: "Unavailable",
+  syncMethod: "Connection",
+  syncOff: "Off",
+  syncNow: "Sync now",
+  syncSettings: "Connection settings",
+  syncRetry: "Reconnect",
+  syncDisconnect: "Disconnect",
+  syncDav: "WebDAV",
+  syncHosted: "Hosted sync",
+  syncLocalHint:
+    "Continue working offline or choose a connection. Local edits and pending reviews stay in this file.",
+  syncCheckDraft: "Save or discard your pending edits before syncing or choosing a version.",
+  syncDevices: "Devices and history",
+  syncRepository: "Repository",
+  syncHistory: "History",
+  syncReceived: "Recently received",
+  syncRecentEmpty: "No changes received yet.",
+  syncReviewFrom: "Incoming revision {remote} from device {device} · Local revision {local}",
+  syncChoiceLocal: "Keep local",
+  syncChoiceRemote: "Accept incoming",
+  syncChoiceBoth: "Keep both drafts",
+  syncChoiceLater: "Review later",
+  syncPrevious: "Before this edit",
+  syncRemote: "Incoming",
+  syncHere: "On this device",
+  syncLater: "Deferred. Both versions will be available when you reopen the sync center.",
+  syncChanged: "This file changed. Refresh and compare the latest versions before choosing.",
+  syncRefresh: "Review latest changes",
+  syncSaved: "Choice saved locally.",
+  syncOther: "Related changes",
+  sync_active: "Disconnect the active connection before choosing another.",
+  sync_pending:
+    "Reconnect to your previous destination. Finish pending transfers and reviews before switching.",
+  sync_disconnected: "This connection is off. Reconnect to resume transfers.",
+  sync_missing_base:
+    "The confirmed history is incomplete. Keep this file and compare the last verified backup before reconnecting.",
+  sync_identity:
+    "The repository, history or format differs. Check the destination and file identity before reconnecting.",
+  sync_invalid:
+    "This transfer could not be verified. Keep the local file and check the source before retrying.",
+  sync_unavailable:
+    "Connection details are unavailable. Check access to your local profile and try again.",
+} as const;

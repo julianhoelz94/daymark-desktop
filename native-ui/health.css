@@ -1,0 +1,37 @@
+.health {
+  overflow-wrap: anywhere;
+}
+.health dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0.35rem 1rem;
+}
+.health dd {
+  margin: 0;
+  font-weight: 600;
+}
+.health details,
+.health section {
+  padding-block: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.health label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 0.8rem;
+}
+.health input[type="number"] {
+  width: 8rem;
+}
+.health button {
+  margin-inline-end: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+.health pre {
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+#health-inspect {
+  margin-top: 0.5rem;
+}

@@ -42,7 +42,9 @@ test("first launch and two reopens never require a service or create user data",
     await expect(page.getByRole("heading")).toHaveText("Choose a repository");
     await expect(page.locator("#mode")).toHaveText("Local only");
     await expect(page.getByRole("status")).toHaveText("Keep your meetings and tasks in one local file.");
-    await expect(page.getByRole("button")).toHaveCount(3);
+    await expect(page.getByRole("button")).toHaveCount(6);
+    for (const choice of ["Create protected file", "Open protected file", "Check a closed file…"])
+      await expect(page.getByRole("button", { name: choice, exact: true })).toBeEnabled();
     await expect(page.locator("form,input,a,li,article,dialog")).toHaveCount(0);
     for (const name of labels) {
       const action = page.getByRole("button", { name, exact: true });

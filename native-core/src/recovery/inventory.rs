@@ -179,11 +179,27 @@ impl Inventory {
         format!("{:x}", hash.finalize())
     }
 
-    /// Baseline after an explicit independent copy. No previous intent remains replayable.
-    pub fn rebind(&mut self, repository: String, history: String) {
-        self.repository = repository;
-        self.history = history;
-        self.rows.insert("mutation_receipt", Records::new());
+    /// Predict the detached inventory from the original rows before altering the candidate.
+    /// Only verified reconciliation records are durable user content in the receipts table.
+    pub fn rebind(&mut self, db: &Connection, repository: &str, history: &str) -> Result<()> {
+        let mut query = db.prepare(
+            "SELECT m.mutation_id,m.request,m.result_revision,json_set(m.result,'$.repositoryId',?1)
+             FROM mutation_receipt m
+             JOIN revision r ON r.revision=m.result_revision AND r.change_id=m.mutation_id
+             JOIN change_record c ON c.change_id=r.change_id
+             WHERE c.operation='reconcile' AND m.request->>'kind'='reconcile.v1'",
+        ).db()?;
+        let proposals = query
+            .query_map([repository], |row| {
+                Ok((fingerprint(row, 1)?, fingerprint(row, 4)?))
+            })
+            .db()?
+            .collect::<rusqlite::Result<Records>>()
+            .db()?;
+        self.repository = repository.to_owned();
+        self.history = history.to_owned();
+        self.rows.insert("mutation_receipt", proposals);
+        Ok(())
     }
 
     /// Describe only verified content, without raw requests, notes, or resource bytes.

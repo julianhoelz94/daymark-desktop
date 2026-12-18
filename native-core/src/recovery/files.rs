@@ -87,14 +87,7 @@ pub(super) fn publish(file: TempPath, destination: &Path) -> Result<()> {
 
 /// Replace only a verified target while its physical lease is still open.
 pub(super) fn replace_image(file: TempPath, destination: &Path) -> Result<()> {
-    // keep() clears FILE_ATTRIBUTE_TEMPORARY. Unlike TempPath::persist, Rust's rename
-    // can use FileRenameInfoEx on Windows when MoveFileExW rejects an open destination.
-    let stage = file.keep().map_err(|_| "publish_failed")?;
-    if std::fs::rename(&stage, destination).is_err() {
-        // keep() transferred cleanup responsibility. Never unlink the destination to retry.
-        let _ = std::fs::remove_file(stage);
-        return Err("publish_failed");
-    }
+    crate::storage::replace_stage(file, destination).map_err(|_| "publish_failed")?;
     sync_parent(destination)
 }
 

@@ -13,7 +13,7 @@ fn first<K: Ord>(periods: &mut BTreeSet<K>, key: K, count: u32) -> bool {
 }
 
 /// Reverse commit order breaks ties between versions captured in the same millisecond.
-fn keep<'a>(items: &'a [Version], policy: &Policy) -> BTreeSet<&'a str> {
+pub(crate) fn keep<'a>(items: &'a [Version], policy: &Policy) -> BTreeSet<&'a str> {
     let mut days = BTreeSet::new();
     let mut weeks = BTreeSet::new();
     let mut months = BTreeSet::new();

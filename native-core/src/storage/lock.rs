@@ -187,6 +187,13 @@ impl LockedFile {
 
     /// Claim the original without letting SQLite see a potentially hot journal.
     pub(super) fn acquire(path: &Path) -> Result<Self> {
+        let locked = Self::opaque(path)?;
+        locked.check_header()?;
+        Ok(locked)
+    }
+
+    /// Encrypted images use the same physical lease but are never opened as SQLite paths.
+    pub(super) fn opaque(path: &Path) -> Result<Self> {
         let path = path.canonicalize().map_err(|e| {
             if e.kind() == ErrorKind::NotFound {
                 "missing_file"
@@ -212,8 +219,42 @@ impl LockedFile {
             lease: claim(file)?,
         };
         locked.check_source()?;
-        locked.check_header()?;
         Ok(locked)
+    }
+
+    /// Publish a new encrypted file with no prior owner to replace.
+    pub(super) fn publish(path: &Path, stage: tempfile::NamedTempFile) -> Result<Self> {
+        check_destination(path)?;
+        let lease = claim(stage.as_file().try_clone().map_err(|_| "storage_error")?)?;
+        stage
+            .persist_noclobber(path)
+            .map_err(|_| "already_exists")?;
+        let path = path.canonicalize().map_err(|_| "protection_unconfirmed")?;
+        let locked = Self { path, lease };
+        locked.confirm().map_err(|_| "protection_unconfirmed")?;
+        Ok(locked)
+    }
+
+    /// Keep both physical leases through replacement. Every error here precedes the rename.
+    /// The caller must adopt the new generation before any fallible durability checks.
+    pub(super) fn replace(&self, stage: tempfile::NamedTempFile) -> Result<Self> {
+        let path = self.path.clone();
+        let lease = claim(stage.as_file().try_clone().map_err(|_| "storage_error")?)?;
+        self.check()?;
+        if !self.allows_write() {
+            return Err("read_only");
+        }
+        replace_stage(stage.into_temp_path(), &path).map_err(|_| "storage_error")?;
+        Ok(Self { path, lease })
+    }
+
+    /// After publication, confirm directory durability and revalidate the new handle.
+    pub(super) fn confirm(&self) -> Result<()> {
+        #[cfg(unix)]
+        File::open(self.path.parent().ok_or("unsafe_path")?)
+            .and_then(|f| f.sync_all())
+            .map_err(|_| "storage_error")?;
+        self.check()
     }
 
     /// Check the SQLite signature and rollback journal header bytes before any page access.
@@ -299,4 +340,15 @@ impl Drop for LockedFile {
     fn drop(&mut self) {
         let _ = self.lease.unlock();
     }
+}
+
+/// Keep the same-volume stage until a single atomic rename can replace the verified target.
+/// Rust's Windows fallback supports an open destination with delete sharing.
+pub(crate) fn replace_stage(file: tempfile::TempPath, destination: &Path) -> std::io::Result<()> {
+    let stage = file.keep().map_err(|error| error.error)?;
+    if let Err(error) = std::fs::rename(&stage, destination) {
+        let _ = std::fs::remove_file(stage);
+        return Err(error);
+    }
+    Ok(())
 }

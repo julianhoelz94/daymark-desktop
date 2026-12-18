@@ -5,6 +5,7 @@ use std::path::PathBuf;
 /// Ask the user to confirm changes that affect the current repository.
 pub(super) fn confirm(kind: &str) -> bool {
     let description = match kind {
+        "readable" => include_str!("../locales/en/readable.txt"),
         "openBookmark" => include_str!("../locales/en/bookmark.txt"),
         "replace" => include_str!("../locales/en/restore.txt"),
         "upgrade" => include_str!("../locales/en/upgrade.txt"),
@@ -25,6 +26,22 @@ pub(super) fn confirm(kind: &str) -> bool {
 pub(super) fn selection(kind: &str) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new().set_title("Daymark");
     match kind {
+        "folder" => dialog.pick_folder(),
+        "readKey" => dialog
+            .set_title("Choose your key or passphrase file")
+            .pick_file(),
+        "davPassword" => dialog
+            .set_title("Choose a WebDAV app password file")
+            .pick_file(),
+        "writeKey" => dialog
+            .set_title("Save your private unlock key")
+            .set_file_name("Daymark key.txt")
+            .save_file(),
+        "writeRecovery" => dialog
+            .set_title("Save the recovery key separately")
+            .set_file_name("Daymark recovery.txt")
+            .save_file(),
+        "diagnostic" => dialog.set_file_name("Daymark health.json").save_file(),
         "saveResource" => dialog.set_file_name("Daymark attachment").save_file(),
         "addDestination" => dialog.pick_folder(),
         "preview" => dialog

@@ -1,0 +1,47 @@
+/* Keep long local keys inside the modal and leave explicit decisions adjacent to their values. */
+dialog.migrate {
+  width: min(42rem, 94vw);
+}
+.migrate section,
+.migrate details {
+  margin-block: 0.6rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.migrate :is(summary, h3) {
+  color: var(--blue);
+  font-size: 1rem;
+  margin-block: 0.8rem 0.4rem;
+}
+.migrate summary {
+  cursor: pointer;
+}
+.migrate .migrate-change {
+  font-size: 0.9rem;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid var(--line);
+}
+.migrate-warning {
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid #a35464;
+}
+.migrate .migrate-result {
+  font-weight: 600;
+  color: var(--blue);
+}
+.migrate button:not(.icon) {
+  margin: 0.25rem 0.4rem 0.25rem 0;
+}
+.migrate input[type="checkbox"] {
+  margin-inline-end: 0.45rem;
+}
+.migrate details input {
+  display: block;
+  width: 100%;
+}
+.migrate .dialog-error:not(:empty) {
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  padding-block: 0.45rem;
+}

@@ -1,6 +1,6 @@
 # Try fictional records in an offline copy
 
-Explore Daymark with generated meetings and tasks alongside a copy of your saved work. Your original stays unchanged. Both the local trial and its safety backup contain your saved work in unencrypted files.
+Explore Daymark with generated meetings and tasks alongside a copy of your saved work. Your original stays unchanged. Both the local trial and its safety backup contain your saved work in unencrypted files. Keep this default for experiments. [Adding data to the current file](health-fixtures.md) can send records to peers and remote backups.
 
 ## Steps
 

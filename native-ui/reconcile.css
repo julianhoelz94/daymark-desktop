@@ -1,0 +1,77 @@
+#sidebar #sync-state {
+  color: #c6dcec;
+  font-size: 0.75rem;
+  margin: 0;
+  padding: 2px 3px;
+  min-height: 1rem;
+  line-height: 1.35;
+}
+#sidebar #sync-state:is([data-state="syncReview"], [data-state="syncCheck"]) {
+  color: #ffd3a0;
+}
+#sync-center {
+  width: min(42rem, 94vw);
+  font-size: 0.9rem;
+}
+#sync-center h3 {
+  font: 600 1rem/1.35 var(--sans);
+  margin: 1rem 0 0.45rem;
+}
+#sync-center :is(small, dt) {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+#sync-center summary {
+  color: var(--blue);
+  cursor: pointer;
+  padding: 0.45rem 0;
+}
+#sync-center .sync-notice {
+  color: #963646;
+}
+.sync-summary,
+.sync-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.5rem;
+}
+.sync-summary > div,
+.sync-comparison > div {
+  background: var(--frame);
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.5rem;
+  min-width: 0;
+}
+.sync-summary dd {
+  margin: 0.25rem 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sync-conflict {
+  border-block: 1px solid var(--line);
+  margin-block: 1rem;
+  padding-block: 0 0.75rem;
+}
+.sync-comparison {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  margin-block: 0.65rem;
+}
+.sync-conflict :is(strong, small) {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.sync-conflict p {
+  white-space: pre-wrap;
+  user-select: text;
+  line-height: 1.4;
+}
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.6rem 0;
+}
+#sync-center .sync-received {
+  display: block;
+  text-align: left;
+}

@@ -6,11 +6,11 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 /// Preserve the version alongside each batch. Change it when generation rules change.
-pub(super) const VERSION: u8 = 1;
+pub(in super::super) const VERSION: u8 = 1;
 
 /// A two-topic graph with an action from a reply and a cross-topic agenda reference.
 #[derive(Debug, PartialEq)]
-pub(super) struct Graph {
+pub(in super::super) struct Graph {
     /// Lowercase random hex chosen by the host or supplied for replay.
     pub seed: String,
     /// Reference day for the meeting.
@@ -88,7 +88,7 @@ fn name(bytes: &[u8]) -> String {
 }
 
 /// Generate the complete graph in memory before reviewing the destination.
-pub(super) fn generate(seed: String, anchor: String, version: u8) -> Result<Graph> {
+pub(in super::super) fn generate(seed: String, anchor: String, version: u8) -> Result<Graph> {
     if version != VERSION {
         return Err("unsupported_version");
     }

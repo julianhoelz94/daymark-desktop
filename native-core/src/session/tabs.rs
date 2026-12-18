@@ -72,7 +72,12 @@ impl Tabs {
     }
 
     /// Recover orphaned checkpoints without disturbing another open window or an in-flight transfer.
-    fn recover(&mut self, label: &str, folder: &Path) -> Result<Vec<Value>> {
+    fn recover(
+        &mut self,
+        label: &str,
+        folder: &Path,
+        keys: Option<&crate::storage::Keys>,
+    ) -> Result<Vec<Value>> {
         if self.started.contains(label) {
             return Ok(Vec::new());
         }
@@ -80,7 +85,7 @@ impl Tabs {
         let mut files = Vec::new();
         for path in checkpoint::files(folder)? {
             if !self.held.contains_key(&path) {
-                recovered.push(checkpoint::read(folder, &path)?);
+                recovered.push(checkpoint::read(folder, &path, keys)?);
                 files.push(path);
             }
         }
@@ -129,6 +134,18 @@ impl Sessions {
         }
         let folder = self.tabs.folder.clone().ok_or("host_unavailable")?;
         Ok(checkpoint::scope(self.owner(label)?, &folder))
+    }
+
+    /// An in-place operation needs a single writer and no outstanding private checkpoints.
+    pub(super) fn no_drafts(&mut self, label: &str) -> Result<()> {
+        let path = self.windows.get(label).ok_or("no_repository")?;
+        if self.windows.values().filter(|p| *p == path).count() != 1 {
+            return Err("repository_busy");
+        }
+        if self.tabs.folder.is_some() && !checkpoint::files(&self.tab_folder(label)?)?.is_empty() {
+            return Err("repository_busy");
+        }
+        Ok(())
     }
 
     /// Transfer the precise active view to a new native recipient.
@@ -188,11 +205,21 @@ impl Sessions {
         } else {
             Value::Null
         };
-        let recovered = self.tabs.recover(label, folder)?;
+        let keys = self.draft_keys(label)?;
+        let recovered = self.tabs.recover(label, folder, keys.as_ref())?;
         let incoming = self.tabs.incoming.remove(label).unwrap_or_default();
         Ok(
             json!({"current":current,"recovered":recovered,"incoming":incoming,"returning":self.parent(label).is_some()}),
         )
+    }
+
+    /// Protected repositories also seal the separate, device-local draft store.
+    fn draft_keys(&mut self, label: &str) -> Result<Option<crate::storage::Keys>> {
+        let owner = self.owner(label)?;
+        if owner.protected() {
+            return Ok(Some(owner.keys()?.clone()));
+        }
+        Ok(None)
     }
 
     /// Apply only the calling window's own checkpoint, read or return operation.
@@ -203,7 +230,7 @@ impl Sessions {
             Edit::Save { view } => {
                 let path = checkpoint::validate(&folder, &view)?;
                 self.tabs.authorized(label, &path)?;
-                checkpoint::persist(&path, &view)?;
+                checkpoint::persist(&path, &view, self.draft_keys(label)?.as_ref())?;
                 self.tabs.held.insert(path, label.into());
             }
             Edit::Clear { id } => {

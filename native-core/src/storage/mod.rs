@@ -2,14 +2,20 @@
 
 mod inspect;
 mod journal;
+mod keys;
 mod lock;
 mod schema;
+mod sealed;
 
 pub(crate) use inspect::valid_id;
 pub use inspect::verify;
 pub use journal::recover_copy;
+pub use keys::Keys;
+pub(crate) use keys::passphrase;
+pub(crate) use lock::replace_stage;
 pub use lock::{LockedFile, check_destination};
 pub use schema::{LATEST, initialize_v1, initialize_v2, initialize_v3, upgrade};
+pub(crate) use sealed::{private_copy, sealed_save};
 
 use crate::{DbResult, Result};
 use inspect::{Header, header, inspect};
@@ -74,9 +80,27 @@ pub struct Owner {
     writable: bool,
     /// Whether a non-preview open granted permission to request a protected upgrade.
     upgradeable: bool,
+    /// Optional backup/sync credentials, also needed by a protected local file.
+    keys: Option<Keys>,
+    /// Last authenticated local image. Readable repositories never have one.
+    sealed: Option<sealed::Committed>,
 }
 
 impl Owner {
+    /// Estimate the SQLite snapshot bytes for transfer, including memory-only files.
+    ///
+    /// # Errors
+    /// Reports an unavailable repository or a failed page count query.
+    pub(crate) fn snapshot_size(&mut self) -> Result<i64> {
+        self.connection(false)?
+            .query_row(
+                "SELECT page_count*page_size FROM pragma_page_count,pragma_page_size",
+                [],
+                |row| row.get(0),
+            )
+            .db()
+    }
+
     /// Initialize only a new local file with distinct repository and history UUIDs.
     ///
     /// # Errors
@@ -92,6 +116,8 @@ impl Owner {
             metadata,
             writable: true,
             upgradeable: false,
+            keys: None,
+            sealed: None,
         })
     }
 
@@ -144,6 +170,8 @@ impl Owner {
             metadata,
             writable: false,
             upgradeable: false,
+            keys: None,
+            sealed: None,
         })
     }
 
@@ -154,7 +182,11 @@ impl Owner {
     pub fn restrict(&mut self) -> Result<()> {
         self.writable = false;
         self.upgradeable = false;
-        self.db = connect(&self.file, false)?;
+        if self.protected() {
+            self.db.pragma_update(None, "query_only", true).db()?;
+        } else {
+            self.db = connect(&self.file, false)?;
+        }
         Ok(())
     }
 
@@ -188,6 +220,9 @@ impl Owner {
     /// # Errors
     /// Refuses writes without authority, changed logical IDs and removed or swapped files.
     pub fn connection(&mut self, write: bool) -> Result<&mut Connection> {
+        if self.sealed.as_ref().is_some_and(|s| s.failed) {
+            return Err("protected_operation");
+        }
         if write && !self.writable {
             return Err("read_only");
         }
@@ -203,6 +238,9 @@ impl Owner {
     /// # Errors
     /// Returns an error if SQLite cannot close or the bound path has changed.
     pub fn into_lock(self) -> Result<LockedFile> {
+        if self.protected() {
+            return Err("protected_operation");
+        }
         self.db.close().map_err(|_| "storage_error")?;
         self.file.check()?;
         Ok(self.file)

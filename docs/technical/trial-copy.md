@@ -1,6 +1,6 @@
 # Local trial copies
 
-The [optional trial](../user/trial-copy.md) adds fictional records to a detached copy after verifying a local safety backup. The original receives no write command. There is no operation for adding fixtures directly to an ordinary repository.
+The [optional trial](../user/trial-copy.md) adds fictional records to a detached copy after verifying a local safety backup. The original receives no write command. The separate [current-file operation](health.md) requires its own preview, acknowledgement and verified rollback image.
 
 ## Generation and replay
 

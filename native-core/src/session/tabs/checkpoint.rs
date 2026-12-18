@@ -128,12 +128,20 @@ pub(super) fn validate(folder: &Path, view: &Value) -> Result<PathBuf> {
 }
 
 /// Publish one complete device checkpoint only after flushing its private staging file.
-pub(super) fn persist(file: &Path, view: &Value) -> Result<()> {
+pub(super) fn persist(
+    file: &Path,
+    view: &Value,
+    keys: Option<&crate::storage::Keys>,
+) -> Result<()> {
     let folder = file.parent().ok_or("storage_error")?;
     let data = serde_json::to_vec(view).map_err(|_| "invalid_request")?;
     if data.len() as u64 > LIMIT {
         return Err("draft_too_large");
     }
+    let data = match keys {
+        Some(k) => k.encrypt(&data)?,
+        None => data,
+    };
     fs::create_dir_all(folder).map_err(|_| "storage_error")?;
     let mut staged = NamedTempFile::new_in(folder).map_err(|_| "storage_error")?;
     staged
@@ -145,13 +153,24 @@ pub(super) fn persist(file: &Path, view: &Value) -> Result<()> {
 }
 
 /// Read only regular, bounded files produced for this physical and logical owner.
-pub(super) fn read(folder: &Path, file: &Path) -> Result<Value> {
+pub(super) fn read(
+    folder: &Path,
+    file: &Path,
+    keys: Option<&crate::storage::Keys>,
+) -> Result<Value> {
     let bad = "draft_damaged";
     let metadata = file.symlink_metadata().map_err(|_| bad)?;
-    if !metadata.is_file() || metadata.len() > LIMIT {
+    if !metadata.is_file() || metadata.len() > LIMIT + 16384 {
         return Err(bad);
     }
     let bytes = fs::read(file).map_err(|_| bad)?;
+    let bytes = match keys {
+        Some(k) => k.decrypt(&bytes).map_err(|_| bad)?,
+        None => bytes,
+    };
+    if bytes.len() as u64 > LIMIT {
+        return Err(bad);
+    }
     let view: Value = serde_json::from_slice(&bytes).map_err(|_| bad)?;
     if validate(folder, &view).as_deref() != Ok(file) {
         return Err(bad);

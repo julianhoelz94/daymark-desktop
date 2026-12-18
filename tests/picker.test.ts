@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
+import type { Workspace } from "../native-ui/bridge";
 import { mountPicker } from "../native-ui/picker";
 
 beforeEach(() => {
@@ -18,7 +19,12 @@ it("starts in local mode with keyboard access to all three native operations", a
   expect(document.documentElement.lang).toBe("en");
   expect(document.getElementById("mode")!.textContent).toBe("Local only");
   expect(document.activeElement!.id).toBe("create");
-  const buttons = Array.from(document.querySelectorAll("button"));
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button[aria-describedby]"));
+  expect(Array.from(document.querySelectorAll("button:not([aria-describedby])"), (b) => b.id)).toEqual([
+    "protected-create",
+    "protected-open",
+    "health-inspect",
+  ]);
   expect(buttons.map((button) => button.id)).toEqual(["create", "open", "restore"]);
   const status = document.querySelector('[role="status"]')!;
   expect(status.textContent).toBe("Keep your meetings and tasks in one local file.");
@@ -50,4 +56,46 @@ it("uses English for an unknown locale", () => {
   mountPicker("zz");
   expect(document.documentElement.lang).toBe("en");
   expect(document.getElementById("heading")!.textContent).toBe("Choose a repository");
+});
+
+it("mounts the verified protected repository and returns to the picker on close", async () => {
+  const repository: Workspace = {
+    fileName: "Harbour.daymark",
+    repositoryId: "harbour",
+    schemaVersion: 4,
+    revision: 2,
+    writable: true,
+    protected: true,
+    hasKeys: true,
+    topicIds: ["coast"],
+    topics: [{ id: "coast", title: "Coastlines" }],
+    meetings: [{ id: "review", topicId: "coast", title: "Cover review" }],
+    points: [],
+    replies: [],
+    tasks: [],
+    occurrences: [],
+    links: [],
+  };
+  const invoke = vi.fn(async (_method, { request }) => {
+    if (request.kind !== "protection") return null;
+    return request.command.kind === "unlock" ? repository : { ok: true };
+  });
+  vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
+  try {
+    mountPicker();
+    await vi.waitFor(() => expect(document.querySelector("main")!.inert).toBeFalsy());
+    document.getElementById("protected-open")!.click();
+    expect(document.getElementById("file-name")).toBeNull();
+    document.getElementById("protection-submit")!.click();
+    await vi.waitFor(() =>
+      expect(document.getElementById("meeting-name")?.textContent).toBe("Cover review"),
+    );
+    expect(document.getElementById("file-name")!.textContent).toBe(repository.fileName);
+    expect(document.getElementById("picker")).toBeNull();
+    document.getElementById("close")!.click();
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe("create"));
+    expect(document.getElementById("meeting-name")).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

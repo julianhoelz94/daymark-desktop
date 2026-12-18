@@ -1,0 +1,31 @@
+#hosted-dialog .hosted-device {
+  border-top: 1px solid var(--line);
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+}
+#hosted-dialog .hosted-device :is(p, small) {
+  font-variant-numeric: tabular-nums;
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+#hosted-dialog :is(small, summary) {
+  color: var(--blue);
+}
+#hosted-dialog summary {
+  cursor: pointer;
+  padding-block: 0.4rem;
+}
+#hosted-dialog p {
+  line-height: 1.55;
+}
+#hosted-dialog #hosted-site {
+  width: 100%;
+  min-width: 0;
+}
+#hosted-dialog #hosted-consent {
+  width: auto;
+  margin-right: 0.5rem;
+}
+#hosted-dialog div > button {
+  margin: 0.3rem 0.5rem 0.3rem 0;
+}

@@ -33,7 +33,11 @@
     if (!faces.length) throw Error();
     stage = "controls";
     const actions = document.querySelectorAll("#picker button:enabled");
-    if (actions.length !== 3) throw Error();
+    if (
+      Array.from(actions, (button) => button.id).join(",") !==
+      "create,open,restore,protected-create,protected-open,health-inspect"
+    )
+      throw Error();
     stage = "focus";
     if (actions[0] !== document.activeElement) throw Error();
     stage = "labels";
