@@ -203,6 +203,25 @@ fn protected_upgrade() {
     );
 }
 
+/// A late SQLite sidecar prevents both replacement and rebinding, even on a locked Windows file.
+#[test]
+fn interrupted_file_retires_the_preview_and_window() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("open.daymark");
+    let backup = dir.path().join("snapshot.daymark-backup");
+    let mut host = Sessions::default();
+    file(&mut host, "A", "create", &path).unwrap();
+    file(&mut host, "A", "backup", &backup).unwrap();
+    file(&mut host, "A", "preview", &backup).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let wal = dir.path().join("open.daymark-wal");
+    std::fs::write(&wal, b"interrupted").unwrap();
+    assert_eq!(install(&mut host, "A", "replace"), Err("interrupted"));
+    assert_eq!(change(&mut host, "A", 0), Err("no_repository"));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(std::fs::read(&wal).unwrap(), b"interrupted");
+}
+
 /// Swapping the file between the comparison and confirmation must never bind a stranger's file.
 #[test]
 #[cfg(unix)]

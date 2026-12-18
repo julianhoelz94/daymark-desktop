@@ -2,6 +2,15 @@ name: Native quality
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Standard runners to check
+        type: choice
+        default: both
+        options:
+          - both
+          - windows
+          - macos
 
 permissions:
   contents: read
@@ -18,13 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            toolchain: 1.100.1-x86_64-pc-windows-msvc
-          - os: macos-latest
-            toolchain: "1.100.1"
+        os: ${{ fromJSON(inputs.platform == 'windows' && '["windows-latest"]' || inputs.platform == 'macos' && '["macos-latest"]' || '["windows-latest","macos-latest"]') }}
     env:
-      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+      RUSTUP_TOOLCHAIN: ${{ matrix.os == 'windows-latest' && '1.100.1-x86_64-pc-windows-msvc' || '1.100.1' }}
     defaults:
       run:
         shell: bash
