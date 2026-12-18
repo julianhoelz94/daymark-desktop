@@ -4,9 +4,9 @@ Search this repository for a topic, meeting, point, reply or task. Results inclu
 
 ## Steps
 
-1. Enter a word or phrase in **Search this repository**. Punctuation counts. Select **Include archived topics** to search their records too.
+1. Enter a word or phrase in **Search this repository**. Matches take the place of topic controls and the two lists until you clear the search. Punctuation counts. Select **Include archived topics** to search their records too.
 2. Check the record type, topic and date. **Show more results** reveals the next group.
-3. Press **Enter** to open the first result or use the arrow keys to select another result and press **Enter**. Press **Escape** in search to clear the query.
+3. Press **Enter** to open the first result or use the arrow keys to select another result and press **Enter**. Press **Escape** in search to clear the query and restore the sidebar.
 
 ## Result
 

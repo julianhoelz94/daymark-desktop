@@ -41,6 +41,13 @@ async function select(page: Page, keyword: string, id: string): Promise<void> {
   await box.fill(keyword);
   const match = page.locator("#search-results button");
   await expect(match).toHaveAttribute("data-id", id);
+  await expect(page.locator("#meetings button").first()).toBeHidden();
+  await expect(page.locator("#topic-selector")).toBeHidden();
+  await expect(page.locator("#new-meeting")).toBeVisible();
+  await box.press("Escape");
+  await expect(page.locator("#meetings button").first()).toBeVisible();
+  await expect(page.locator("#topic-selector")).toBeVisible();
+  await box.fill(keyword);
   await box.press("ArrowDown");
   await expect(match).toBeFocused();
   await page.keyboard.press("Enter");

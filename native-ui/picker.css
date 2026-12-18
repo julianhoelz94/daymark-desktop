@@ -575,7 +575,7 @@ svg {
 }
 .workspace aside {
   padding: 1rem;
-  background: linear-gradient(135deg, #f8fcff, #eff6fc 42%, #edf4f8);
+  background: #f3f8fa;
   border-inline-end: 1px solid var(--line);
 }
 #topic-form,
@@ -955,7 +955,4 @@ svg {
 }
 #tools #new-window {
   margin-inline-end: 0.2rem;
-}
-.toolbar .wordmark svg {
-  filter: drop-shadow(0 1px 5px #ffb6555e);
 }

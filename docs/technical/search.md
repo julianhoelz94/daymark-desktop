@@ -8,6 +8,8 @@ A new snapshot after a save, refresh, archive, deletion or restore replaces the 
 
 [The panel](../../native-ui/search.ts) discards superseded builds. Completion uses the current query and the owning panel's elements, including when a backup preview detaches the original document. Matching trims the query, normalizes Unicode to NFC, lowercases, folds German sharp s to ss and treats punctuation literally. The index sorts by stable ID once. Each keystroke groups matches in one pass, placing exact matches ahead of prefixes and other substrings. Buttons open the matching ID and focus the corresponding field.
 
+While the query field contains text, [the search styles](../../native-ui/search.css) replace the original navigation lists and topic controls with results. The new meeting and task shortcuts remain available. Clearing the query reveals the same controls and drafts. Confining layout and painting to the results panel reduces redraws on long lists. The [keyboard workflow](../../tests/workflow/search.spec.ts) checks Escape and recovery of the original navigation.
+
 ## Timing
 
 Run `npm run test:workflow` with `DAYMARK_WORKFLOW_SEED=search-grid`. Repeat with `DAYMARK_BROWSER=webkit`. Each run checks IDs and reports whether p95 met the target. For a strict timing check, set `DAYMARK_CHECK_SEARCH_TARGET=1` on an otherwise idle machine. Concurrent jobs can delay browser paints on shared runners.

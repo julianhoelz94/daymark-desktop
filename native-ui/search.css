@@ -26,7 +26,14 @@
 #search-panel[data-index="failed"] #search-message {
   color: #963a2d;
 }
+/* Let matches replace the full navigation lists without disturbing the current topic or drafts. */
+.workspace
+  aside:has(#search-query[placeholder]:not(:placeholder-shown))
+  :is(#topic-form, #topic-selector, #topic-settings, #navigation .list) {
+  display: none;
+}
 #search-results {
+  contain: layout paint;
   max-height: 19rem;
   overflow: auto;
   scroll-padding: 0.25rem;
