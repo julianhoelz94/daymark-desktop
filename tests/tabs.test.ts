@@ -32,7 +32,7 @@ const invoke = vi.fn();
 /** Draw a test form with two separate values and the actual production draft bindings. */
 function paint(): void {
   document.body.innerHTML =
-    '<main><div id="tabs"></div><p id="status"></p><article class="split"><input id="search-archive" type="checkbox"><form id="form"><input id="title"><textarea id="memo"></textarea><button id="submit"></button></form></article><div id="week"><div id="week-grid"></div></div></main>';
+    '<main><div id="tabs"></div><p id="status"></p><article class="split"><input id="search-archive" type="checkbox"><form id="form"><input id="title"><textarea id="memo"></textarea><button id="submit"></button></form></article><div id="draft-recovery"></div><div id="week"><div id="week-grid"></div></div></main>';
   const first = editor.drafts.data.meetings[0];
   element<HTMLInputElement>("title").value = first.title;
   element<HTMLTextAreaElement>("memo").value = first.note ?? "";
@@ -437,7 +437,7 @@ it("recovers exact reply and action drafts after remote deletion and discards ea
   editor.show("week");
   expect(document.querySelector(".draft-conflict")).toBeNull();
   await notify({ current: { ...data, revision: 2 } });
-  const banners = document.querySelectorAll<HTMLElement>(".draft-conflict");
+  const banners = document.querySelectorAll<HTMLElement>("#draft-recovery > .draft-conflict");
   expect(banners).toHaveLength(2);
   const [paragraph, action] = banners;
   expect(paragraph.querySelector("img")).toBeNull();

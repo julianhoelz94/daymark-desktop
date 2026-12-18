@@ -24,6 +24,18 @@ fn token(info: &Value) -> Result<String> {
         .ok_or("invalid_backup")
 }
 
+/// Never reconnect a window after losing its physical lease to a different file.
+fn reopen(path: &Path, expected: (&str, &str), result: &Result<Value>) -> Result<Owner> {
+    if matches!(result, Err("identity_changed")) {
+        return Err("identity_changed");
+    }
+    let owner = Owner::open(path)?;
+    if owner.path() != path || owner.identity() != expected {
+        return Err("identity_changed");
+    }
+    Ok(owner)
+}
+
 impl Sessions {
     /// Check whether this window is comparing a restorable version of its active file.
     fn comparison(
@@ -119,22 +131,15 @@ impl Sessions {
             let owner = self.owners.remove(&path).ok_or("no_repository")?;
             recovery::replace(owner, &review.source, &review.token, current, &backup)
         };
-        // A failed replacement leaves the preview visible. Preserve its read-only boundary.
-        let review = self.reviews.remove(label);
+        let owner = reopen(&path, (&expected.0, &expected.1), &result)
+            .inspect_err(|_| self.close(label))?;
+        if let Err(error) = result {
+            // The original tabs are still live behind the read-only preview. Retain their leases.
+            self.owners.insert(path, owner);
+            return Err(error);
+        }
         self.close(label);
-        let owner = Owner::open(&path)?;
-        if owner.identity() != (&expected.0, &expected.1)
-            || matches!(result, Err("identity_changed"))
-        {
-            return Err("identity_changed");
-        }
         let mut state = self.adopt(label, owner)?;
-        if result.is_err()
-            && let Some(review) = review
-        {
-            self.reviews.insert(label.into(), review);
-        }
-        result?;
         state["safetyBackup"] = json!(backup.to_string_lossy());
         Ok(state)
     }

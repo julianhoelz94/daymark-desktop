@@ -79,7 +79,7 @@ function banner(editor: Editor, id: string, form: string): void {
     area.remove();
   };
   area.append(discard);
-  element("week").before(area);
+  element("draft-recovery").append(area);
 }
 
 /**
