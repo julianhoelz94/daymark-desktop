@@ -24,7 +24,7 @@ fn edit_overlapping_an_online_backup_cannot_leak_an_uncommitted_record() {
     let write = external.transaction().unwrap();
     write
         .execute(
-            "INSERT INTO topic VALUES(?,'Pending')",
+            "INSERT INTO topic(id,title) VALUES(?,'Pending')",
             [Uuid::new_v4().to_string()],
         )
         .unwrap();
@@ -81,7 +81,7 @@ fn reject_torn_header_swapped_input_and_tampered_timestamp_or_content() {
 fn broken_foreign_keys_attachments_or_unknown_tables_cannot_be_published() {
     let dir = tempdir().unwrap();
     for damage in [
-        "PRAGMA foreign_keys=OFF; INSERT INTO meeting VALUES('bad','missing','Sample')",
+        "PRAGMA foreign_keys=OFF; INSERT INTO meeting(id,topic_id,title) VALUES('bad','missing','Sample')",
         "INSERT INTO resource_blob VALUES('incorrect',X'00FF',2)",
         "CREATE TABLE remote_queue(id TEXT)",
         "UPDATE repository SET reader_features=4",

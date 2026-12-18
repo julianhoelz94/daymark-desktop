@@ -49,7 +49,14 @@ fn check_interrupted(candidate: &Path, marker: &str) {
     let version: i64 = db
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(version, if marker == "COMMIT" { 2 } else { 1 });
+    assert_eq!(
+        version,
+        if marker == "COMMIT" {
+            storage::LATEST
+        } else {
+            1
+        }
+    );
     storage::upgrade(&mut db).unwrap();
     storage::verify(&db).unwrap();
 }
@@ -72,6 +79,10 @@ fn interrupt_each_migration_write() {
     drop(owner);
     for marker in [
         "CREATEINDEX",
+        "ALTERTABLEMEETING",
+        "UPDATETOPIC",
+        "CREATETABLETRIAL_BATCH",
+        "UPDATEREPOSITORYSETMIN_WRITER",
         "INSERTINTOSCHEMA_HISTORY",
         "PRAGMAUSER_VERSION=",
         "UPDATEREPOSITORY",

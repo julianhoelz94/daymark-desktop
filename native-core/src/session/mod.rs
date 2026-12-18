@@ -1,6 +1,9 @@
 //! Window-bound routing. The desktop serializes calls on a worker outside the WebView event loop.
 
 mod restore;
+pub mod schedule;
+mod tabs;
+mod trial;
 
 use crate::{Result, meetings, recovery, storage::Owner};
 use restore::Review;
@@ -28,10 +31,14 @@ pub fn operation(request: &Value) -> Result<&str> {
     let kind = request["kind"].as_str().ok_or(bad)?;
     let names: Vec<&str> =
         serde_json::from_str(include_str!("../../operations.json")).map_err(|_| bad)?;
-    let execute = kind == "execute";
+    let payload = match kind {
+        "execute" | "schedule" | "trialPreview" | "trialConfirm" => Some("command"),
+        "tabs" => Some("edit"),
+        _ => None,
+    };
     if !names.contains(&kind)
-        || object.len() != 1 + usize::from(execute)
-        || execute && !request["command"].is_object()
+        || object.len() != 1 + usize::from(payload.is_some())
+        || payload.is_some_and(|field| !request[field].is_object())
     {
         return Err(bad);
     }
@@ -41,6 +48,12 @@ pub fn operation(request: &Value) -> Result<&str> {
 /// Bound windows have no authority over another window's file, review or command stream.
 #[derive(Default)]
 pub struct Sessions {
+    /// Window transfers and local draft checkpoints.
+    tabs: tabs::Tabs,
+    /// Isolated opt-in test copies belong to this session.
+    trials: trial::Trials,
+    /// Host-configured local backup preferences, outside every repository.
+    schedule_root: Option<PathBuf>,
     /// Canonical path to the only local SQLite owner for that file.
     owners: HashMap<PathBuf, Owner>,
     /// Window identity comes from the platform, never from a command.
@@ -63,6 +76,11 @@ fn name(path: &Path) -> String {
 fn execute(owner: &mut Owner, command: Value, duplicate: bool) -> Result<Value> {
     let write = command["kind"] != "read";
     let mut snapshot = meetings::execute(owner.connection(write)?, command)?;
+    snapshot["tabsEnabled"] = json!(true);
+    let trial = trial::describe(owner)?;
+    if !trial.is_null() {
+        snapshot["trial"] = trial;
+    }
     snapshot["writable"] = json!(owner.writable());
     snapshot["fileName"] = json!(name(owner.path()));
     snapshot["schemaVersion"] = json!(owner.schema_version());
@@ -73,6 +91,8 @@ fn execute(owner: &mut Owner, command: Value, duplicate: bool) -> Result<Value> 
 impl Sessions {
     /// Release a window and close its connection after the last reference.
     pub fn close(&mut self, label: &str) {
+        self.close_tabs(label);
+        self.trials.cancel(label);
         self.reviews.remove(label);
         if let Some(path) = self.windows.remove(label)
             && !self.windows.values().any(|other| other == &path)
@@ -151,6 +171,7 @@ impl Sessions {
         }
         self.windows.insert(label.into(), path.clone());
         self.owners.insert(path, owner);
+        self.catch_up(label);
         Ok(state)
     }
 
@@ -166,6 +187,7 @@ impl Sessions {
                     json!({"location":info["location"],"revision":info["revision"],"time":info["snapshotTime"]}),
                 )
             }
+            "addDestination" => self.add_destination(label, path),
             "preview" => self.review(label, path),
             "copy" => self.copy_review(label, path),
             _ => Err("invalid_request"),
@@ -194,6 +216,11 @@ impl Sessions {
         }
         match (kind, choice) {
             ("current", _) if self.windows.contains_key(label) => self.read(label),
+            ("tabs", _) => self.tabs(label, &request["edit"]),
+            ("schedule", _) => self.schedule(label, request["command"].take()),
+            ("trialPreview" | "trialConfirm" | "trialCancel" | "trialReturn", _) => {
+                self.trial(label, &request)
+            }
             ("execute", _) => self.command(label, request["command"].take()),
             ("close", _) => {
                 self.close(label);

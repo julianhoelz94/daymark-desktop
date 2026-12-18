@@ -1,4 +1,4 @@
-//! Two immutable schema steps, with exclusive initialization and candidate-only upgrades.
+//! Three immutable schema steps, with exclusive initialization and candidate-only upgrades.
 
 use super::inspect::{digest, inspect};
 use crate::{DbResult, Result};
@@ -9,7 +9,11 @@ use uuid::Uuid;
 pub(super) const MARKER: i64 = 0x444d524b;
 
 /// SQL bytes define both the expected inventory and the recorded checksum.
-pub(super) const STEPS: [&str; 2] = [include_str!("v1.sql"), include_str!("v2.sql")];
+pub(super) const STEPS: [&str; 3] = [
+    include_str!("v1.sql"),
+    include_str!("v2.sql"),
+    include_str!("v3.sql"),
+];
 
 /// Latest supported schema, reader and writer capability.
 pub const LATEST: i64 = STEPS.len() as i64;
@@ -35,6 +39,14 @@ pub fn initialize_v1(db: &mut Connection) -> Result<()> {
     initialize(db, 1)
 }
 
+/// Build a pre-pilot repository to exercise the protected v2 upgrade.
+///
+/// # Errors
+/// Returns a storage failure if initialization cannot commit.
+pub fn initialize_v2(db: &mut Connection) -> Result<()> {
+    initialize(db, 2)
+}
+
 /// Create the IDs, every requested step and initial revision atomically.
 pub(super) fn initialize(db: &mut Connection, version: i64) -> Result<()> {
     let tx = db.transaction().db()?;
@@ -44,7 +56,7 @@ pub(super) fn initialize(db: &mut Connection, version: i64) -> Result<()> {
     }
     tx.execute("INSERT INTO revision(revision) VALUES (0)", [])
         .db()?;
-    tx.execute("INSERT INTO repository(repository_id,history_id,head_revision,schema_version) VALUES (?1,?2,0,?3)",
+    tx.execute("INSERT INTO repository(repository_id,history_id,head_revision,schema_version,min_writer) VALUES (?1,?2,0,?3,CASE WHEN ?3>=3 THEN 3 ELSE 1 END)",
         (Uuid::new_v4().to_string(), Uuid::new_v4().to_string(), version)).db()?;
     tx.commit().db()
 }

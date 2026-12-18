@@ -179,15 +179,94 @@ fn compared_revision_cannot_be_substituted_and_current_changes_are_protected() {
     );
 }
 
+/// Build historical rows using the actual legacy definitions, without invoking a current writer.
+fn legacy_records(db: &mut Connection) -> Value {
+    let [
+        topic,
+        meeting,
+        point,
+        task,
+        occurrence,
+        reply,
+        link,
+        resource,
+    ] = std::array::from_fn(|_| Uuid::new_v4().to_string());
+    db.execute("INSERT INTO topic VALUES(?,'Legacy')", [&topic])
+        .unwrap();
+    db.execute(
+        "INSERT INTO meeting VALUES(?,?,'Meeting')",
+        (&meeting, &topic),
+    )
+    .unwrap();
+    db.execute("INSERT INTO point VALUES(?,?,'Point')", (&point, &meeting))
+        .unwrap();
+    db.execute("INSERT INTO reply VALUES(?,?,'Reply')", (&reply, &point))
+        .unwrap();
+    db.execute("INSERT INTO task VALUES(?,?,'Action')", (&task, &topic))
+        .unwrap();
+    db.execute(
+        "INSERT INTO occurrence VALUES(?,?,'todo','2041-03-01',NULL)",
+        (&occurrence, &task),
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO planned_day VALUES(?,'2041-02-28')",
+        [occurrence],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO meeting_task VALUES(?,'action',?,?,?,?)",
+        (link, meeting, point, reply, &task),
+    )
+    .unwrap();
+    let bytes = Uuid::new_v4().as_bytes().to_vec();
+    let hash = format!("{:x}", Sha256::digest(&bytes));
+    db.execute(
+        "INSERT INTO resource_blob VALUES(?1,?2,length(?2))",
+        (&hash, &bytes),
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO resource VALUES(?,?,'Legacy bytes',?)",
+        (&resource, topic, hash),
+    )
+    .unwrap();
+    db.execute("INSERT INTO task_resource VALUES(?,?)", (task, resource))
+        .unwrap();
+    let mut expected = meetings::execute(db, json!({"version":1,"kind":"read"})).unwrap();
+    expected["topics"][0]["color"] = json!("#24766C");
+    expected["topics"][0]["archived"] = json!(false);
+    expected["meetings"][0]["day"] = Value::Null;
+    expected["meetings"][0]["note"] = json!("");
+    expected["meetings"][0]["decision"] = json!("");
+    expected["points"][0]["awaitingReply"] = json!(false);
+    expected["tasks"][0]["priority"] = json!(0);
+    expected["tasks"][0]["focus"] = json!(false);
+    expected["occurrences"][0]["status"] = json!("todo");
+    expected["occurrences"][0]["originalKey"] = Value::Null;
+    expected
+}
+
 #[test]
 fn protected_upgrade_preserves_records_and_can_repeat_on_a_clean_profile() {
+    for version in [1, 2] {
+        repeat_upgrade(version);
+    }
+}
+
+/// Verify each starting schema against the same fully resolved post-upgrade projection.
+fn repeat_upgrade(version: i64) {
     let dir = tempdir().unwrap();
     let path = dir.path().join("legacy.daymark");
     let pin = dir.path().join("safety.daymark-backup");
     let separate = dir.path().join("transferred.daymark");
     let mut db = Connection::open(&path).unwrap();
-    storage::initialize_v1(&mut db).unwrap();
-    let (mut expected, _) = populate(&mut db);
+    if version == 1 {
+        storage::initialize_v1(&mut db).unwrap();
+    } else {
+        storage::initialize_v2(&mut db).unwrap();
+    }
+    let mut expected = legacy_records(&mut db);
     drop(db);
     let original = fs::read(&path).unwrap();
     let wrong = dir.path().join("wrong");
@@ -197,8 +276,8 @@ fn protected_upgrade_preserves_records_and_can_repeat_on_a_clean_profile() {
     );
     assert_eq!(fs::read(&path).unwrap(), original);
     let result = recovery::upgrade(Owner::open(&path).unwrap(), &pin).unwrap();
-    assert_eq!(result["schemaVersion"], 2);
-    assert_eq!(result["backup"]["schemaVersion"], 1);
+    assert_eq!(result["schemaVersion"], storage::LATEST);
+    assert_eq!(result["backup"]["schemaVersion"], version);
     assert_eq!(
         recovery::preview_records(&path, token(&result)).unwrap(),
         expected
@@ -227,5 +306,5 @@ fn protected_upgrade_preserves_records_and_can_repeat_on_a_clean_profile() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(steps, "1,2");
+    assert_eq!(steps, "1,2,3");
 }

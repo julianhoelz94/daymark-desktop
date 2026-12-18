@@ -31,16 +31,25 @@ const topic: Workspace = {
   topicIds: ["job"],
 };
 const first = { id: "one", topicId: "job", title: "Standup" };
-const notes: Workspace = {
-  ...topic,
+const standup: Workspace = { ...topic, revision: 2, meetings: [first] };
+const duplicate: Workspace = {
+  ...standup,
   revision: 3,
   meetings: [first, { ...first, id: "two" }],
+};
+const question: Workspace = {
+  ...duplicate,
+  revision: 4,
   points: [{ id: "point", meetingId: "two", text: "A new point" }],
+};
+const notes: Workspace = {
+  ...question,
+  revision: 5,
   replies: [{ id: "reply", pointId: "point", text: "<em>line one</em>\nline two" }],
 };
 const linked: Workspace = {
   ...notes,
-  revision: 4,
+  revision: 6,
   tasks: [{ id: "task", topicId: "job", title: "Lights", status: "todo" }],
   occurrences: [{ id: "occ", taskId: "task", planned: ["2032-01-02"], due: "2032-01-07" }],
   links: [{ kind: "action", taskId: "task", meetingId: "two", pointId: "point", replyId: "reply" }],
@@ -95,6 +104,27 @@ async function click(id: string, response?: unknown): Promise<void> {
 }
 
 /**
+ * Submit the focused editor using its native key handler.
+ * @param id - Stable field ID.
+ * @param response - Snapshot after this individual write, if successful.
+ */
+async function enter(id: string, response?: Workspace): Promise<void> {
+  if (response) invoke.mockResolvedValueOnce(response);
+  const field = element(id);
+  field.focus();
+  field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await settle();
+}
+
+/** Choose the second identically titled meeting and explicitly link an action to its saved reply. */
+async function openReplyAction(): Promise<void> {
+  await launch(notes);
+  element("meetings").querySelectorAll("button")[1].click();
+  await click("link-reply-reply");
+  expect(document.activeElement!.id).toBe("task");
+}
+
+/**
  * Simulate editing a control, including its draft event.
  * @param id - Field ID.
  * @param value - Synthetic text or ISO day.
@@ -123,22 +153,45 @@ it("creates a topic and saves an empty meeting without a linked task", async () 
   );
   expect(document.activeElement!.id).toBe("meeting");
   edit("meeting", "Standup");
-  await click("save-meeting", { ...topic, revision: 2, meetings: [first] });
-  expect(element("saved-reply").textContent).toBe("No reply");
+  await enter("meeting", standup);
+  expect(last().command).toMatchObject({
+    kind: "agenda",
+    expectedRevision: 1,
+    edit: { kind: "create", title: "Standup", topicId: "job" },
+  });
+  expect(last().command.edit.point).toBeUndefined();
+  expect(element("saved-point")).toBeNull();
+  expect(element("saved-reply")).toBeNull();
+  expect(element("action-form").hidden).toBe(true);
 });
 
 it("navigates duplicate titles and preserves an exact, literal reply", async () => {
-  await launch({ ...topic, revision: 2, meetings: [first] });
+  await launch(standup);
   await click("new-meeting");
   edit("meeting", "Standup");
-  edit("reply", notes.replies[0].text);
-  await click("save-meeting");
-  expect(element("status").textContent).toContain("agenda point");
-  edit("point", "A new point");
-  await click("save-meeting", notes);
-  expect(last().command.point.reply).toBe(notes.replies[0].text);
+  await enter("meeting", duplicate);
+  expect(element("meeting-name").dataset.id).toBe("two");
+  expect(element("add-reply-point")).toBeNull();
+  edit("add-point", "A new point");
+  await enter("add-point", question);
+  expect(last().command).toMatchObject({
+    kind: "agenda",
+    expectedRevision: 3,
+    edit: { kind: "point", meetingId: "two", text: "A new point" },
+  });
+  expect(element("saved-point").dataset.id).toBe("point");
+  expect(element("saved-reply")).toBeNull();
+  edit("add-reply-point", notes.replies[0].text);
+  await enter("add-reply-point", notes);
+  expect(last().command).toMatchObject({
+    kind: "agenda",
+    expectedRevision: 4,
+    edit: { kind: "reply", meetingId: "two", pointId: "point", text: notes.replies[0].text },
+  });
   expect(element("saved-reply").textContent).toBe(notes.replies[0].text);
   expect(element("saved-reply").childElementCount).toBe(0);
+  expect(element("action-form").hidden).toBe(true);
+  await click("link-reply-reply");
   expect(document.activeElement!.id).toBe("task");
   edit("task", "Lights");
   edit("plan", "2032-01-02");
@@ -146,6 +199,7 @@ it("navigates duplicate titles and preserves an exact, literal reply", async () 
   await click("save-action", linked);
   expect(last().command).toMatchObject({
     kind: "addAction",
+    expectedRevision: 5,
     meetingId: "two",
     replyId: "reply",
     action: { planned: ["2032-01-02"], due: "2032-01-07" },
@@ -159,7 +213,7 @@ it("retains the deadline and both links across a move and meeting rename", async
   edit("move-to", "2032-01-05");
   const moved = {
     ...linked,
-    revision: 5,
+    revision: 7,
     occurrences: [{ ...linked.occurrences[0], planned: ["2032-01-05"] }],
   };
   await click("move", moved);
@@ -174,10 +228,11 @@ it("retains the deadline and both links across a move and meeting rename", async
   expect(element("due-date").textContent).toBe("07.01.2032");
   await click("source-reply");
   expect(document.activeElement).toBe(element("saved-reply"));
+  await click("meeting-name");
   edit("rename", "Revised");
-  await click("save-rename", {
+  await enter("rename", {
     ...moved,
-    revision: 6,
+    revision: 8,
     meetings: [first, { ...notes.meetings[1], title: "Revised" }],
   });
   expect(last().command).toMatchObject({ kind: "rename", title: "Revised", meetingId: "two" });
@@ -185,14 +240,13 @@ it("retains the deadline and both links across a move and meeting rename", async
   element("linked-actions").querySelector("button")!.click();
   expect(element("action-name").dataset.id).toBe("task");
   element("meetings").querySelector("button")!.click();
-  expect(element("saved-reply").dataset.id).toBe("");
+  expect(element("saved-reply")).toBeNull();
   await click("close");
   expect(document.activeElement!.id).toBe("create");
 });
 
 it("serializes submissions and retries a lost reply using the same operation before reading current records", async () => {
-  await launch(notes);
-  element("meetings").querySelectorAll("button")[1].click();
+  await openReplyAction();
   edit("task", "Lights");
   invoke.mockRejectedValueOnce("storage_error");
   element("save-action").click();
@@ -213,13 +267,17 @@ it("retains a stale draft when another window commits first and never submits it
   await launch(topic);
   edit("meeting", "Still editing");
   invoke.mockRejectedValueOnce("stale_revision").mockResolvedValueOnce(notes);
-  await click("save-meeting");
+  await enter("meeting");
   expect(element("status").textContent).toContain("Another window");
   expect(element<HTMLInputElement>("meeting").value).toBe("Still editing");
   expect(last().command.kind).toBe("read");
   const original = invoke.mock.calls[1][1].request.command;
-  await click("save-meeting", notes);
-  expect(last().command.expectedRevision).toBe(3);
+  await enter("meeting", {
+    ...notes,
+    revision: 6,
+    meetings: [...notes.meetings, { ...first, id: "three", title: "Still editing" }],
+  });
+  expect(last().command.expectedRevision).toBe(notes.revision);
   expect(last().command.mutationId).not.toEqual(original.mutationId);
 });
 
@@ -229,7 +287,7 @@ it("keeps a move draft usable when another window changes the source day", async
   edit("move-to", "06.01.2032");
   const updated = {
     ...linked,
-    revision: 5,
+    revision: 7,
     occurrences: [{ ...linked.occurrences[0], planned: ["2032-01-05"] }],
   };
   invoke.mockRejectedValueOnce("stale_revision").mockResolvedValueOnce(updated);
@@ -248,11 +306,11 @@ it("keeps a move draft usable when another window changes the source day", async
   expect(element("next-monday").textContent).toContain("12.01.2032");
   await click("move", {
     ...updated,
-    revision: 6,
+    revision: 8,
     occurrences: [{ ...updated.occurrences[0], planned: ["2032-01-06"] }],
   });
   expect(last().command).toMatchObject({
-    expectedRevision: 5,
+    expectedRevision: 7,
     from: "2032-01-05",
     to: "2032-01-06",
   });
@@ -304,6 +362,7 @@ it("reopens a bound workspace, saves a verified backup and keeps drafts on previ
   await click("cancel");
   await click("cancel-preview");
   expect(element<HTMLInputElement>("meeting").value).toBe("Unsent");
+  element("meeting").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   await click("close");
   expect(element("warning").textContent).toContain("discard");
   await click("confirm-replace");
@@ -421,8 +480,7 @@ async function paste(...files: ClipboardFile[]): Promise<boolean> {
 }
 
 it("checks file count, MIME type, size and PNG signature without consuming ordinary text paste", async () => {
-  await launch(notes);
-  element("meetings").querySelectorAll("button")[1].click();
+  await openReplyAction();
   expect(element("task").dispatchEvent(new Event("paste", { cancelable: true }))).toBe(true);
   expect(await paste()).toBe(false);
   for (const values of [
@@ -451,8 +509,7 @@ it("checks file count, MIME type, size and PNG signature without consuming ordin
 });
 
 it("retains a pending PNG on host errors and preview, then renders only the committed metadata", async () => {
-  await launch(notes);
-  element("meetings").querySelectorAll("button")[1].click();
+  await openReplyAction();
   edit("task", "Lights");
   await paste(file);
   invoke.mockRejectedValueOnce("storage_error");
@@ -485,10 +542,13 @@ it("opens a task-only topic and does not invent a meeting link", async () => {
 it("distinguishes a meeting-only link from a reply when the agenda has no answer", async () => {
   await launch(topic);
   edit("meeting", "Standup");
-  edit("point", "Unanswered");
+  await enter("meeting", standup);
+  edit("add-point", "Unanswered");
   const point = { id: "point", meetingId: first.id, text: "Unanswered" };
-  await click("save-meeting", { ...topic, revision: 2, meetings: [first], points: [point] });
-  expect(last().command.point.reply).toBeUndefined();
+  await enter("add-point", { ...standup, revision: 3, points: [point] });
+  expect(last().command.edit).toMatchObject({ kind: "point", meetingId: first.id, text: point.text });
+  expect(last().command.edit.reply).toBeUndefined();
+  expect(element("saved-reply")).toBeNull();
   expect(element("action-form").hidden).toBe(true);
   await click("refresh", {
     ...linked,
@@ -521,4 +581,23 @@ it("opens a copy only after explicit draft discard and a successful destination 
   await click("confirm-replace", { ...empty, repositoryId: "independent" });
   expect(last().kind).toBe("copy");
   expect(element("file-name").dataset.id).toBe("independent");
+});
+
+it("keeps backup commands in a keyboard-dismissible file menu", async () => {
+  await launch(topic);
+  const menu = element<HTMLDetailsElement>("file-actions");
+  const trigger = element("file-options");
+  trigger.click();
+  expect(menu.open).toBe(true);
+  element("preview").focus();
+  element("preview").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(document.activeElement).toBe(trigger);
+  expect(menu.open).toBe(false);
+  trigger.click();
+  element("topic").focus();
+  expect(menu.open).toBe(false);
+  trigger.click();
+  await click("backup");
+  expect(menu.open).toBe(false);
+  expect(last().kind).toBe("backup");
 });

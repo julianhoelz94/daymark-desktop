@@ -25,4 +25,8 @@ A hosted runner can already have an installed runtime and network access. Record
 
 ## Tool and asset terms
 
-The Rust toolchain, Tauri and esbuild offer MIT or Apache licenses. The native dialog library uses MIT. LLVM-MinGW uses LLVM with its runtime exceptions and MinGW-w64 components. These tools permit commercial use without license fees. The illustration and application mark are local project artwork. DM Sans Latin variable weight comes from `@fontsource-variable/dm-sans` 5.3.1 under the [SIL Open Font License](../../native-ui/OFL.txt), included with the font. Retain the required notices. WebView2 and Apple system software have separate platform terms. Review redistribution and attribution before producing an installer.
+The Rust toolchain, Tauri and esbuild offer MIT or Apache licenses. The native dialog library uses MIT. LLVM-MinGW uses LLVM with its runtime exceptions and MinGW-w64 components. These tools permit commercial use without license fees. The illustration and application mark are local project artwork.
+
+The app bundles both typefaces for offline use. DM Sans Latin variable weight comes from `@fontsource-variable/dm-sans` 5.3.1 under the [SIL Open Font License](../../native-ui/OFL.txt). Adobe’s Source Serif 4 Regular, Semibold and Italic are unchanged WOFF2 files from the Rust documentation tool’s static assets. The [font rules](../../native-ui/fonts.css) expose them as `Source Serif`. Keep Adobe’s copyright notice and [SIL Open Font License 1.1](../../native-ui/serif-OFL.txt) with the fonts. The build copies both licenses from `native-ui` alongside the fonts.
+
+WebView2 and Apple system software have separate platform terms. Review redistribution and attribution before producing an installer.

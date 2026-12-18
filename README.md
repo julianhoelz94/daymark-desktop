@@ -7,7 +7,10 @@ Turn a meeting reply into a task, plan the work and keep its deadline separate. 
 ## Start here
 
 - [Choose a local repository](docs/user/choose-a-repository.md)
-- [Save a meeting and plan an action](docs/user/meeting-action.md)
+- [Organize topics](docs/user/topics.md) and [write a meeting](docs/user/write-meeting-notes.md)
+- [Plan an action from a reply](docs/user/meeting-action.md) and [arrange the week](docs/user/week.md)
+- [Use two views](docs/user/tabs.md) and [find a saved reply](docs/user/search.md)
+- [Schedule local backups](docs/user/schedule-backups.md) or [try a fictional copy](docs/user/trial-copy.md)
 - [Back up and restore offline](docs/user/restore-offline.md)
 - [Set up a development environment](CONTRIBUTING.md)
 - [Follow the work on GitHub Issues](https://github.com/julianhoelz94/daymark-desktop/issues)
@@ -17,6 +20,8 @@ Turn a meeting reply into a task, plan the work and keep its deadline separate. 
 
 The desktop code creates local SQLite repositories, saves a multiline reply and links a task back to that exact reply. You can move its planned day across a week boundary, reopen the file, review verified backups and restore a separate copy without an account. Replacement requires a matching history, a fresh comparison, confirmation and a verified safety backup.
 
-The [Milestone 1 results](docs/technical/milestone-1.md) summarize the portable checks. [Native checks](docs/technical/native-automation.md) are prepared for isolated runners. The [framework decision](docs/technical/pilot-decision.md) lists the evidence still needed. The [two-device experiment](docs/technical/sync-trial.md) uses disposable local services. Live sync, imports and the full calendar remain future work.
+Meeting text saves automatically. Enter advances through points and replies. You can keep a meeting beside a Monday-first week, search across topics and recover a device-local draft after a restart. Scheduled backup destinations keep independent histories. The [Milestone 2 rehearsal](docs/technical/offline-pilot.md) covers the evidence and remaining pilot checks.
+
+The [Milestone 1 results](docs/technical/milestone-1.md) summarize the portable checks. [Native checks](docs/technical/native-automation.md) are prepared for isolated runners. The [framework decision](docs/technical/pilot-decision.md) lists the evidence still needed. The [two-device experiment](docs/technical/sync-trial.md) uses disposable local services. Live sync, imports and recurrence editing remain future work.
 
 The separate [browser preview](docs/user/plan-an-action.md) uses temporary data and a narrower workflow. The [command reference](docs/technical/commands.md) explains the versioned operations and safe retries.

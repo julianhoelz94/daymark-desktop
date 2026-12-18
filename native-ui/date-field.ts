@@ -1,7 +1,7 @@
 /** @file Keep German date entry independent from a system calendar's language settings. */
 import { calendarDay as validateDay } from "../src/services/planning";
 import { element } from "./elements";
-import { calendarDay, text } from "./labels";
+import { calendarDay, text, type Label } from "./labels";
 
 /**
  * Convert typed German dates and pasted ISO calendar days into the command format.
@@ -10,7 +10,7 @@ import { calendarDay, text } from "./labels";
  * @throws If the input is malformed, impossible or outside the supported years.
  */
 export function isoDay(input: string): string {
-  const iso = input.includes(".") ? input.split(".").reverse().join("-") : input;
+  const iso = input.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, "$3-$2-$1");
   try {
     if (iso.startsWith("0000")) throw RangeError();
     return validateDay(iso);
@@ -25,7 +25,7 @@ export function isoDay(input: string): string {
  * @param id - Stable form field identifier.
  * @param name - Localized field name for the accessible calendar launcher.
  */
-export function dateField(id: string, name: "plan" | "deadline" | "moveTo"): void {
+export function dateField(id: string, name: Label): void {
   const field = element<HTMLInputElement>(id);
   const container = field.parentElement!;
   const tools = element<HTMLTemplateElement>("day-selector").content.cloneNode(true);
@@ -37,7 +37,7 @@ export function dateField(id: string, name: "plan" | "deadline" | "moveTo"): voi
   button.setAttribute("aria-label", prompt);
   choice.setAttribute("aria-label", prompt);
   button.onclick = () => {
-    choice.value = field.value.split(".").reverse().join("-");
+    choice.value = field.value.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, "$3-$2-$1");
     try {
       choice.showPicker();
     } catch {

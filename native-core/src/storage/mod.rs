@@ -8,7 +8,7 @@ mod schema;
 pub use inspect::verify;
 pub use journal::recover_copy;
 pub use lock::{LockedFile, check_destination};
-pub use schema::{LATEST, initialize_v1, upgrade};
+pub use schema::{LATEST, initialize_v1, initialize_v2, upgrade};
 
 use crate::{DbResult, Result};
 use inspect::{Header, header, inspect};

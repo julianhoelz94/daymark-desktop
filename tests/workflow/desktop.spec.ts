@@ -10,6 +10,56 @@ const seed = process.env.DAYMARK_WORKFLOW_SEED ?? randomUUID().slice(0, 8);
 const title = "Entwurf " + seed;
 const reply = "Grüße aus Köln " + seed + "\n" + "Die längere Antwort bleibt lesbar. ".repeat(9).trim();
 const action = "Prüfung " + seed;
+const note = Array.from({ length: 48 }, (_, index) => "Besprechung " + seed + " · Zeile " + index).join(
+  "\n",
+);
+
+/**
+ * Keep each page's 1.1 second text commit timer paused during cross-window edits.
+ * Install before loading application timers. All pages in this context share the clock.
+ * @param page - Initial window.
+ */
+async function pauseEditingClock(page: Page): Promise<void> {
+  await page.clock.install({ time: new Date("2026-03-26T08:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-03-26T08:01:00Z"));
+}
+
+/**
+ * Trigger the real subscription catch-up without advancing the editor's autosave timer.
+ * @param page - Receiving window.
+ */
+async function wake(page: Page): Promise<void> {
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+}
+
+/**
+ * Edit the current meeting title inline, then commit with Enter.
+ * @param page - Window showing the meeting.
+ * @param name - Generated title for this version.
+ */
+async function rename(page: Page, name: string): Promise<void> {
+  await page.locator("#meeting-name").click();
+  await page.locator("#rename").fill(name);
+  await page.locator("#rename").press("Enter");
+  await expect(page.locator("#meeting-name")).toHaveText(name);
+}
+
+/**
+ * Check that the file menu hides backup controls and restores focus on Escape.
+ * @param page - Writable repository with all three backup commands available.
+ */
+async function checkFileOptions(page: Page): Promise<void> {
+  const options = page.locator("#file-options");
+  const items = [page.locator("#backup"), page.locator("#preview"), page.locator("#schedules-open")];
+  await expect(options).toHaveAttribute("title", "File options");
+  for (const item of items) await expect(item).toBeHidden();
+  await options.click();
+  for (const item of items) await expect(item).toBeVisible();
+  await page.locator("#preview").press("Escape");
+  for (const item of items) await expect(item).toBeHidden();
+  await expect(options).toBeFocused();
+}
 
 /** Saved identities for checking both directions after a process restart. */
 interface Keys {
@@ -69,14 +119,16 @@ async function capture(page: Page): Promise<Keys> {
   await page.keyboard.press("Enter");
   await expect(page.locator("#meeting")).toBeFocused();
   await page.keyboard.insertText(title);
-  await page.keyboard.press("Tab");
-  await page.keyboard.insertText("Woche " + seed);
-  await page.keyboard.press("Tab");
-  await page.keyboard.insertText(reply);
-  expect(await page.locator("#reply").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await page.locator("#save-meeting").click();
+  await page.locator("#meeting").press("Enter");
   const meeting = await key(page, "#meeting-name");
+  await page.locator("#add-point").fill("Woche " + seed);
+  await page.locator("#add-point").press("Enter");
+  const response = page.locator(".agenda-response");
+  await response.fill(reply);
+  expect(await response.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await response.press("Enter");
   const saved = await key(page, "#saved-reply");
+  await page.locator('[id^="link-reply-"]').click();
   await page.locator("#task").fill(action);
   const hash = await pastePng(page);
   await page.locator("#plan").fill("2026-03-27");
@@ -94,12 +146,21 @@ async function capture(page: Page): Promise<Keys> {
   await page.locator("#move").click();
   await expect(page.locator("#planned-days")).toHaveText("30.03.2026");
   await page.locator("#source-reply").click();
-  await page.locator("#rename").fill(title + " II");
-  await page.locator("#save-rename").click();
-  await expect(page.locator("#meeting-name")).toHaveText(title + " II");
+  await rename(page, title + " II");
+  await page.locator("#file-options").click();
   await page.locator("#backup").click();
-  await expect(page.locator("#status")).toContainText("Verified revision 7");
+  await expect(page.locator("#status")).toContainText("Verified revision 9");
   return { meeting, reply: saved, task, repository, hash };
+}
+
+/**
+ * Reveal and select the single saved task in the sidebar.
+ * @param page - Workspace with one committed task.
+ */
+async function selectTask(page: Page): Promise<void> {
+  const task = page.locator("#actions button");
+  if (await task.isHidden()) await page.locator("#tasks-open").click();
+  await task.click();
 }
 
 /**
@@ -108,7 +169,7 @@ async function capture(page: Page): Promise<Keys> {
  * @param ids - Identities before the process stopped.
  */
 async function verify(page: Page, ids: Keys) {
-  await page.locator("#actions button").click();
+  await selectTask(page);
   await expect(page.locator("#action-name")).toHaveText(action);
   await expect(page.locator("#image-hash")).toHaveText(ids.hash);
   await expect(page.locator("#planned-days")).toHaveText("30.03.2026");
@@ -134,9 +195,11 @@ test("recover a committed action after abrupt worker exit and restore a verified
     await host.stop(true);
     host = worker(profile);
     const next = await page.context().newPage();
+    await page.close();
     await host.attach(next);
     await next.locator("#open").click();
     expect(await key(next, "#file-name")).toBe(ids.repository);
+    await checkFileOptions(next);
     await verify(next, ids);
     await next.screenshot({ path: info.outputPath("action.png"), fullPage: true });
     await next.locator("#close").click();
@@ -152,34 +215,132 @@ test("recover a committed action after abrupt worker exit and restore a verified
   }
 });
 
-test("stale second-window save keeps a draft through refresh, preview and cancel", async ({ page }) => {
+test("a second window keeps its independent edit through a live update, preview and cancel", async ({
+  page,
+}) => {
   const profile = mkdtempSync(join(tmpdir(), "daymark-draft-"));
   const host = worker(profile);
   try {
+    await pauseEditingClock(page);
     await host.attach(page);
     await capture(page);
     await page.locator("#new-window").click();
     await expect(page.locator("main")).not.toHaveAttribute("inert", "");
     const second = await page.context().newPage();
     await host.attach(second, "second");
+    await second.locator('[id^="link-reply-"]').click();
     await second.locator("#task").fill(action + " II");
     await page.bringToFront();
-    await page.locator("#rename").fill(title + " III");
-    await page.locator("#save-rename").click();
-    await expect(page.locator("#revision")).toHaveText("Revision 8");
-    await second.bringToFront();
-    await second.locator("#save-action").click();
-    await expect(second.locator("#status")).toContainText("Another window");
+    await rename(page, title + " III");
+    await expect(page.locator("#revision")).toHaveText("Revision 10");
+    await wake(second);
+    await expect(second.locator("#revision")).toHaveText("Revision 10");
+    await expect(second.locator("#meeting-name")).toHaveText(title + " III");
+    await expect(second.locator("#task")).toHaveValue(action + " II");
+    await second.locator("#file-options").click();
     await second.locator("#preview").click();
     await expect(second.locator("#review")).toBeVisible();
     await second.locator("#cancel-preview").click();
     await expect(second.locator("#task")).toHaveValue(action + " II");
     await second.locator("#save-action").click();
     await expect(second.locator("#actions button")).toHaveCount(2);
-    await expect(second.locator("#revision")).toHaveText("Revision 9");
-    await page.bringToFront();
-    await page.locator("#refresh").click();
+    await expect(second.locator("#revision")).toHaveText("Revision 11");
+    await wake(page);
     await expect(page.locator("#actions button")).toHaveCount(2);
+    await page.locator("#meeting-name").click();
+    await page.locator("#rename").fill(title + " local");
+    await second.locator("#source-reply").click();
+    await rename(second, title + " other");
+    await wake(page);
+    await expect(page.locator("#rename-form .draft-conflict")).toContainText(title + " other");
+    await page.locator("#rename").press("Enter");
+    await expect(page.locator("#status")).toContainText("competing edit");
+    await expect(page.locator("#rename")).toHaveValue(title + " local");
+    await page.getByRole("button", { name: "Keep my edit" }).click();
+    await page.locator("#rename").press("Enter");
+    await expect(page.locator("#meeting-name")).toHaveText(title + " local");
+    await page.locator("#close").click();
+    await wake(second);
+    await expect(second.locator("#meeting-name")).toHaveText(title + " local");
+    await second.locator("#close").click();
+    await expect(second.locator("#picker")).toBeVisible();
+  } finally {
+    await host.stop();
+    rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test("detach a draft, move its action, return, then recover after abrupt stop", async ({ page }) => {
+  const profile = mkdtempSync(join(tmpdir(), "daymark-detach-"));
+  let host = worker(profile);
+  try {
+    await pauseEditingClock(page);
+    await host.attach(page);
+    const ids = await capture(page);
+    const other = await page.context().newPage();
+    await host.attach(other, "other");
+    await other.locator("#create").click();
+    expect(await key(other, "#file-name")).not.toBe(ids.repository);
+    await expect(other.locator("#file-name")).toHaveText("primary.daymark");
+    await page.bringToFront();
+    await page.locator("#tab-new").click();
+    await page.locator("#compose-note").click();
+    await page.locator("#meeting-note").fill(note);
+    await page.locator("#meeting-note").evaluate((field: HTMLTextAreaElement) => {
+      field.focus();
+      field.setSelectionRange(3, 8, "backward");
+      field.scrollTop = 25;
+    });
+    await page.locator("#tab-detach").click();
+    await expect(page.locator("#tab-close")).toHaveCount(0);
+    const detached = await page.context().newPage();
+    await host.attach(detached, "detached");
+    const field = detached.locator("#meeting-note");
+    await expect(field).toHaveValue(note);
+    await expect(field).toBeFocused();
+    expect(
+      await field.evaluate((node: HTMLTextAreaElement) => [
+        node.selectionStart,
+        node.selectionEnd,
+        node.scrollTop,
+      ]),
+    ).toEqual([3, 8, 25]);
+    await page.bringToFront();
+    await selectTask(page);
+    await page.locator("#move-to").fill("31.03.2026");
+    await page.locator("#move").click();
+    await expect(page.locator("#planned-days")).toHaveText("31.03.2026");
+    await wake(detached);
+    await expect(detached.locator("#revision")).toHaveText("Revision 10");
+    await expect(field).toHaveValue(note);
+    await detached.locator("#tab-return").click();
+    await expect(detached.locator("main")).not.toHaveAttribute("inert", "");
+    await wake(page);
+    await expect(page.locator("#meeting-note")).toHaveValue(note);
+    await wake(other);
+    await expect(other.locator("#revision")).toHaveText("Revision 0");
+    await expect(other.locator("#actions button")).toHaveCount(0);
+    await page.bringToFront();
+    const pending = note + " Fortsetzung";
+    await page.locator("#meeting-note").fill(pending);
+    await page.clock.runFor(400);
+    await expect(page.locator("#draft-state")).toContainText("Draft saved");
+    await host.stop(true);
+    host = worker(profile);
+    const restarted = await page.context().newPage();
+    await Promise.all([page.close(), other.close(), detached.close()]);
+    await host.attach(restarted);
+    await restarted.locator("#open").click();
+    await restarted.getByRole("button", { name: /Recovered draft/ }).click();
+    await expect(restarted.locator("#meeting-note")).toHaveValue(pending);
+    await expect(restarted.locator("#meeting-note")).toBeFocused();
+    await restarted.locator("#meeting-note").press("Enter");
+    await expect(restarted.locator("#note-body")).toHaveText(pending);
+    await expect(restarted.locator("#revision")).toHaveText("Revision 11");
+    await selectTask(restarted);
+    await expect(restarted.locator("#planned-days")).toHaveText("31.03.2026");
+    await restarted.locator("#close").click();
+    await expect(restarted.locator("#picker")).toBeVisible();
   } finally {
     await host.stop();
     rmSync(profile, { recursive: true, force: true });

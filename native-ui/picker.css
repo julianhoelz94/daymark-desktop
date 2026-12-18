@@ -13,8 +13,8 @@ body {
   margin: 0;
   height: 100vh;
   container-type: size;
-  color: #173a35;
-  background: #fafbf7;
+  color: #192a3d;
+  background: #fdfbf6;
   font:
     1rem/1.45 "DM Sans",
     system-ui,
@@ -63,25 +63,26 @@ svg {
 }
 
 .wordmark {
-  font-size: 1.3rem;
-  font-weight: 700;
+  font:
+    600 1.55rem/1.2 "Source Serif",
+    Georgia,
+    serif;
   letter-spacing: -0.035em;
   gap: 0.55rem;
 }
 
 .wordmark svg {
-  background: #14594e;
-  color: #fff2c3;
+  background: #192b40;
+  stroke: none;
   width: 2rem;
   height: 2rem;
-  padding: 0.14rem;
+  padding: 0.28rem;
   border-radius: 0.5rem;
-  stroke-width: 2.4;
 }
 
 .mode {
-  color: #1b6154;
-  background: #e4f1ea;
+  color: #346989;
+  background: #e7eff3;
   border-radius: 1rem;
   gap: 0.4rem;
   padding: 0.35rem 0.75rem;
@@ -96,21 +97,23 @@ svg {
 
 .picker h1 {
   margin: 0;
-  font-size: 2.2rem;
-  line-height: 1.15;
+  font:
+    400 2.5rem/1.15 "Source Serif",
+    Georgia,
+    serif;
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
 .picker #status {
-  color: #516761;
+  color: #566c80;
   margin: 0.6rem 0 1.5rem;
 }
 
 .picker button {
   width: 100%;
   background: #fff;
-  border: 1px solid #d5dfd9;
+  border: 1px solid #d8d9d4;
   border-radius: 0.9rem;
   text-align: start;
   padding: 1.05rem 1.2rem;
@@ -125,16 +128,16 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid #166557;
+  outline: 2px solid #346989;
   outline-offset: 2px;
 }
 
 .picker button svg {
-  color: #176557;
+  color: #346989;
   width: 2.8rem;
   height: 2.8rem;
   padding: 0.65rem;
-  background: #ecf4ef;
+  background: #e8f1f5;
   border-radius: 0.75rem;
 }
 
@@ -146,7 +149,7 @@ svg {
 }
 
 .picker strong + span {
-  color: #516761;
+  color: #566c80;
   font-size: 0.9rem;
 }
 
@@ -154,6 +157,8 @@ svg {
 @container (min-width: 48em) and (min-height: 32em) {
   .picker {
     grid-template-columns: min(38%, 75vh) minmax(0, 1fr);
+    background: linear-gradient(160deg, #97bdd4, #345976) no-repeat left / min(38%, 75vh) 100%;
+    isolation: isolate;
   }
 
   .coast {
@@ -163,6 +168,7 @@ svg {
     height: 0;
     min-height: 100%;
     object-fit: cover;
+    mix-blend-mode: luminosity;
   }
 }
 
@@ -246,25 +252,18 @@ svg {
   display: none !important;
 }
 .picker button:hover {
-  border-color: #468572;
-  background: #f7fcf8;
+  border-color: #6594ad;
+  background: #f5fafc;
 }
 #status.error {
   color: #963a2d;
   font-weight: 600;
 }
-.workspace {
-  --line: #d3e2d9;
-  --quiet: #49675f;
-  --green: #14594e;
-  min-height: 100%;
-  background: #f2f6f1;
-}
 .workspace :is(h1, h2, h3, p, dl, dd) {
   margin: 0;
 }
 .workspace h1 {
-  font-size: 1.08rem;
+  font-size: 0.96rem;
   letter-spacing: -0.02em;
 }
 .workspace h2 {
@@ -288,28 +287,28 @@ svg {
   color: inherit;
   font: inherit;
   background: white;
-  padding: 0.55rem 0.8rem;
-  border-radius: 0.55rem;
-  border: 1px solid #b6cac1;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.44rem;
+  border: 1px solid #c6d5e0;
 }
 .workspace button {
   cursor: pointer;
   line-height: 1.3;
-  color: var(--green);
+  color: var(--accent);
   font-size: 0.9rem;
   font-weight: 600;
 }
 .workspace button:hover {
-  background: #ebf3ee;
-  border-color: #76a894;
+  background: var(--ice);
+  border-color: #85bde7;
 }
 .workspace button.primary {
   color: white;
-  background: var(--green);
-  border-color: var(--green);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .workspace button.primary:hover {
-  background: #0b453b;
+  background: #064f9d;
 }
 .workspace button.danger {
   color: #963a2d;
@@ -341,41 +340,68 @@ svg {
   font-size: 0.91rem;
   font-weight: 600;
 }
-.workspace .toolbar,
-.tools,
-.info,
-.list-heading,
 .dates,
-#rename-form,
 #topic-form {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.toolbar,
-.info {
-  padding: 1rem 1.5rem;
+
+.workspace :focus-visible {
+  outline-color: var(--accent);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.symbol svg {
+  width: 1.08rem;
+  height: 1.08rem;
+  flex: none;
+}
+
+#file-actions {
+  position: relative;
+}
+#file-options::-webkit-details-marker {
+  display: none;
+}
+#file-commands {
+  position: absolute;
+  z-index: 6;
+  inset: calc(100% + 0.26rem) 0 auto auto;
+  width: min(14rem, 80vw);
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.32rem;
   background: white;
+  box-shadow:
+    0 12px 32px #052d5426,
+    0 1px 5px #052d541c;
+  border-radius: 0.72rem;
+  border: 1px solid #d5e3ee;
 }
-.toolbar,
-.list-heading {
-  justify-content: space-between;
+#tools #file-commands button {
+  color: var(--ink);
+  gap: 0.68rem;
 }
-.toolbar .wordmark {
-  min-width: 0;
+#tools #file-commands button:hover {
+  background: var(--ice);
 }
-.info {
-  padding-top: 0;
-  font-size: 0.88rem;
-  color: var(--quiet);
-  gap: 1rem;
-  border-bottom: 1px solid var(--line);
+#tools #file-commands svg {
+  color: var(--accent);
 }
-.info #status {
-  margin-left: auto;
-  color: var(--green);
-  font-weight: 600;
+#file-commands :focus-visible {
+  outline-color: var(--accent);
+  outline-offset: -1px;
 }
 .review {
   padding: 1.25rem 1.5rem;
@@ -396,64 +422,21 @@ svg {
   cursor: pointer;
   font-weight: 600;
 }
-.split {
-  display: grid;
-  grid-template-columns: minmax(14rem, 31%) minmax(0, 1fr);
-  width: min(100%, 78rem);
-  margin: auto;
-  align-items: start;
-}
-.workspace aside {
-  padding: 1.5rem 1.1rem;
-}
 #topic-form,
-#rename-form,
 .dates {
   align-items: end;
 }
 #topic-form label,
-#rename-form label,
 .dates > label,
 .date-field {
   min-width: 0;
   flex: 1 1 7rem;
 }
-#topic-form button,
-#rename-form button {
-  font-size: 1rem;
-  line-height: 1.45;
-}
-#topic-selector + #topic-form {
-  margin-top: 0.6rem;
-}
-.list-heading {
-  margin: 1.2rem 0 0.4rem;
-}
-.list-heading h2 {
-  font-size: 1rem;
-  letter-spacing: 0;
-}
-.list button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  font-size: 0.95rem;
-  font-weight: 500;
-  background: none;
-  border-color: transparent;
-}
-.list button[aria-current] {
-  background: #d9ebe1;
-  color: #12453b;
-  font-weight: 650;
-}
 .workspace article {
   min-width: 0;
-  padding: clamp(1rem, 3vw, 2rem);
-  margin: 1.5rem 1.5rem 1.5rem 0;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  padding: clamp(1rem, 2vw, 2rem) clamp(1rem, 3.8vw, 4rem);
+  width: min(100%, 68rem);
+  margin-inline: auto;
 }
 .workspace article form {
   display: grid;
@@ -469,15 +452,8 @@ svg {
 .workspace article p {
   margin-top: 0.45rem;
 }
-#saved-reply {
-  padding: 0.9rem 1rem;
-  line-height: 1.6;
-  background: #eff6f0;
-  border-left: 0.22rem solid var(--green);
-  color: inherit;
-}
 #linked-actions button {
-  color: #155a4f;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 0.2rem;
 }
@@ -489,15 +465,12 @@ svg {
 #meeting-view:not([hidden]) + #action-form h2 {
   font-size: 1.2rem;
 }
-#rename-form {
-  margin-top: 1rem;
-}
 #action-form p {
   margin-top: 0;
   font-size: 0.9rem;
 }
 .workspace .schedule {
-  background: #eff6f0;
+  background: #f0f7fd;
   border-radius: 0.65rem;
   margin: 1.2rem 0;
   padding: 1rem;
@@ -506,31 +479,11 @@ svg {
   margin-top: 1.2rem;
 }
 @container (width < 44em) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace aside {
-    padding: 1rem;
-  }
-  .workspace article {
-    margin: 0 1rem 1rem;
-  }
-  .toolbar,
-  .info {
-    padding-inline: 1rem;
-  }
   .review {
     padding: 1rem;
   }
   .workspace dl {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .list {
-    max-height: 11rem;
-    overflow: auto;
-  }
-  .list button:focus-visible {
-    outline-offset: -2px;
   }
 }
 
@@ -543,11 +496,11 @@ svg {
 .workspace .calendar {
   position: absolute;
   right: 0.25rem;
-  bottom: 0.22rem;
+  bottom: 0.15rem;
   display: grid;
   place-items: center;
-  height: 2.2rem;
-  width: 2.2rem;
+  height: 1.95rem;
+  width: 1.95rem;
   border: none;
   padding: 0;
 }
@@ -573,9 +526,9 @@ svg {
   margin-block: 1rem;
 }
 #plan-chip {
-  background: #e9f2ec;
-  color: #235344;
-  border-radius: 0.55rem;
+  background: #e8f1f5;
+  color: #192a3d;
+  border-radius: 0.44rem;
   padding: 0.45rem 0.7rem;
   cursor: grab;
   user-select: none;
@@ -588,8 +541,8 @@ svg {
   border-style: dashed;
 }
 #next-monday.drop-active {
-  background: #d0ede0;
-  outline: 2px solid #18584d;
+  background: #daedf8;
+  outline: 2px solid #346989;
 }
 
 .workspace #image-details {
@@ -602,6 +555,55 @@ svg {
   margin-top: -0.6rem;
 }
 #image-pending {
-  color: var(--green);
+  color: var(--accent);
   font-weight: 600;
+}
+
+#topic-settings input[type="color"] {
+  padding: 0.22rem;
+  width: 3.7rem;
+  height: 2.2rem;
+}
+#topic-rename,
+.topic-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+#topic-rename label {
+  flex: 1;
+  min-width: 6rem;
+}
+.workspace button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#schedules {
+  padding: 1rem;
+  border-color: var(--line);
+}
+#schedules section {
+  border-color: var(--accent);
+}
+#schedules dl {
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+}
+.workspace button.symbol {
+  display: inline-grid;
+  place-items: center;
+  color: var(--quiet);
+  background: none;
+  border: none;
+  padding: 0.32rem;
+}
+.workspace button.symbol:hover {
+  background: var(--ice);
+  color: var(--accent);
+}
+
+.workspace :is(input, textarea)::placeholder {
+  color: #647488;
+  opacity: 1;
 }

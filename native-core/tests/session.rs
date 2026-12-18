@@ -194,7 +194,7 @@ fn protected_upgrade() {
     let before = file(&mut host, "A", "open", &path).unwrap();
     assert_eq!(before["canUpgrade"], true);
     let after = install(&mut host, "A", "upgrade").unwrap();
-    assert_eq!(after["schemaVersion"], 2);
+    assert_eq!(after["schemaVersion"], 3);
     assert_eq!(before["repositoryId"], after["repositoryId"]);
     assert_eq!(after["writable"], true);
     assert_eq!(
@@ -254,4 +254,46 @@ fn preview_blocks_live_changes_until_cancel_even_after_failed_replacement() {
     host.dispatch("A", json!({"kind":"cancelPreview"}), Choice::None)
         .unwrap();
     assert_eq!(change(&mut host, "A", 2).unwrap()["revision"], 3);
+}
+
+/// A refused swap must not recover a second copy of a draft that is still open.
+#[test]
+fn failed_replacement_preserves_the_live_checkpoint_lease() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("open.daymark");
+    let backup = dir.path().join("snapshot.daymark-backup");
+    let mut host = Sessions::default();
+    host.set_draft_folder(dir.path().join("drafts"));
+    file(&mut host, "A", "create", &path).unwrap();
+    file(&mut host, "A", "backup", &backup).unwrap();
+    let view = json!({
+        "id":Uuid::new_v4().to_string(), "topic":"*", "reply":"", "selected":"",
+        "view":"new-meeting", "calendar":{}, "cursor":{},
+        "drafts":{"forms":{"topic":{"base":{"topic":""},"fields":{"topic":"Draft"}}},"images":{}}
+    });
+    let save = json!({"kind":"tabs","edit":{"kind":"save","view":view}});
+    let check = json!({"kind":"tabs","edit":{"kind":"check","revision":0}});
+    host.dispatch("A", check.clone(), Choice::None).unwrap();
+    host.dispatch("A", save.clone(), Choice::None).unwrap();
+    file(&mut host, "A", "preview", &backup).unwrap();
+    host.attach("A", "B");
+    change(&mut host, "B", 0).unwrap();
+    host.close("B");
+    assert_eq!(install(&mut host, "A", "replace"), Err("target_changed"));
+    assert_eq!(
+        host.dispatch("A", save.clone(), Choice::None),
+        Err("read_only")
+    );
+    host.dispatch("A", json!({"kind":"cancelPreview"}), Choice::None)
+        .unwrap();
+    host.dispatch("A", save, Choice::None).unwrap();
+    let resumed = host.dispatch("A", check.clone(), Choice::None).unwrap();
+    assert_eq!(resumed["recovered"], json!([]));
+    assert_eq!(resumed["current"]["revision"], 1);
+    file(&mut host, "A", "preview", &backup).unwrap();
+    install(&mut host, "A", "replace").unwrap();
+    let restored = host.dispatch("A", check.clone(), Choice::None).unwrap();
+    assert_eq!(restored["recovered"], json!([view]));
+    let again = host.dispatch("A", check, Choice::None).unwrap();
+    assert_eq!(again["recovered"], json!([]));
 }

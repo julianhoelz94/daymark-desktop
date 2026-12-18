@@ -7,29 +7,13 @@ import { Drafts } from "./drafts";
 import { element } from "./elements";
 import { calendarDay, label, text } from "./labels";
 
-/** A detail page within the selected topic. */
-type View = "meeting" | "action" | "new-meeting" | "new-task";
-/** Minimal list row for both meetings and tasks. */
-type Row = { id: string; title: string };
-
-/**
- * Build a keyboard accessible list without treating user text as HTML.
- * @param id - Navigation or linked-action list.
- * @param rows - Ordered records for the selected topic.
- * @param selected - Current detail record.
- * @param choose - Select the exact record, even when titles match.
- */
-function list(id: string, rows: Row[], selected: string, choose: (key: string) => void): void {
-  const area = element(id);
-  for (const row of rows) {
-    const button = document.createElement("button");
-    button.dataset.id = row.id;
-    button.textContent = row.title;
-    if (row.id === selected) button.setAttribute("aria-current", "true");
-    button.onclick = () => choose(row.id);
-    area.append(button);
-  }
-}
+import { orphan } from "./orphan";
+import { destinationField } from "./topics";
+import { meetingForm, meeting, focusReply } from "./agenda";
+import { week, editWeek, restorePlan, type CalendarState } from "./week";
+import { Sidebar } from "./sidebar";
+/** The selected tab remembers its view independently of its topic filter. */
+type View = "meeting" | "action" | "new-meeting" | "new-task" | "week";
 
 /**
  * Store the stable record identity with its displayed text.
@@ -46,8 +30,17 @@ function record(id: string, key: string, value: string): void {
 /** One window's selected topic, detail record, saved data and drafts. */
 export class Editor {
   readonly drafts: Drafts;
+  /** A mounted document can defer navigation until its active paragraph commits. */
+  saveBeforeNavigation?: (resume: () => void) => boolean;
   private plan = new Plan();
+  private sidebar = new Sidebar();
   topic: string;
+  reply = "";
+  writing = "";
+  continuing = "";
+  rearm = "";
+  actionReply = "";
+  calendar: CalendarState = { anchor: "", workdays: false };
   selected = "";
   view: View = "new-meeting";
 
@@ -58,18 +51,23 @@ export class Editor {
    */
   constructor(
     data: Workspace,
-    private paint: (focus?: string) => void,
+    readonly paint: (focus?: string) => void,
   ) {
     this.drafts = new Drafts(data);
-    this.topic = data.topics[0]?.id ?? "";
+    this.topic = data.topics.find((t) => !t.archived)?.id ?? data.topics[0]?.id ?? "";
     this.first();
   }
 
   /** Select the first saved item on open or topic change, otherwise start a meeting. */
   private first(): void {
     const data = this.drafts.data;
-    const meeting = data.meetings.find((item) => item.topicId === this.topic);
-    const task = data.tasks.find((item) => item.topicId === this.topic);
+    const visible = new Set(
+      data.topics
+        .filter((t) => (this.topic === "*" ? !t.archived : t.id === this.topic))
+        .map((t) => t.id),
+    );
+    const meeting = data.meetings.find((item) => visible.has(item.topicId));
+    const task = data.tasks.find((item) => visible.has(item.topicId));
     this.view = meeting ? "meeting" : task ? "action" : "new-meeting";
     this.selected = meeting?.id ?? task?.id ?? "";
   }
@@ -80,47 +78,84 @@ export class Editor {
    * @param id - Record ID for saved items.
    * @param focus - Optional explicit keyboard destination.
    */
-  private show(view: View, id = "", focus?: string): void {
+  show(view: View, id = "", focus?: string): void {
+    this.writing = "";
+    this.actionReply = "";
     this.view = view;
     this.selected = id;
     this.paint(focus);
   }
 
-  /** Render the current topic and records. @returns Default keyboard destination. */
-  render(): string {
+  /** Change a filter without losing the open week. @param id - Topic ID or all active topics. */
+  filterTopic(id: string): void {
+    if (this.view !== "week") return this.chooseTopic(id);
+    this.topic = id;
+    this.calendar.card = undefined;
+    this.paint();
+  }
+
+  /** Switch the list without changing an item's owner. @param id - Topic or combined filter. */
+  chooseTopic(id: string): void {
+    if (this.saveBeforeNavigation?.(() => this.chooseTopic(id))) return;
+    this.writing = "";
+    this.actionReply = "";
+    this.topic = id;
+    this.reply = "";
+    this.first();
+    this.paint();
+  }
+
+  /**
+   * Resolve a stable reference, switching filters only if the owner was outside the current view.
+   * @param view - Detail type.
+   * @param id - Saved item.
+   * @param focus - Exact field, point or reply if requested.
+   */
+  openRecord(view: "meeting" | "action", id: string, focus?: string): void {
+    const data = this.drafts.data;
+    if (this.saveBeforeNavigation?.(() => this.openRecord(view, id, focus))) return;
+    const record = (view === "meeting" ? data.meetings : data.tasks).find((r) => r.id === id);
+    if (!record) return;
+    if (this.topic !== "*" || data.topics.find((t) => t.id === record.topicId)?.archived)
+      this.topic = record.topicId;
+    if (focus?.startsWith("reply-")) this.reply = focus.slice(6);
+    this.show(view, id, focus);
+  }
+
+  /** Return a valid default for creation. @returns Writable owner ID, or empty when unavailable. */
+  destination(): string {
+    return (
+      this.drafts.data.topics.find((t) => !t.archived && (this.topic === "*" || t.id === this.topic))
+        ?.id ?? ""
+    );
+  }
+
+  /** Repair obsolete selections after a refresh, never erasing the corresponding draft. */
+  private reconcile(): void {
     const data = this.drafts.data;
     if (!this.topic && data.topics.length) {
       this.topic = data.topics[0].id;
       this.first();
     }
-    const choose = element<HTMLSelectElement>("topics");
-    for (const topic of data.topics) choose.add(new Option(topic.title, topic.id));
-    choose.value = this.topic;
-    choose.onchange = () => {
-      this.topic = choose.value;
-      this.first();
-      this.paint();
-    };
-    element("topic-selector").hidden = !this.topic;
-    element("topic-form").hidden = !data.writable;
-    element("navigation").hidden = !this.topic;
-    this.drafts.bind(
-      "topic-form",
-      "",
-      (v) => ({ kind: "topic", title: v.topic }),
-      (result) => {
-        this.topic = result.topics.at(-1)!.id;
-        this.first();
-      },
-      this.paint,
-    );
+    if (this.view === "action" && !data.tasks.some((t) => t.id === this.selected)) this.first();
+  }
+
+  /** Render the current topic and records. @returns Default keyboard destination. */
+  render(): string {
+    const data = this.drafts.data;
+    this.saveBeforeNavigation = undefined;
+    this.reconcile();
+    orphan(this);
+    this.sidebar.render(this);
+    element("detail").hidden = this.view === "week";
+    if (this.view === "week") return week(this);
     if (!this.topic) return this.empty(data.writable ? "getStarted" : "noTopics");
-    this.navigation();
-    if (this.view === "meeting") return this.meeting();
+    if (this.view === "meeting") return meeting(this);
     if (this.view === "action") return this.action();
-    if (!data.writable) return this.empty("empty");
+    if (!data.writable || !this.destination()) return this.empty("empty");
     if (this.view === "new-task") return this.taskForm();
-    return this.meetingForm();
+    destinationField(this, "meeting");
+    return meetingForm(this);
   }
 
   /**
@@ -135,72 +170,17 @@ export class Editor {
     return key === "getStarted" ? "topic" : "empty-title";
   }
 
-  /** Scope navigation to the current topic. */
-  private navigation(): void {
-    const data = this.drafts.data;
-    for (const view of ["new-meeting", "new-task"] as const) {
-      element(view).hidden = !data.writable;
-      element(view).onclick = () => this.show(view);
-    }
-    const meetings = data.meetings.filter((row) => row.topicId === this.topic);
-    const tasks = data.tasks.filter((row) => row.topicId === this.topic);
-    list("meetings", meetings, this.selected, (id) => this.show("meeting", id));
-    list("actions", tasks, this.selected, (id) => this.show("action", id));
-  }
-
-  /** Capture the meeting without requiring a task. @returns Title field ID. */
-  private meetingForm(): string {
-    element("meeting-form").hidden = false;
-    this.drafts.bind(
-      "meeting-form",
-      this.topic,
-      (v) => {
-        if (v.reply && !v.point.trim()) throw Error("missingPoint");
-        const point = v.point ? { text: v.point, reply: v.reply || undefined } : undefined;
-        return { kind: "capture", topicId: this.topic, meeting: v.meeting, point };
-      },
-      (result) => {
-        this.selected = result.meetings.at(-1)!.id;
-        this.view = "meeting";
-      },
-      this.paint,
-    );
-    return "meeting";
-  }
-
-  /** Render the point, exact reply and links for this meeting. @returns Keyboard destination. */
-  private meeting(): string {
-    const data = this.drafts.data;
-    const meeting = data.meetings.find((item) => item.id === this.selected)!;
-    const point = data.points.find((item) => item.meetingId === meeting.id);
-    const reply = data.replies.find((item) => item.pointId === point?.id);
-    element("meeting-view").hidden = false;
-    record("meeting-name", meeting.id, meeting.title);
-    element("rename-form").hidden = !data.writable;
-    element<HTMLInputElement>("rename").value = meeting.title;
-    this.drafts.bind(
-      "rename-form",
-      meeting.id,
-      (v) => ({ kind: "rename", title: v.rename, meetingId: meeting.id }),
-      () => {},
-      this.paint,
-    );
-    element("saved-point").textContent = point?.text ?? text("noPoint");
-    record("saved-reply", reply?.id ?? "", reply?.text ?? text("noReply"));
-    const linked = data.links.filter((link) => link.kind === "action" && link.meetingId === meeting.id);
-    const tasks = data.tasks.filter((task) => linked.some((link) => link.taskId === task.id));
-    element("links").hidden = !tasks.length;
-    list("linked-actions", tasks, "", (id) => this.show("action", id));
-    if (reply && data.writable) return this.taskForm(reply.id);
-    return "meeting-name";
-  }
-
   /**
    * Add an ordinary task or a task linked to the saved meeting reply.
    * @param replyId - Exact reply identity when creating an action.
    * @returns Task title field ID.
    */
-  private taskForm(replyId?: string): string {
+  taskForm(replyId?: string): string {
+    if (replyId) {
+      const current = this.drafts.data;
+      const owner = current.meetings.find((m) => m.id === this.selected)?.topicId;
+      if (current.topics.find((t) => t.id === owner)?.archived) return "meeting-name";
+    } else destinationField(this, "task");
     element("action-form").hidden = false;
     if (replyId) bindAttachment(this.drafts, replyId);
     dateField("plan", "plan");
@@ -224,7 +204,7 @@ export class Editor {
               action,
               imagePng: this.drafts.image(replyId),
             }
-          : { kind: "task", topicId: this.topic, action };
+          : { kind: "task", topicId: v["task-destination"] || this.destination(), action };
       },
       (result) => {
         if (replyId) this.drafts.stage(replyId);
@@ -240,7 +220,8 @@ export class Editor {
   private action(): string {
     const data = this.drafts.data;
     const task = data.tasks.find((item) => item.id === this.selected)!;
-    const occurrence = data.occurrences.find((item) => item.taskId === task.id)!;
+    const occurrences = data.occurrences.filter((o) => o.taskId === task.id);
+    const occurrence = occurrences.find((o) => o.id === this.calendar.occurrence) ?? occurrences[0];
     const link = data.links.find((item) => item.kind === "action" && item.taskId === task.id);
     element("action-view").hidden = false;
     record("action-name", task.id, task.title);
@@ -267,7 +248,9 @@ export class Editor {
       (saved) => this.plan.remember(occurrence, saved.revision),
       this.paint,
     );
-    if (data.writable && occurrence.planned.length) this.plan.mount(occurrence, data.revision);
+    if (data.writable && occurrence.planned.length)
+      this.plan.mount(occurrence, data.revision, (from) => restorePlan(this, occurrence, from));
+    editWeek(this, occurrence);
     const image = data.images?.find((item) => item.taskId === task.id);
     if (image) {
       element("image-details").hidden = false;
@@ -277,8 +260,14 @@ export class Editor {
     element("source-reply").hidden = !link;
     if (link) {
       label(element("source-reply"), link.replyId ? "source" : "sourceMeeting");
-      element("source-reply").onclick = () =>
-        this.show("meeting", link.meetingId, link.replyId ? "saved-reply" : "meeting-name");
+      element("source-reply").onclick = () => {
+        this.reply = link.replyId ?? "";
+        this.openRecord(
+          "meeting",
+          link.meetingId,
+          link.replyId ? focusReply(data, link.replyId) : "meeting-name",
+        );
+      };
     }
     return "action-name";
   }

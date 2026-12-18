@@ -6,7 +6,7 @@ A saved reply can produce a planned action without changing its meeting. A singl
 
 The window sends `{ kind: "execute", command }` through the local host. The host chooses the repository from the calling window and checks write authority. [The command service](../../native-core/src/meetings/mod.rs) accepts only the command and that connection. It returns a snapshot on success or a stable error code on failure. The native host adds file metadata to successful snapshots. The UI keeps unsaved fields on failure.
 
-Use [version 1](commands.md) for `read`, `capture` and `move`. The native adapter also supports the four commands below. Every write includes `version: 1`, `kind`, a fresh lowercase UUIDv4 `mutationId` for the intent and `expectedRevision` from the last accepted snapshot. Omit unused optional fields. Unknown keys are rejected at every level.
+Use [version 1](commands.md) for `read`, `capture` and `move`. The native adapter supports the four commands below, plus [topic management](topics.md), [document edits](agenda.md) and [weekly planning](week.md). Every write includes `version: 1`, `kind`, a fresh lowercase UUIDv4 `mutationId` for the intent and `expectedRevision` from the last accepted snapshot. Omit unused optional fields. Unknown keys are rejected at every level.
 
 | Kind | Additional fields | Effect |
 | --- | --- | --- |
@@ -15,9 +15,9 @@ Use [version 1](commands.md) for `read`, `capture` and `move`. The native adapte
 | `addAction` | `meetingId`, `replyId`, `action`, optional `imagePng` | Find the exact reply under this meeting. Derive the point and topic, then create the task, occurrence, action link and optional attachment. |
 | `task` | `topicId`, `action` | Create an ordinary task and occurrence without linking a meeting. |
 
-For a meeting with a reply, send `capture` with `topicId`, `meeting` and `point: { text, reply }`. After saving, take `meetingId` and `replyId` from the returned records. Send `addAction` with those IDs and, for example, `action: { title: "Check lighting", planned: ["2032-01-02"], due: "2032-01-07" }`. Carry the returned task and occurrence IDs into `move` to change `2032-01-02` to `2032-01-05`. The deadline stays on 7 January.
+For an atomic capture with a reply, send `capture` with `topicId`, `meeting` and `point: { text, reply }`. After saving, take `meetingId` and `replyId` from the returned records. Send `addAction` with those IDs and, for example, `action: { title: "Check lighting", planned: ["2032-01-02"], due: "2032-01-07" }`. Carry the returned task and occurrence IDs into `move` to change `2032-01-02` to `2032-01-05`. The deadline stays on 7 January.
 
-The [snapshot query](../../native-core/src/meetings/snapshot.sql) includes `topics` with `id` and `title` alongside `topicIds`. New records appear last. Planned days are unique and ascending. Follow an `action` link by `taskId` to reach its meeting, point and reply. Use the same link in reverse to locate the task. An `agenda` link references existing work discussed at a point and has no reply ID.
+The [snapshot query](../../native-core/src/meetings/snapshot.sql) includes `topics` with `id` and `title` alongside `topicIds`. Topics and points follow their saved positions. New meetings, tasks and replies appear last. Planned days are unique and ascending. Follow an `action` link by `taskId` to reach its meeting, point and reply. Use the same link in reverse to locate the task. An `agenda` link references existing work discussed at a point and has no reply ID.
 
 ## Attach one clipboard image
 

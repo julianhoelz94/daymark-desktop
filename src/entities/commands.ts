@@ -53,6 +53,8 @@ export type TaskStatus = "todo" | "in_progress" | "waiting" | "completed" | "not
 export interface Occurrence {
   id: string;
   taskId: string;
+  status?: TaskStatus;
+  originalKey?: string | null;
   planned: string[];
   due: string | null;
 }
@@ -71,10 +73,24 @@ export interface Snapshot {
   repositoryId: string;
   revision: number;
   topicIds: string[];
-  meetings: { id: string; topicId: string; title: string }[];
-  points: { id: string; meetingId: string; text: string }[];
+  meetings: {
+    id: string;
+    topicId: string;
+    title: string;
+    day?: string | null;
+    note?: string;
+    decision?: string;
+  }[];
+  points: { id: string; meetingId: string; text: string; awaitingReply?: boolean }[];
   replies: { id: string; pointId: string; text: string }[];
-  tasks: { id: string; topicId: string; title: string; status: TaskStatus }[];
+  tasks: {
+    id: string;
+    topicId: string;
+    title: string;
+    status: TaskStatus;
+    priority?: number;
+    focus?: boolean;
+  }[];
   occurrences: Occurrence[];
   links: MeetingLink[];
 }

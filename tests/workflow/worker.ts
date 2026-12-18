@@ -27,6 +27,11 @@ export function worker(cwd: string) {
   const processHandle = spawn(executable, [], { cwd });
   const lines = createInterface({ input: processHandle.stdout })[Symbol.asyncIterator]();
   const exit = once(processHandle, "exit");
+  let stopping = false;
+  let queue = Promise.resolve();
+  processHandle.stdin.on("error", () => {
+    stopping = true;
+  });
   /**
    * Match each request to the next ordered reply.
    * @param label - Trusted window identity.
@@ -34,10 +39,20 @@ export function worker(cwd: string) {
    * @returns Saved records or a failure code.
    */
   async function send(label: string, request: object): Promise<Message> {
-    processHandle.stdin.write(JSON.stringify({ window: label, request }) + "\n");
-    const line = await lines.next();
-    if (line.done) throw Error("Rust worker stopped before its reply");
-    return JSON.parse(line.value);
+    if (stopping) throw Error("Rust worker stopped");
+    const result = queue.then(async () => {
+      if (processHandle.stdin.destroyed || processHandle.stdin.writableEnded)
+        throw Error("Rust worker stopped");
+      processHandle.stdin.write(JSON.stringify({ window: label, request }) + "\n");
+      const line = await lines.next();
+      if (line.done) throw Error("Rust worker stopped before its reply");
+      return JSON.parse(line.value) as Message;
+    });
+    queue = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
   }
   /**
    * Run the unmodified desktop bundle against the service.
@@ -62,14 +77,20 @@ export function worker(cwd: string) {
       });
     });
     await page.goto(pathToFileURL(resolve("dist/native/index.html")).href);
+    // Initial window binding is asynchronous. Let the host release the picker before clicking.
+    await page.locator("main:not([inert])").waitFor({ state: "visible" });
   }
   /**
    * End the process after the last visible acknowledgement.
    * @param abrupt - Simulate loss of the owner before normal close.
    */
   async function stop(abrupt = false) {
+    stopping = true;
     if (abrupt) processHandle.kill("SIGKILL");
-    else processHandle.stdin.end();
+    else {
+      await queue;
+      processHandle.stdin.end();
+    }
     const [code] = await exit;
     if (!abrupt) expect(code).toBe(0);
   }

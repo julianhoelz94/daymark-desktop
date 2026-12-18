@@ -9,6 +9,7 @@ use std::path::Path;
 
 /// Static projections only. The first one or two columns form each local identity.
 const TABLES: &[(&str, usize)] = &[
+    ("trial_batch", 1),
     ("topic", 1),
     ("meeting", 1),
     ("point", 1),
@@ -61,8 +62,14 @@ fn fingerprint(row: &Row<'_>, columns: usize) -> rusqlite::Result<Hash> {
 }
 
 /// The history foreign key is validated separately and must change on an independent copy.
-fn records(db: &Connection, table: &str, keys: usize) -> Result<Records> {
+fn records(db: &Connection, table: &str, keys: usize, version: i64) -> Result<Records> {
+    // Match exactly the v3 defaults and positional backfill without touching the old file.
     let projection = match table {
+        "trial_batch" if version < 3 => return Ok(Records::new()),
+        "topic" if version < 3 => "*, '#24766C', 0, rowid",
+        "meeting" if version < 3 => "*, NULL, '', ''",
+        "point" if version < 3 => "*, rowid",
+        "task" if version < 3 => "*, 0, 0, 0",
         "change_record" => "change_id, operation, affected_id, base_revision",
         _ => "*",
     };
@@ -107,7 +114,7 @@ impl Inventory {
             .db()?;
         let mut rows = BTreeMap::new();
         for &(name, keys) in TABLES {
-            rows.insert(name, records(db, name, keys)?);
+            rows.insert(name, records(db, name, keys, version)?);
         }
         Ok(Self {
             repository,

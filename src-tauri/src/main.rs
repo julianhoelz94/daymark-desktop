@@ -44,17 +44,15 @@ fn main() {
         fail(include_str!("../locales/en/webview2.txt"));
     }
     const STARTUP: &str = include_str!("../locales/en/startup.txt");
-    if controller::install(tauri::Builder::default())
+    let app = controller::install(tauri::Builder::default())
         .setup(|app| {
             // Tauri panics on an error returned by setup. Provide the recovery dialog first.
-            if open_picker(app).is_err() {
+            if controller::configure(app).is_err() || open_picker(app).is_err() {
                 fail(STARTUP);
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .is_err()
-    {
-        fail(STARTUP);
-    }
+        .build(tauri::generate_context!())
+        .unwrap_or_else(|_| fail(STARTUP));
+    app.run(controller::on_run_event);
 }

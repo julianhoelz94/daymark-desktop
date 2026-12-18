@@ -14,18 +14,30 @@ pub(super) fn new_id() -> String {
 }
 
 /// Require a topic in the current repository before creating a meeting or ordinary task.
-fn require_topic(db: &Transaction<'_>, topic: &str) -> Result<()> {
-    db.query_row("SELECT 1 FROM topic WHERE id=?", [topic], |_| Ok(()))
-        .optional()
-        .db()?
-        .ok_or(SCOPE)
+pub(super) fn require_topic(db: &Transaction<'_>, topic: &str) -> Result<()> {
+    db.query_row(
+        "SELECT 1 FROM topic WHERE id=? AND archived=0",
+        [topic],
+        |_| Ok(()),
+    )
+    .optional()
+    .db()?
+    .ok_or(SCOPE)
 }
 
 /// Add a topic with an identity independent of its displayed name.
 fn topic(db: &Transaction<'_>, title: &str) -> Result<String> {
+    super::topics::unique(db, title, "")?;
     let id = new_id();
-    db.execute("INSERT INTO topic(id,title) VALUES(?,?)", [&id, title])
-        .db()?;
+    db.execute(
+        "INSERT INTO topic(id,title,position,color)
+         SELECT ?,?,coalesce(max(position),0)+1,
+            CASE count(*)%6 WHEN 0 THEN '#376F9B' WHEN 1 THEN '#B35261'
+            WHEN 2 THEN '#308275' WHEN 3 THEN '#52627B' WHEN 4 THEN '#8C6649'
+            ELSE '#607342' END FROM topic",
+        [&id, title],
+    )
+    .db()?;
     Ok(id)
 }
 
@@ -111,10 +123,14 @@ fn capture(
 ) -> Result<String> {
     require_topic(db, topic)?;
     if let Some(target) = point.and_then(|note| note.agenda_task_id) {
-        db.query_row("SELECT 1 FROM task WHERE id=?", [target], |_| Ok(()))
-            .optional()
-            .db()?
-            .ok_or(SCOPE)?;
+        db.query_row(
+            "SELECT 1 FROM task WHERE id=? AND deleted=0",
+            [target],
+            |_| Ok(()),
+        )
+        .optional()
+        .db()?
+        .ok_or(SCOPE)?;
     }
     let meeting = new_id();
     db.execute(
@@ -138,7 +154,7 @@ fn capture(
 }
 
 /// Deduplicate identical bytes while giving each action a separate resource identity.
-fn attach(db: &Transaction<'_>, topic: &str, task: &str, image: &Image) -> Result<()> {
+pub(super) fn attach(db: &Transaction<'_>, topic: &str, task: &str, image: &Image) -> Result<()> {
     let resource = new_id();
     db.execute(
         "INSERT INTO resource_blob(hash,bytes,length) VALUES(?1,?2,length(?2))
@@ -178,6 +194,7 @@ fn from_reply(
         .optional()
         .db()?
         .ok_or(SCOPE)?;
+    require_topic(db, &topic)?;
     let task = task(db, &topic, action)?;
     link(db, "action", &task, meeting, Some(&point), Some(reply))?;
     if let Some(png) = image {
@@ -214,7 +231,7 @@ fn reschedule(
     let planned: bool = db
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM planned_day WHERE occurrence_id=?1 AND day=?3)
-         FROM occurrence WHERE id=?1 AND task_id=?2",
+         FROM occurrence WHERE id=?1 AND task_id=?2 AND task_id IN (SELECT id FROM task WHERE deleted=0)",
             [occurrence, task, from],
             |row| row.get(0),
         )
@@ -239,6 +256,9 @@ fn reschedule(
 /// Return the affected record for activity, or no record for an unchanged move or title.
 pub(super) fn apply(db: &Transaction<'_>, operation: &Operation<'_>) -> Result<Option<String>> {
     match operation {
+        Operation::ManageTopic { edit } => super::topics::apply(db, edit),
+        Operation::Agenda { edit } => super::agenda::apply(db, edit),
+        Operation::Week { edit } => super::week::apply(db, edit),
         Operation::Topic { title } => topic(db, title).map(Some),
         Operation::Capture {
             topic_id,

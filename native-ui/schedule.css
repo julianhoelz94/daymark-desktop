@@ -1,0 +1,49 @@
+#schedules {
+  border-block: 1px solid currentColor;
+  margin-block: 0.6rem;
+  padding-block: 0.8rem;
+  overflow-wrap: anywhere;
+}
+#schedules > div,
+#schedules form {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+#schedules section {
+  border-inline-start: 3px solid #24766c;
+  margin-top: 1rem;
+  padding: 0.2rem 1rem;
+}
+#schedules h2,
+#schedules h3,
+#schedules p {
+  margin-block: 0.4rem;
+}
+#schedules dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 1rem;
+}
+#schedules dt {
+  font-weight: 600;
+}
+#schedules dd {
+  margin: 0;
+}
+#schedules summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 0.5rem;
+}
+#schedules label {
+  display: grid;
+  gap: 0.3rem;
+}
+#schedules input {
+  width: 7rem;
+}
+#schedules details > div {
+  margin-block: 0.8rem;
+}

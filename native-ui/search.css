@@ -1,0 +1,86 @@
+#search-panel {
+  position: relative;
+  margin-bottom: 14px;
+}
+#search-query {
+  padding-inline: 2.45rem 0.45rem;
+  font: inherit;
+  color: white;
+}
+#search-panel label[for="search-query"] svg {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.72rem;
+  stroke: #b6c8da;
+}
+#search-shortcut {
+  position: absolute;
+  right: 0.75rem;
+  top: 0.7rem;
+  color: #b0c1d3;
+  font: 520 0.68rem/1.35 var(--sans);
+  pointer-events: none;
+}
+#search-panel:not(:focus-within):has(#search-query:placeholder-shown):not(:has(:checked)) #search-filter,
+#search-panel:focus-within kbd,
+#search-query:not(:placeholder-shown) ~ kbd {
+  display: none;
+}
+@container (width < 74em) {
+  #search-shortcut {
+    display: none;
+  }
+}
+#search-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  color: var(--quiet);
+}
+#search-filter span,
+#search-message {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+#search-archive {
+  width: auto;
+  accent-color: var(--accent);
+  margin: 0;
+}
+#search-message:not(:empty) {
+  margin-top: 0.6rem;
+}
+#search-panel[data-index="failed"] #search-message {
+  color: #ffb9ab;
+}
+/* Let matches replace the full navigation lists without disturbing the current topic or drafts. */
+.workspace
+  aside:has(#search-query[placeholder]:not(:placeholder-shown))
+  :is(.topic-group, #meetings, #actions) {
+  display: none;
+}
+#search-results {
+  contain: layout paint;
+  max-height: 19rem;
+  overflow: auto;
+  scroll-padding: 0.25rem;
+}
+#sidebar #search-results button {
+  display: block;
+  width: 100%;
+  margin: 0.35rem 0 0;
+  text-align: left;
+  border-color: var(--line);
+  background: #ffffff06;
+  overflow-wrap: anywhere;
+}
+#search-results button:focus-visible {
+  outline-offset: -3px;
+}
+#search-results small {
+  display: block;
+  color: var(--quiet);
+  margin-bottom: 0.25rem;
+  font-weight: 400;
+}

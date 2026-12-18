@@ -42,6 +42,21 @@ pub(super) struct Write<'a> {
     rename_all_fields = "camelCase"
 )]
 pub(super) enum Operation<'a> {
+    /// Edit one topic by stable identity.
+    ManageTopic {
+        /// Closed, typed fields for the requested change.
+        edit: super::topics::Edit,
+    },
+    /// Keyboard meeting commands.
+    Agenda {
+        /// Validated by the meeting service.
+        edit: &'a Value,
+    },
+    /// Week calendar commands.
+    Week {
+        /// Validated before any write.
+        edit: &'a Value,
+    },
     /// Create a topic.
     Topic {
         /// User-visible topic name.
@@ -138,7 +153,7 @@ pub(super) struct Image {
 /// Check the encoded bound before allocating bytes and the exact size after base64
 /// decoding. A signature and minimum framing length identify a candidate, not validity.
 /// The service never decompresses, parses or displays the image.
-fn image(value: &Value) -> Result<Image> {
+pub(super) fn image(value: &Value) -> Result<Image> {
     /// Limit a single attachment to one MiB before any storage access.
     const LIMIT: usize = 1 << 20;
     let encoded = value.as_str().ok_or(INVALID)?;
@@ -173,7 +188,7 @@ fn revision(value: &Value) -> Result<i64> {
 }
 
 /// Defer record ownership checks until after the replay and revision checks.
-fn id(value: &Value) -> Result<&str> {
+pub(super) fn id(value: &Value) -> Result<&str> {
     let raw = value.as_str().ok_or(INVALID)?;
     let parsed = Uuid::parse_str(raw).map_err(|_| INVALID)?;
     if parsed.get_version() != Some(Version::Random)
@@ -186,7 +201,7 @@ fn id(value: &Value) -> Result<&str> {
 }
 
 /// Match JavaScript trim, including BOM and excluding the next-line control code.
-fn text(value: &Value) -> Result<&str> {
+pub(super) fn text(value: &Value) -> Result<&str> {
     let raw = value.as_str().ok_or(INVALID)?;
     let trimmed =
         raw.trim_matches(|c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}'));
@@ -205,7 +220,7 @@ fn digits(bytes: &[u8]) -> Result<u32> {
 }
 
 /// Validate a proleptic Gregorian day without any clock or time-zone conversion.
-fn day(value: &Value) -> Result<&str> {
+pub(super) fn day(value: &Value) -> Result<&str> {
     let raw = value.as_str().ok_or(INVALID)?;
     let bytes = raw.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
@@ -278,6 +293,24 @@ fn operation<'a>(kind: &str, input: &'a Value) -> Result<Operation<'a>> {
         )
     };
     Ok(match kind {
+        "manageTopic" => {
+            fields(&["edit"])?;
+            Operation::ManageTopic {
+                edit: serde_json::from_value(input["edit"].clone()).map_err(|_| INVALID)?,
+            }
+        }
+        "agenda" => {
+            fields(&["edit"])?;
+            Operation::Agenda {
+                edit: &input["edit"],
+            }
+        }
+        "week" => {
+            fields(&["edit"])?;
+            Operation::Week {
+                edit: &input["edit"],
+            }
+        }
         "topic" => {
             fields(&["title"])?;
             Operation::Topic {
