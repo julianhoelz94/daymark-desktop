@@ -98,6 +98,8 @@ it("keeps an explicitly chosen destination for each combined-view draft and excl
   element("new-meeting").click();
   edit("meeting-destination", other.id);
   edit("meeting", "Draft");
+  // Escape deliberately keeps this as an unsubmitted draft before changing filters.
+  element("meeting").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   edit("topics", group.id);
   edit("topics", "*");
   element("new-meeting").click();
@@ -127,4 +129,67 @@ it("paginates without hiding an exact record and never offers creation with no a
   edit("topics", "*");
   expect(element("meetings").childElementCount).toBe(0);
   expect(element("empty-title").textContent).toBeTruthy();
+});
+
+it("filters an open week without changing its anchor or leaving the planner", async () => {
+  await open();
+  const topics = element("topic-list").querySelectorAll("button");
+  expect(topics).toHaveLength(2);
+  expect(topics[0].getAttribute("aria-current")).toBe("true");
+  topics[1].click();
+  expect(element<HTMLSelectElement>("topics").value).toBe(other.id);
+  element("week-open").click();
+  element("week-next").click();
+  const date = element<HTMLInputElement>("week-jump").value;
+  element("topic-list").querySelector("button")!.click();
+  expect(element<HTMLInputElement>("week-jump").value).toBe(date);
+  expect(element("week-open").getAttribute("aria-current")).toBe("page");
+  edit("topics", "*");
+  expect(element("week").hidden).toBe(false);
+  element("week-back").click();
+  expect(element("detail").hidden).toBe(false);
+  expect(element("meeting-name").dataset.id).toBe("one");
+});
+
+it("expands topic creation and keeps the local draft after a redraw", async () => {
+  await open();
+  expect(element("topic-form").hidden).toBe(true);
+  element("topic-new").click();
+  expect(document.activeElement).toBe(element("topic"));
+  edit("topic", "Prototype");
+  element("topic-new").click();
+  expect(element("topic-new").getAttribute("aria-expanded")).toBe("false");
+  element("new-meeting").click();
+  expect(element("topic-form").hidden).toBe(false);
+  expect(element<HTMLInputElement>("topic").value).toBe("Prototype");
+});
+
+it("uses quick find to reveal the sidebar without replacing the open week", async () => {
+  await open();
+  element("toggle-sidebar").click();
+  element("week-open").click();
+  expect(element("sidebar").hidden).toBe(true);
+  const target = element("week-heading");
+  /**
+   * Send a shortcut to the board.
+   * @param key - Pressed letter.
+   * @param options - Modifier keys.
+   * @returns Whether the browser may still handle it.
+   */
+  const press = (key: string, options: KeyboardEventInit) =>
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options }),
+    );
+  expect(press("k", { ctrlKey: true, shiftKey: true })).toBe(true);
+  expect(press("k", { ctrlKey: true, altKey: true })).toBe(true);
+  expect(press("x", { ctrlKey: true })).toBe(true);
+  expect(press("k", {})).toBe(true);
+  expect(element("sidebar").hidden).toBe(true);
+  expect(press("K", { ctrlKey: true })).toBe(false);
+  expect(element("toggle-sidebar").getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(element("search-query"));
+  element("toggle-sidebar").click();
+  expect(press("k", { metaKey: true })).toBe(false);
+  expect(element("sidebar").hidden).toBe(false);
+  expect(target.isConnected).toBe(true);
 });

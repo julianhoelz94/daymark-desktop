@@ -1,6 +1,7 @@
 /** @file Local English resources for the desktop shell, including all host errors. */
 
 import { agendaLabels } from "./agenda-labels";
+import { monthLabels } from "./month-labels";
 import { weekLabels } from "./week-labels";
 import { trialLabels } from "./trial-labels";
 import { tabsLabels } from "./tabs-labels";
@@ -9,11 +10,18 @@ import { scheduleLabels } from "./schedule-labels";
 /** English is the required baseline. Never use localized labels as stored field values. */
 export const english = {
   ...agendaLabels,
+  ...monthLabels,
   ...weekLabels,
   ...trialLabels,
   ...tabsLabels,
   ...searchLabels,
   ...scheduleLabels,
+  toggleSidebar: "Toggle sidebar",
+  myTasks: "My tasks",
+  quickFind: "Quick find",
+  findShortcut: "Ctrl K",
+  macFindShortcut: "⌘ K",
+  filterTopics: "Filter meetings and tasks by topic",
   topicMore: "Show more",
   allTopics: "All topics",
   manageTopic: "Topic settings",

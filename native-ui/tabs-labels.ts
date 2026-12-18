@@ -3,6 +3,7 @@
 export const tabsLabels = {
   tabBar: "Open tabs",
   tabName: "{title} · Tab {number}",
+  tabWeek: "{title} · {range}",
   tabUnavailable: "Unavailable item",
   tabNew: "New tab",
   tabClose: "Close tab",

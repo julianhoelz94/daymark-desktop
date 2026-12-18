@@ -10,6 +10,12 @@ The [desktop picker](native-picker.md) opens a local SQLite repository without a
 4. The [Rust service](../../native-core/src/meetings/mod.rs) validates the request. Inside a write transaction it checks the mutation receipt and expected revision. The [record writer](../../native-core/src/meetings/records.rs) resolves the reply’s point, meeting and [topic](topics.md). It creates the task, occurrence, action link and optional attachment. Activity, the next revision and the receipt commit with those records.
 5. The editor displays the committed snapshot. A [plan move](week.md) identifies the task, occurrence and source day. Its deadline and original reply stay intact. The action and meeting views follow the same link in opposite directions, even after a rename or restart.
 
+## Workspace navigation
+
+The [sidebar](../../native-ui/sidebar.ts) projects saved records from the active editor. It shares the current topic and date with the [weekly planner](../../native-ui/week.ts). The [month calendar](../../native-ui/month.ts) counts open occurrences once per planned day and tracks deadlines separately. Paging through months changes no stored data. Activating a day during a valid edit commits that paragraph before changing view. A failed write keeps the editor open.
+
+The tab strip and file commands share one row. The [layout checks](../../tests/workflow/layout.spec.ts) cover both desktop widths, enlarged text, switching months and returning to the original document. [Offline assets](native-picker.md) include all font files.
+
 ## What survives a restart
 
 | State | Owner and lifetime |

@@ -125,6 +125,7 @@
   /** Confirm the changed plan, untouched deadline and both directions of the exact source link. */
   async function links() {
     operation = "links";
+    if (!get("#task-drawer").hasAttribute("open")) await press("#tasks-open");
     await press("#actions button");
     verifyImage();
     const id = get("#action-name").dataset.id;

@@ -4,14 +4,16 @@ You can edit one repository in several views and return to the same selection an
 
 ## Steps
 
-1. Open a meeting, choose **New tab**, then open the week in the new tab. Pick a week and a topic filter.
-2. Choose **Detach** to move this tab into a separate window. Keep typing in the meeting while you move an action in the calendar.
-3. Choose **Return tab** in the detached window to bring it back. If the original window has closed, continue editing here.
+1. Open a meeting, choose **New tab** (+), then open **Week**. Its tab shows the date range. A blue line marks the active tab.
+2. Choose **Detach tab into a new window** to keep the meeting visible while you move an action in the calendar.
+3. Choose **Return tab to the original window** to bring it back. If the original window has closed, continue editing here.
 4. Pause for automatic saving. If another window changed the same paragraph, compare both versions. Choose **Keep my edit** or **Use saved value**, then press Enter.
 
 ## Result
 
 Both views show committed changes after a short refresh. Use **Refresh** if a window was asleep. Closing one window leaves the other open.
+
+Scroll over the tabs to reveal more titles. With a tab focused, use Left and Right to browse and Enter to switch. Hover over a title to see its full name and tab number. Use × to close the active tab.
 
 ## Recover a draft
 

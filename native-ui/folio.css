@@ -1,0 +1,496 @@
+/* A single tab strip and a persistent sidebar share the edge of the paper. */
+.workspace {
+  --sans: "DM Sans", system-ui, sans-serif;
+  --serif: "Source Serif", Georgia, serif;
+  --ink: #192a3d;
+  --muted: #607082;
+  --blue: #346989;
+  --line: #d8d9d4;
+  --paper: #fdfbf6;
+  --frame: #edece7;
+  --accent: var(--blue);
+  --quiet: var(--muted);
+  --ice: #e8f1f5;
+  --bar: 2.25rem;
+  --rail: 248px;
+  --gutter: 14px;
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  background: var(--paper);
+  color: var(--ink);
+  accent-color: var(--accent);
+  font-family: var(--sans);
+}
+#split {
+  display: contents;
+}
+.workspace:has(#sidebar[hidden]) {
+  --rail: 0px;
+}
+.toolbar,
+.panels,
+#detail,
+#week,
+.info {
+  grid-column: 2;
+  min-width: 0;
+}
+.toolbar {
+  grid-row: 1;
+  background: var(--frame);
+  box-shadow: inset 0 -1px #cdd1cf;
+  color: #4a6379;
+  padding-inline: var(--gutter);
+  height: var(--bar);
+  gap: 7px;
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+.panels {
+  grid-row: 2;
+}
+#detail,
+#week {
+  grid-row: 3;
+  align-self: start;
+}
+.workspace :is(#detail, #week, .panels) :focus {
+  scroll-margin-block: calc(var(--bar) + 0.5rem);
+}
+#tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+#toggle-sidebar,
+#tools > button,
+#file-options {
+  background: transparent;
+  list-style: none;
+  border: none;
+  color: inherit;
+  flex: none;
+  width: min(var(--bar), 32px);
+  height: var(--bar);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+}
+.toolbar :is(#toggle-sidebar, #tools > button, #file-options):hover,
+#file-actions[open] #file-options {
+  background: #1939560e;
+  color: var(--ink);
+}
+#tools #close:hover {
+  color: #99344b;
+  background: #f6e1e2;
+}
+#tools #file-commands button {
+  display: flex;
+  align-items: center;
+  border: 0;
+  text-align: left;
+}
+#file-commands {
+  background: var(--paper);
+  border-color: var(--line);
+}
+#tools svg,
+.icon svg,
+#sidebar svg:not(.brand svg) {
+  width: 1.06rem;
+  height: 1.06rem;
+  stroke-width: 1.65;
+}
+.toolbar :focus-visible {
+  outline-offset: -2px;
+}
+.info {
+  grid-row: 4;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  border-top: 1px solid #e0dfd9;
+  background: #f8f6f1;
+  padding: 5px 20px;
+  min-height: 2rem;
+  color: #526579;
+  font-size: 0.75rem;
+}
+.info h1 {
+  font-size: inherit;
+  font-weight: 580;
+}
+#summary {
+  margin-inline-start: auto;
+}
+.info #status:not(:empty) {
+  font-weight: 600;
+}
+.info:has(#status:not(:empty)) :is(#revision, #summary) {
+  display: none;
+}
+.info #status {
+  margin-inline-start: auto;
+}
+.info #status:empty {
+  display: none;
+}
+/* Keep long lists independently scrollable above the month. */
+#sidebar {
+  --quiet: #b6c8da;
+  --line: #ffffff1c;
+  --accent: #c4e6f9;
+  --ice: #c5e0ff14;
+  grid-column: 1;
+  grid-row: 1/-1;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: 100vh;
+  min-width: 0;
+  padding-inline: var(--gutter);
+  background: linear-gradient(160deg, #1c2c41, #152234 56%, #121e2e);
+  box-shadow: inset -1px 0 #091523;
+  color: #e1e9f1;
+  font: 430 0.875rem/1.35 var(--sans);
+  color-scheme: dark;
+}
+#sidebar :focus-visible {
+  outline: 2px solid #9ed5e4;
+  outline-offset: -2px;
+}
+.brand {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font: 600 1.6875rem/1.14 var(--serif);
+  color: white;
+  letter-spacing: -0.5px;
+  padding: 21px 10px 22px;
+}
+.brand svg {
+  stroke: none;
+  width: 31px;
+  height: 31px;
+}
+.rail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #476078 transparent;
+}
+.rail-scroll button,
+.rail-scroll input,
+#sidebar .icon,
+#tasks-open {
+  font: inherit;
+  color: inherit;
+  min-height: 2.375rem;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  text-align: start;
+  margin: 0;
+}
+.rail-scroll input,
+.rail-scroll form button,
+.topic-tools button {
+  background: #ffffff08;
+  border-color: var(--line);
+}
+#sidebar input::placeholder {
+  color: #bfcedd;
+}
+#sidebar .rail-scroll :is(button, summary):hover {
+  background: var(--ice);
+  color: white;
+  border-color: transparent;
+}
+#sidebar [aria-current],
+#sidebar #topic-settings[open] summary {
+  background: #8db4df1b;
+  color: #c7e6f7;
+  border-color: #87bae019;
+}
+#sidebar .icon,
+#sidebar .list-heading {
+  display: flex;
+  align-items: center;
+}
+#sidebar .icon {
+  width: 2.125rem;
+  min-height: 2rem;
+  padding: 0;
+  justify-content: center;
+  color: var(--quiet);
+  list-style: none;
+}
+#sidebar summary::-webkit-details-marker {
+  display: none;
+}
+#sidebar .list-heading {
+  justify-content: space-between;
+  min-height: 2rem;
+  padding-inline-start: 10px;
+  color: #acbdce;
+}
+#sidebar .list-heading :is(h2, span:not(.sr-only)) {
+  font: 650 0.6625rem/1.4 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 1.7px;
+}
+#week-open,
+#tasks-open,
+#sidebar .list button {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#sidebar :is(#tasks-open, #week-open, .list button) svg {
+  color: #aec1d4;
+}
+#sidebar [aria-current] svg {
+  color: #a7d6ef;
+}
+.task-row,
+.topic-group {
+  position: relative;
+}
+#tasks-open {
+  list-style: none;
+  padding-inline-end: 2.375rem;
+}
+#tasks-open:hover,
+#task-drawer[open] summary {
+  background-color: var(--ice);
+}
+#new-task {
+  position: absolute;
+  top: 3px;
+  right: 0;
+}
+#task-count,
+#topic-list button span {
+  color: #b7c8da;
+  font-size: 0.75rem;
+  margin-inline-start: auto;
+}
+.topic-group,
+#meeting-list {
+  margin-top: 18px;
+  padding-top: 7px;
+}
+.topic-group::before,
+#meeting-list::before {
+  content: "";
+  display: block;
+  height: 1px;
+  background: var(--line);
+  margin: 0 10px 8px;
+}
+#topic-selector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 2rem;
+  max-width: calc(100% - 4.25rem);
+}
+#topic-selector:focus-within {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
+}
+#topic-selector:hover {
+  color: white;
+}
+#topics {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+#topic-settings summary {
+  position: absolute;
+  inset: 16px 2.125rem auto auto;
+}
+#topic-settings[open],
+#topic-archived {
+  padding: 0.5rem;
+  border-radius: 6px;
+  background: #203047;
+}
+#topic-settings label span {
+  font-size: 0.8rem;
+}
+#topic-archived {
+  color: #c5e0f3;
+}
+#topic-form {
+  align-items: center;
+  gap: 0.2rem;
+  margin-block: 4px;
+}
+#topic-form label {
+  flex: 1;
+}
+#sidebar #add-topic {
+  background: #a8d1e5;
+  color: #10233b;
+}
+#sidebar .list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+#sidebar #topic-list button::before {
+  content: "";
+  flex: none;
+  width: 0.56rem;
+  height: 0.56rem;
+  margin-inline-start: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color, #376f9b) 52%, white);
+}
+#topic-list [aria-current] {
+  font-weight: 600;
+}
+#sidebar :is(#meetings, #actions) button {
+  font-size: 0.825rem;
+  white-space: pre-wrap;
+}
+#sidebar .list button.owned {
+  border-inline-start: 3px solid;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 9px;
+}
+#sidebar .list button.owned span {
+  font-size: 0.74rem;
+  color: var(--quiet);
+  grid-column: 2;
+}
+#sidebar #actions button.owned {
+  grid-template-columns: 1fr;
+}
+#sidebar #actions button.owned span {
+  grid-column: 1;
+}
+.rail-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 46px;
+  padding-inline: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: #acbdce;
+}
+#sidebar .rail-footer svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+#version {
+  margin-left: auto;
+  color: inherit;
+  font-size: 0.7rem;
+  font-weight: 450;
+  text-decoration: none;
+}
+#version:hover {
+  color: white;
+}
+@media (max-width: 1050px) {
+  .workspace {
+    --rail: 202px;
+    --gutter: 11px;
+    --bar: 2.125rem;
+  }
+  .brand {
+    padding: 15px 8px;
+    font-size: 1.45rem;
+  }
+  #sidebar {
+    font-size: 0.8125rem;
+  }
+  #sidebar :is(.list button, #week-open, #tasks-open) {
+    min-height: 2rem;
+    padding-block: 4px;
+  }
+  #new-task {
+    top: 0;
+  }
+  #search-panel {
+    margin-bottom: 8px;
+  }
+  #sidebar .list-heading {
+    min-height: 1.8rem;
+  }
+  .topic-group::before,
+  #meeting-list::before {
+    margin-bottom: 4px;
+  }
+  #topic-settings summary {
+    top: 10px;
+  }
+  .topic-group,
+  #meeting-list {
+    margin-top: 9px;
+  }
+  .rail-footer {
+    min-height: 39px;
+    padding-inline: 4px;
+  }
+}
+@container (height < 36em) {
+  #sidebar {
+    overflow: auto;
+  }
+  .rail-scroll {
+    overflow: visible;
+    flex: none;
+  }
+}
+@container (width < 44em) {
+  .workspace {
+    --rail: 0px;
+  }
+  #sidebar {
+    position: fixed;
+    z-index: 7;
+    top: var(--bar);
+    height: calc(100vh - var(--bar));
+    width: min(88vw, 18rem);
+    box-shadow: 8px 0 22px #192a3d25;
+  }
+  .toolbar {
+    padding-inline: 3px;
+    gap: 1px;
+  }
+  .info {
+    position: static;
+    padding-inline: 0.5rem;
+  }
+  .info #summary {
+    display: none;
+  }
+  #file-commands {
+    right: -1rem;
+  }
+}

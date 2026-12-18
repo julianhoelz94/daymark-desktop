@@ -19,6 +19,10 @@ function checkAssets(sample: string): void {
     "index.html",
     "picker.css",
     "picker.js",
+    "serif-OFL.txt",
+    "serif-italic.woff2",
+    "serif-regular.woff2",
+    "serif-semibold.woff2",
   ]);
   for (const file of ["picker.js", "index.html"])
     expect(readFileSync(join(dir, file), "utf8").includes(sample)).toBe(false);
@@ -51,6 +55,8 @@ async function reveal(page: Page): Promise<void> {
  * @param revision - Resulting commit.
  */
 async function add(page: Page, title: string, revision: number): Promise<void> {
+  await page.locator("#topic").waitFor({ state: "attached" });
+  if (await page.locator("#topic").isHidden()) await page.locator("#topic-new").click();
   await page.locator("#topic").fill(title);
   await page.locator("#add-topic").click();
   await expect(page.locator("#revision")).toHaveText("Revision " + revision);

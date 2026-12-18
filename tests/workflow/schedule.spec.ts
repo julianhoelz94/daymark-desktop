@@ -92,7 +92,9 @@ test("reopening catches up once and restores the saved revision and PNG on a cle
     await restore.locator("#save-copy").click();
     await expect(restore.locator("#review")).toBeHidden();
     await expect(restore.locator("#revision")).toHaveText("Revision 5");
-    await restore.locator("#actions button").click();
+    const task = restore.locator("#actions button");
+    if (await task.isHidden()) await restore.locator("#tasks-open").click();
+    await task.click();
     await expect(restore.locator("#image-hash")).toHaveText(source.hash);
     await restore.locator("#file-options").click();
     await restore.locator("#schedules-open").click();

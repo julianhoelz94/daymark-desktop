@@ -148,6 +148,45 @@ it("keeps literal responses under the right point and prompts for missing answer
   expect(element("action-name").textContent).toBe("Check lamps");
 });
 
+it("keeps the calendar day and reading order in the document and its keyboard labels", () => {
+  open({ ...data, meetings: [{ ...meeting, day: "2026-12-18" }] });
+  const stamp = element<HTMLTimeElement>("meeting-stamp");
+  expect(stamp.dateTime).toBe("2026-12-18");
+  expect(stamp.querySelector("span[aria-hidden]")!.textContent).toBe("Friday");
+  expect(stamp.querySelector("b")!.textContent).toBe("18");
+  expect(stamp.querySelector("em")!.textContent).toBe("Dec 2026");
+  expect(element("meeting-day").textContent).toBe("18.12.2026");
+  const sections = element("meeting-view").querySelectorAll(".agenda-spread:not([hidden]), #compose");
+  expect(Array.from(sections, (node) => node.id)).toEqual(["note", "discussion", "decision", "compose"]);
+  const list = element("discussion");
+  expect(list.querySelector(".agenda-count")!.textContent).toBe("1 unanswered");
+  expect(Array.from(list.querySelectorAll(".agenda-ordinal"), (n) => n.textContent)).toEqual([
+    "01",
+    "02",
+  ]);
+  expect(element("compose-reply-two").textContent).toBe("Write a reply…");
+  expect(element("compose-reply-one").getAttribute("aria-label")).toBe("Reply to point 1");
+  expect(element("link-reply-original").getAttribute("aria-label")).toBe("Create action");
+});
+
+it("groups each linked task under its reply and keeps older meeting links in the footer", () => {
+  const tasks = ["a", "b", "c", "d"].map((id) => ({ ...data.tasks[0], id, title: "<b>" + id }));
+  const links: Workspace["links"] = tasks.map((task, index) => ({
+    kind: "action",
+    meetingId: id,
+    pointId: "one",
+    replyId: ["original", "another", "original", null][index],
+    taskId: task.id,
+  }));
+  open({ ...data, tasks, links, writable: false });
+  expect(element("linked-actions").parentElement).toBe(element("reply-original"));
+  expect(element("linked-actions").querySelectorAll("button")).toHaveLength(2);
+  expect(element("reply-another").querySelector("button")!.textContent).toBe("<b>b");
+  expect(element("reply-another").querySelector("b")).toBeNull();
+  expect(element("links").hidden).toBe(false);
+  expect(element("links").querySelector("button")!.dataset.id).toBe("d");
+});
+
 it("leaves composition, selection and line breaks native, crossing rows only at boundaries", async () => {
   open();
   element("compose-reply-one").click();
@@ -313,6 +352,8 @@ it("renders a read-only record in question order without exposing mutations", ()
   expect(element("note-body").textContent).toBe("Independent");
   expect(element("decision-body").textContent).toBe("Confirmed");
   expect(element("compose").hidden).toBe(true);
+  expect(element("point-two").querySelector(".agenda-waiting")!.textContent).toBe("Awaiting reply");
+  expect(element("compose-reply-two")).toBeNull();
   expect(key("1", { ctrlKey: true })).toBe(true);
   element("saved-point").click();
   expect(document.querySelector("#meeting-view textarea")).toBeNull();
@@ -330,9 +371,11 @@ it("reads legacy meetings without dates, notes or stored reply counts", () => {
     links: [],
   });
   expect(element("meeting-day").textContent).toBe("");
+  expect(element("meeting-stamp").hidden).toBe(true);
   expect(element("note").hidden).toBe(true);
   expect(element("decision").hidden).toBe(true);
   expect(element("awaiting-summary").textContent).toBe("0 awaiting a reply");
+  expect(document.querySelector(".agenda-count")).toBeNull();
 });
 
 it("keeps a staged action on its exact reply during a removal attempt", () => {
@@ -582,4 +625,72 @@ it("keeps typing during a slow automatic write and commits the later text on Ent
   expect(edit()).toMatchObject({ replyId: "more", text: "First plus extra" });
   expect(element("answer-more").textContent).toBe("First plus extra");
   expect(document.activeElement!.id).toBe("add-reply-two");
+});
+
+it("commits an in-progress paragraph before following a day in a different month", async () => {
+  const editor = open();
+  element("note-body").click();
+  element("month-next").click();
+  const day = element("month").querySelector<HTMLButtonElement>(".fm-date:not(.fm-outside)")!;
+  const date = day.dataset.date;
+  expect(date?.slice(0, 7)).not.toBe("2032-01");
+  type("meeting-note", "Final paragraph");
+  invoke.mockResolvedValueOnce({ ...data, meetings: [{ ...meeting, note: "Final paragraph" }] });
+  day.click();
+  await settle();
+  expect(edit()).toMatchObject({ kind: "note", text: "Final paragraph" });
+  expect(editor.view).toBe("week");
+  expect(editor.calendar.anchor).toBe(date);
+  expect(element("month").querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.date).toBe(date);
+});
+
+it("commits before taking a search result to a task in another topic", async () => {
+  vi.useFakeTimers();
+  const editor = open();
+  element("note-body").click();
+  const search = element<HTMLInputElement>("search-query");
+  search.value = "Check lamps";
+  search.dispatchEvent(new Event("input"));
+  vi.runAllTimers();
+  type("meeting-note", "Keep this change");
+  invoke.mockResolvedValueOnce(data);
+  element("search-results").querySelector("button")!.click();
+  await settle();
+  expect(edit()).toMatchObject({ kind: "note", text: "Keep this change" });
+  expect(editor.topic).toBe("green");
+  expect(editor.selected).toBe("existing");
+});
+
+it("keeps the previous filter if a note cannot save, then resumes the next change", async () => {
+  const editor = open();
+  element("note-body").click();
+  type("meeting-note", "Keep on error");
+  const select = element<HTMLSelectElement>("topics");
+  invoke.mockRejectedValueOnce("storage_error");
+  select.value = "*";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  expect(editor.topic).toBe("blue");
+  expect(select.value).toBe("blue");
+  expect(element<HTMLInputElement>("meeting-note").value).toBe("Keep on error");
+  invoke.mockResolvedValueOnce(data).mockResolvedValueOnce(data);
+  select.value = "green";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  expect(editor.topic).toBe("green");
+  expect(invoke.mock.calls[1][1].request).toEqual(invoke.mock.calls[0][1].request);
+});
+
+it("retains a destination from the next page of the meeting list after a save", async () => {
+  const rest = Array.from({ length: 50 }, (_, i) => ({ ...meeting, id: "page-" + i }));
+  const state = { ...data, meetings: [meeting, ...rest] };
+  const editor = open(state);
+  element("note-body").click();
+  element("meetings").querySelector<HTMLButtonElement>("button:last-child")!.click();
+  type("meeting-note", "Before leaving");
+  invoke.mockResolvedValueOnce(state);
+  element("meetings").querySelector<HTMLButtonElement>('[data-id="page-49"]')!.click();
+  await settle();
+  expect(edit()).toMatchObject({ kind: "note", text: "Before leaving" });
+  expect(editor.selected).toBe("page-49");
 });

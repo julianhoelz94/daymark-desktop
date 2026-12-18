@@ -2,6 +2,7 @@
 import type { Workspace } from "./bridge";
 import type { Editor } from "./editor";
 import { click, element, run } from "./elements";
+import { glyph } from "./symbol";
 import { label, text } from "./labels";
 
 /** Current name and visual cue for an immutable identity. */
@@ -28,7 +29,7 @@ function settings(editor: Editor, topic: Topic, index: number): void {
   const area = element<HTMLDetailsElement>("topic-settings");
   area.hidden = false;
   const color = element<HTMLInputElement>("topic-color");
-  color.value = topic.color ?? "#24766c";
+  color.value = topic.color ?? "#376f9b";
   const topicId = topic.id;
   /** Reopen the disclosure without changing which record is selected. */
   function redraw(): void {
@@ -65,16 +66,39 @@ function settings(editor: Editor, topic: Topic, index: number): void {
  * Restore filters and bind creation separately from the settings of the selected topic.
  * @param editor - Active workspace.
  */
+function creation(editor: Editor): void {
+  const { data } = editor.drafts;
+  const trigger = element("topic-new");
+  const form = element("topic-form");
+  const name = element<HTMLInputElement>("topic");
+  name.placeholder = text("topicName");
+  trigger.hidden = !data.writable || !data.topics.length;
+  /** Keep restored drafts visible after refresh. @param visible - Is the field expanded? */
+  function show(visible: boolean): void {
+    form.hidden = !visible;
+    trigger.setAttribute("aria-expanded", String(visible));
+  }
+  show(data.writable && (!data.topics.length || !!name.value));
+  trigger.onclick = () => {
+    show(form.hidden);
+    if (!form.hidden) name.focus();
+  };
+}
+
+/** Bind the topic filter and drafts. @param editor - Active workspace. */
 export function topics(editor: Editor): void {
   const data = editor.drafts.data;
   const choose = element<HTMLSelectElement>("topics");
   choose.add(new Option(text("allTopics"), "*"));
   for (const topic of data.topics) choose.add(new Option(title(topic), topic.id));
   choose.value = editor.topic;
-  choose.onchange = () => editor.chooseTopic(choose.value);
+  choose.onchange = () => {
+    const id = choose.value;
+    choose.value = editor.topic;
+    editor.filterTopic(id);
+  };
   element("topic-selector").hidden = !data.topics.length;
-  element("topic-form").hidden = !data.writable;
-  element<HTMLInputElement>("topic").placeholder = text("topicName");
+  choose.title = text("filterTopics");
   element("navigation").hidden = !data.topics.length;
   const index = data.topics.findIndex((t) => t.id === editor.topic);
   if (index >= 0 && data.writable) settings(editor, data.topics[index], index);
@@ -90,6 +114,7 @@ export function topics(editor: Editor): void {
     },
     () => editor.paint(),
   );
+  creation(editor);
 }
 
 /**
@@ -124,10 +149,11 @@ function entry(
   const button = document.createElement("button");
   button.dataset.id = row.id;
   button.textContent = row.title;
+  if (view === "meeting") button.prepend(glyph("M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6m-6 4h4"));
   if (row.id === editor.selected) button.setAttribute("aria-current", "true");
   if (editor.topic === "*") {
     button.className = "owned";
-    button.style.borderInlineStartColor = owner.color ?? "#24766c";
+    button.style.borderInlineStartColor = owner.color ?? "#376f9b";
     const badge = document.createElement("span");
     badge.textContent = title(owner);
     button.append(badge);
@@ -148,6 +174,7 @@ function list(editor: Editor, view: "action" | "meeting"): void {
   const rows = (view === "action" ? data.tasks : data.meetings).filter((row) =>
     editor.topic === "*" ? !owners.get(row.topicId)?.archived : row.topicId === editor.topic,
   );
+  if (view === "action") element("task-count").textContent = String(rows.length);
   let offset = 0;
   const more = document.createElement("button");
   label(more, "topicMore");
