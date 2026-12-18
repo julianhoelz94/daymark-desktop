@@ -1,5 +1,8 @@
 //! Restrict each local document to its own host-side session. Never block the UI event loop.
 
+mod lifecycle;
+pub(crate) use lifecycle::on_run_event;
+
 use super::{dialogs, navigation};
 use daymark_core::{
     Result,
@@ -7,7 +10,6 @@ use daymark_core::{
     storage,
 };
 use serde_json::Value;
-use std::collections::HashSet;
 use std::sync::{
     Mutex, MutexGuard,
     atomic::{AtomicU64, Ordering},
@@ -16,9 +18,6 @@ use tauri::{Manager, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResp
 
 /// Single serialized command queue across all active file owners.
 type Registry = Mutex<Sessions>;
-
-/// Refuse concurrent dialogs or commands from a window awaiting confirmation.
-type Pending = Mutex<HashSet<String>>;
 
 /// Access the platform-owned registry. A failed worker cannot continue mutating data.
 fn sessions(app: &tauri::AppHandle) -> Result<MutexGuard<'_, Sessions>> {
@@ -29,7 +28,7 @@ fn sessions(app: &tauri::AppHandle) -> Result<MutexGuard<'_, Sessions>> {
 }
 
 /// Apply the same navigation and popup policies to every new window.
-fn second_window(window: &WebviewWindow) -> Result<Value> {
+fn second_window(window: &WebviewWindow, edit: Option<&Value>) -> Result<Value> {
     /// Never reuse a destroyed window's label.
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let app = window.app_handle();
@@ -39,9 +38,21 @@ fn second_window(window: &WebviewWindow) -> Result<Value> {
         .map_err(|_| "host_unavailable")?
         .on_navigation(|url| navigation::local_picker(url.as_str(), cfg!(windows)))
         .on_new_window(|_, _| NewWindowResponse::Deny);
-    sessions(app)?.attach(window.label(), &config.label);
+    if let Some(view) = edit {
+        sessions(app)?.detach(window.label(), &config.label, view)?;
+    } else {
+        let mut host = sessions(app)?;
+        host.dispatch(
+            window.label(),
+            serde_json::json!({"kind":"newWindow"}),
+            Choice::None,
+        )?;
+        host.attach(window.label(), &config.label);
+    }
     if builder.build().is_err() {
-        sessions(app)?.close(&config.label);
+        let mut host = sessions(app)?;
+        host.undo_detach(window.label(), &config.label);
+        host.close(&config.label);
         return Err("host_unavailable");
     }
     Ok(Value::Null)
@@ -63,7 +74,10 @@ fn recover(window: &WebviewWindow, source: &std::path::Path, request: Value) -> 
 fn route(window: WebviewWindow, request: Value) -> Result<Value> {
     let kind = operation(&request)?;
     if kind == "newWindow" {
-        return second_window(&window);
+        return second_window(&window, None);
+    }
+    if kind == "tabs" && request["edit"]["kind"] == "detach" {
+        return second_window(&window, Some(&request["edit"]));
     }
     let selected = dialogs::selection(kind);
     let choice = match selected.as_deref() {
@@ -89,23 +103,16 @@ fn route(window: WebviewWindow, request: Value) -> Result<Value> {
 /// Hold only the calling window's slot during a dialog. Other windows can still save.
 fn single_command(window: WebviewWindow, request: Value) -> Result<Value> {
     let app = window.app_handle().clone();
-    let pending = app.state::<Pending>();
     let label = window.label().to_owned();
-    if !pending
-        .lock()
-        .map_err(|_| "host_unavailable")?
-        .insert(label.clone())
-    {
-        return Err("repository_busy");
+    lifecycle::begin(&window)?;
+    let action = match request["kind"].as_str() {
+        Some("tabs") => request["edit"]["kind"].as_str().unwrap_or_default(),
+        Some("close") => "close",
+        _ => "",
     }
+    .to_owned();
     let result = route(window, request);
-    pending
-        .lock()
-        .map_err(|_| "host_unavailable")?
-        .remove(&label);
-    if app.get_webview_window(&label).is_none() {
-        sessions(&app)?.close(&label);
-    }
+    lifecycle::finish(&app, &label, if result.is_ok() { &action } else { "" })?;
     result
 }
 
@@ -124,13 +131,36 @@ pub(super) async fn daymark(window: WebviewWindow, request: Value) -> Result<Val
 pub(super) fn install(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
         .manage(Registry::default())
-        .manage(Pending::default())
+        .manage(Mutex::new(lifecycle::Activity::default()))
         .invoke_handler(tauri::generate_handler![daymark])
-        .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Destroyed)
-                && let Ok(mut state) = sessions(window.app_handle())
-            {
-                state.close(window.label());
+        .on_window_event(lifecycle::event)
+}
+
+/// Bind device-only state to the application profile, or the synthetic directory for smoke checks.
+///
+/// # Errors
+/// Fail startup when the host cannot establish an isolated device profile.
+pub(super) fn configure(app: &tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    #[cfg(feature = "smoke")]
+    let profile = std::path::PathBuf::from(std::env::var("DAYMARK_SMOKE_PROFILE")?);
+    #[cfg(not(feature = "smoke"))]
+    let profile = app.path().app_local_data_dir()?;
+    let mut registry = sessions(app.handle())?;
+    registry.set_draft_folder(profile.join("drafts"));
+    registry.set_trial_folder(profile.join("trials"));
+    registry.set_backup_folder(profile.join("backups"));
+    drop(registry);
+    #[cfg(not(feature = "smoke"))]
+    {
+        let handle = app.handle().clone();
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                if let Ok(mut registry) = sessions(&handle) {
+                    registry.tick_schedules();
+                }
             }
-        })
+        });
+    }
+    Ok(())
 }

@@ -40,11 +40,11 @@
 
   /**
    * Exercise form listeners and composition handling. OS-generated key events remain a separate check.
-   * @param {string} id - Input identifier.
+   * @param {string} id - Input identifier, or reply for the current point.
    * @param {string} value - Generated text or calendar day.
    */
   function fill(id, value) {
-    const field = get("#" + id);
+    const field = get(id === "reply" ? ".agenda-response" : "#" + id);
     field.focus();
     if (document.activeElement !== field) throw Error();
     if (id === "reply") field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
@@ -55,6 +55,14 @@
     if (id === "reply")
       field.dispatchEvent(new CompositionEvent("compositionend", { data: value, bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /** Commit the active editor using its real Enter handler, then wait for the refreshed view. */
+  async function enter() {
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }),
+    );
+    await settled();
   }
 
   /** Feed the actual paste listener the generated file without accessing the system clipboard. */
@@ -151,15 +159,17 @@
     await press("#add-topic");
     operation = "meeting";
     fill("meeting", data.meeting);
-    await press("#save-meeting");
+    await enter();
     const first = get("#meeting-name").dataset.id;
     await press("#new-meeting");
     if (document.activeElement !== get("#meeting")) throw Error();
     fill("meeting", data.meeting);
-    fill("point", data.point);
-    fill("reply", data.reply);
     const started = performance.now();
-    await press("#save-meeting");
+    await enter();
+    fill("add-point", data.point);
+    await enter();
+    fill("reply", data.reply);
+    await enter();
     meetingMs = Math.round(performance.now() - started);
     if (get("#meeting-name").dataset.id === first || get("#saved-reply").textContent !== data.reply)
       throw Error();
@@ -168,6 +178,7 @@
   /** Create, move and follow the action. Rename through the UI and back up the committed work. */
   async function plan() {
     operation = "action";
+    await press('[id^="link-reply-"]');
     fill("task", data.task);
     await paste();
     operation = "action";
@@ -186,12 +197,13 @@
     moveMs = Math.round(performance.now() - beforeMove);
     await press("#source-reply");
     operation = "rename";
+    await press("#meeting-name");
     fill("rename", data.renamed);
-    await press("#save-rename");
+    await enter();
     await links();
     operation = "backup";
     await press("#backup");
-    if (!get("#status").textContent.startsWith("Verified revision")) throw Error();
+    if (!/^Verified revision 10\b/.test(get("#status").textContent)) throw Error();
   }
 
   /** Cancel a preview once before deliberately saving and opening an independent copy. */
