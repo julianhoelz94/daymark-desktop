@@ -2,7 +2,9 @@ name: Daymark checks
 
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   schedule:
     - cron: "31 2 * * *"
@@ -15,7 +17,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  draft:
+    name: Offline workflow and native core on Linux
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      DAYMARK_BROWSER: chromium
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.17.0"
+      - name: Prepare the locked tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy,llvm-tools-preview
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Check the draft, replay the calibration and test offline persistence
+        run: |
+          git rev-parse HEAD
+          npm run rust:trial
+          npm run check:all
+
   verify:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Verify ${{ matrix.os }} with ${{ matrix.browser }}
     timeout-minutes: 18
     strategy:

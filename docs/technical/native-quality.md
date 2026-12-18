@@ -25,6 +25,12 @@ Run **`npm run check:all`** from the project root. Exit 0 means the checks avail
 | Missing tests | Add a focused test that exercises the actual missed code. A missing file, empty denominator or score below the per-file minimum fails even if the total passes. |
 | Guide | Run `npm run docs:check`. Repair links and use [this short guide](../user/plan-an-action.md) as the example for outcome, numbered steps, result and recovery. |
 
+## Runner use
+
+A draft pull request runs one read-only Linux job on the head commit. It uses Chromium, runs the Rust calibration and checks the full portable suite. Feature branch pushes have no separate push job. The existing browser matrix, native launch, native quality and calibration jobs run when a pull request is marked ready, when an active review is updated or when a change lands on `main`. Manual workflows remain available on the default branch. The scheduled job covers browser checks. Inspect the event and the revision when comparing results.
+
+Keep the desktop checks deferred until the [qualification checkpoint](https://github.com/julianhoelz94/daymark-desktop/issues/65). An omitted desktop job supplies no platform evidence. A failed Linux job must be fixed before requesting desktop review.
+
 ## Interpreting the evidence
 
 [Browser checks](../../.github/workflows/check.yml) measure each runtime TypeScript file at 90% statements, lines and functions and 85% branches. [Native checks](../../.github/workflows/native-quality.yml) run the same native script on both supported platforms. They test the Tauri wrapper without launching it, then use offline Chromium against the Rust service in a separate test process. The [native launch workflow](../../.github/workflows/native.yml) reports launch evidence separately. The jobs use read-only checkout permissions and do not upload repositories, profiles or raw logs.

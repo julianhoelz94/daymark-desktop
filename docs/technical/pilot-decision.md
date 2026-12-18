@@ -13,7 +13,7 @@
 | Tab activation | Unavailable | Unavailable | Repeat when [tabs](https://github.com/julianhoelz94/daymark-desktop/issues/23) exist. |
 | Platform decision | **Hold** | **Hold** | Rerun the evidence audit after reviewing each report. |
 
-The pending runs have no result links yet. The workflow and test links above describe how to obtain them. The [two-device trial](sync-trial.md) is a separate decision under [#20](https://github.com/julianhoelz94/daymark-desktop/issues/20). A live provider, an external account and a production installer are outside the offline gate. Use synthetic work even after a go decision.
+Track the deferred native work in [qualification checkpoint #65](https://github.com/julianhoelz94/daymark-desktop/issues/65) before starting the offline pilot. The [Milestone 1 results](milestone-1.md) include portable test findings and browser timings. The pending runs have no result links yet. The workflow and test links above describe how to obtain them. The [two-device trial](sync-trial.md) is a separate decision under [#20](https://github.com/julianhoelz94/daymark-desktop/issues/20). A live provider, an external account and a production installer are outside the offline gate. Use synthetic work even after a go decision.
 
 ## Reproduce the workflow
 

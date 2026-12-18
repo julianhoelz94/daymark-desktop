@@ -17,6 +17,6 @@ Turn a meeting reply into a task, plan the work and keep its deadline separate. 
 
 The desktop code creates local SQLite repositories, saves a multiline reply and links a task back to that exact reply. You can move its planned day across a week boundary, reopen the file, review verified backups and restore a separate copy without an account. Replacement requires a matching history, a fresh comparison, confirmation and a verified safety backup.
 
-[Native checks](docs/technical/native-automation.md) cover the desktop workflow on isolated runners. The [framework decision](docs/technical/pilot-decision.md) lists the evidence still needed. The [two-device experiment](docs/technical/sync-trial.md) uses disposable local services. Live sync, imports and the full calendar remain future work.
+The [Milestone 1 results](docs/technical/milestone-1.md) summarize the portable checks. [Native checks](docs/technical/native-automation.md) are prepared for isolated runners. The [framework decision](docs/technical/pilot-decision.md) lists the evidence still needed. The [two-device experiment](docs/technical/sync-trial.md) uses disposable local services. Live sync, imports and the full calendar remain future work.
 
 The separate [browser preview](docs/user/plan-an-action.md) uses temporary data and a narrower workflow. The [command reference](docs/technical/commands.md) explains the versioned operations and safe retries.

@@ -2,6 +2,7 @@ name: Native workflow
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -24,6 +25,7 @@ concurrency:
 
 jobs:
   desktop:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Native capture and restore on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
