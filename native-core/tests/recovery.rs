@@ -182,6 +182,45 @@ fn compared_revision_cannot_be_substituted_and_current_changes_are_protected() {
     );
 }
 
+/// An open reader keeps its old bytes while the approved name switches to a permanent file.
+#[test]
+fn protected_replacement_preserves_open_readers() {
+    use std::io::Read;
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("live.daymark");
+    let source = dir.path().join("before.daymark-backup");
+    let backup = dir.path().join("safety.daymark-backup");
+    let mut owner = Owner::create(&path).unwrap();
+    let db = owner.connection(true).unwrap();
+    let snapshot = recovery::snapshot(db, &source).unwrap();
+    write(db, 0, json!({"kind":"topic","title":"Later"}));
+    let comparison = recovery::compare(db, &source, token(&snapshot)).unwrap();
+    let before = fs::read(&path).unwrap();
+    // Rust read handles permit delete sharing on Windows, just like the owner's physical lease.
+    let mut reader = fs::File::open(&path).unwrap();
+    let result = recovery::replace(
+        owner,
+        &source,
+        token(&snapshot),
+        token(&comparison["current"]),
+        &backup,
+    )
+    .unwrap();
+    let mut held = Vec::new();
+    reader.read_to_end(&mut held).unwrap();
+    assert_eq!(held, before);
+    assert_ne!(fs::read(&path).unwrap(), before);
+    assert_eq!(recovery::preview(&path).unwrap()["revision"], 0);
+    assert_eq!(result["backup"]["revision"], 1);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_TEMPORARY: u32 = 0x100;
+        let flags = path.metadata().unwrap().file_attributes();
+        assert_eq!(flags & FILE_ATTRIBUTE_TEMPORARY, 0);
+    }
+}
+
 /// Build historical rows using the actual legacy definitions, without invoking a current writer.
 fn legacy_records(db: &mut Connection) -> Value {
     let [

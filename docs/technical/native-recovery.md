@@ -26,6 +26,8 @@ The host requires a single bound window for either operation. Replacement additi
 3. Reopen and verify the final candidate against the expected records. Persist a sibling `.daymark-backup.recovery.json` with SHA-256 values for the complete original, final candidate and protected envelope. Recheck all three digests and the held file identity. Atomically rename the candidate over the current path on the same volume. Flush the parent directory on Unix. Filesystems without a successful atomic replacement leave the protected version available.
 4. The host reacquires ownership and validates the visible file even after failure. After interruption, reopen normally to validate the complete old or new version. For manual diagnosis compare its SHA-256 with `before` and `after` in the record. A different digest can mean subsequent edits. Preserve that file and matching sidecars, preview the safety backup and save a separate verified copy. No automatic rollback or reverse migration runs.
 
+On Windows, the owner closes SQLite and keeps its physical lease open during publication. The [replacement helper](../../native-core/src/recovery/files.rs) clears the staged file's temporary attribute and uses Rust's same-volume rename. On supported filesystems Rust can use `FileRenameInfoEx` when `MoveFileExW` denies replacement of an open target. An existing reader keeps the old file. A new open sees the complete replacement. If the rename fails, Daymark discards the stage and leaves the original and safety backup in place.
+
 ## Verification
 
 Run the following from the project root using the [native toolchain](native-quality.md).

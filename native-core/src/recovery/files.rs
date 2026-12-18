@@ -84,3 +84,31 @@ pub(super) fn publish(file: TempPath, destination: &Path) -> Result<()> {
         .map_err(|e| io_error(e.error))?;
     sync_parent(destination)
 }
+
+/// Replace only a verified target while its physical lease is still open.
+pub(super) fn replace_image(file: TempPath, destination: &Path) -> Result<()> {
+    // keep() clears FILE_ATTRIBUTE_TEMPORARY. Unlike TempPath::persist, Rust's rename
+    // can use FileRenameInfoEx on Windows when MoveFileExW rejects an open destination.
+    let stage = file.keep().map_err(|_| "publish_failed")?;
+    if std::fs::rename(&stage, destination).is_err() {
+        // keep() transferred cleanup responsibility. Never unlink the destination to retry.
+        let _ = std::fs::remove_file(stage);
+        return Err("publish_failed");
+    }
+    sync_parent(destination)
+}
+
+/// A filesystem refusing replacement must leave the target intact and discard only the stage.
+#[test]
+fn rejected_rename_keeps_the_destination() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = folder.path().join("occupied.daymark");
+    std::fs::create_dir(&target).unwrap();
+    let marker = target.join("marker");
+    std::fs::write(&marker, b"protected").unwrap();
+    let file = stage(folder.path()).unwrap();
+    let private = file.to_path_buf();
+    assert_eq!(replace_image(file, &target), Err("publish_failed"));
+    assert_eq!(std::fs::read(marker).unwrap(), b"protected");
+    assert!(!private.exists());
+}

@@ -1,7 +1,7 @@
 //! Protection, comparison and publication under the current owner's physical lease.
 
 use super::artifact::{Candidate, open};
-use super::files::{digest, io_error, parent, publish, stage, sync_parent};
+use super::files::{digest, io_error, parent, publish, replace_image, stage};
 use super::inventory::Inventory;
 use super::snapshot;
 use crate::{
@@ -109,11 +109,7 @@ fn install(protection: Protection, candidate: Candidate, backup: &Path) -> Resul
         return Err("target_changed");
     }
     file.check()?;
-    finished
-        .path
-        .persist(file.path())
-        .map_err(|_| "publish_failed")?;
-    sync_parent(file.path())?;
+    replace_image(finished.path, file.path())?;
     Ok(result)
 }
 
