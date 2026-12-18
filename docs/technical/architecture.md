@@ -1,5 +1,7 @@
 # How one action is saved
 
+Start with the [version 1 command contract](commands.md) for new client and adapter work. It defines meeting capture, reading, date moves, retries and conflict handling. The workflow below describes the earlier browser preview.
+
 The current prototype proves offline behavior at the command boundary. The browser has no database credentials or path input. A test host supplies the transport. The [desktop plan](../plans/daymark-desktop.md) describes the intended Tauri and Rust implementation.
 
 1. [The window](../../src/ui/window.ts) reads the form, sends a command and renders the committed result as text. It retains unsaved input when a write fails.
@@ -20,4 +22,4 @@ Test a calendar rule in [planning tests](../../tests/planning.test.ts). Exercise
 
 The file schema is disposable. There are no production migrations, encryption, user restore controls, sync or native notifications yet. The preview holds all data in memory. The test runner writes disposable databases under ignored directories. The Node adapter is a reference for the Rust implementation and must never open user data.
 
-Before the first stable file format, record a decision covering version negotiation, schema ownership, recovery and migration. Every migration needs a pre-upgrade backup, failure test and documented recovery procedure.
+The [portable repository decision](portable-repository.md) defines version negotiation, schema ownership, recovery and migration for the native prototype. Every migration needs a pre-upgrade backup, failure test and documented recovery procedure. The [file transfer guide](../user/move-a-repository.md) describes the intended user workflow.

@@ -13,6 +13,7 @@
     "types": "tsc --noEmit",
     "docs:check": "node scripts/check-jsdoc.mjs && node scripts/check-guides.mjs",
     "complexity": "node scripts/complexity.mjs",
+    "rust:trial": "node scripts/rust-trial/index.mjs",
     "test": "vitest run --coverage",
     "build": "node scripts/build.mjs",
     "e2e": "npm run build -- --fixtures && playwright test tests/e2e",
