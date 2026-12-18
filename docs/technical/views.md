@@ -16,6 +16,8 @@ The [workflow](../../native-core/src/meetings/views.rs) accepts create, link, re
 
 Each [card](../../native-ui/views-card.ts) preserves the exact occurrence key for keyboard status changes, task actions, date controls and linked meeting navigation. Compact month buttons expose the same controls after selection. Role labels accompany tint. Zoom changes row heights only. Month and Week share an ISO anchor and occurrence ID. A weekend selection opens the seven-day week.
 
+Month keeps navigation, date entry and zoom above the grid. The selected card opens beneath its calendar week. One tab-local disclosure can be active at a time. Escape, the close control or a second activation restores the exact button by date and occurrence ID. Closing the disclosure retains the selection for Week. Board, Today and Review keep the native status control, move explanations behind a named information button and omit empty priorities and redundant topic captions.
+
 ## Verification
 
 Run the [Rust tests](../../native-core/tests/views.rs), [projection tests](../../tests/views-data.test.ts) and [control tests](../../tests/views.test.ts). The [offline workflow](../../tests/workflow/views.spec.ts) changes one occurrence from Week, follows it across each projection, checks narrow layouts at 200% text size and reopens its goal after an abrupt restart. Use `DAYMARK_WORKFLOW_SEED` to replay the generated title.

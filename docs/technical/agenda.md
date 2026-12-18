@@ -38,3 +38,9 @@ The [offline workflow](../../tests/workflow/agenda.spec.ts) marks Enter on the t
 Set `DAYMARK_AGENDA_TIMING=1` before running the workflow for a local baseline. After the keyboard scenario reopens, it adds 20 blank meetings using the same profile. The starting dataset has one meeting, two questions, two replies and no tasks. The report includes the median and p95 in milliseconds, plus the number of existing meetings for each run at or above one second.
 
 Repeat on each target platform, recording revision, OS, WebView, clock, CPU, RAM, sample size, median and nearest-rank p95. The goal is under 1,000 ms at p95. Report slow runs with meeting, point and task counts. Cloud browser measurements through the Rust test pipe cover local behavior. Windows and macOS timing and screen-reader verification remain deferred. For the latter, use the platform reader to confirm the order of the heading, note, first question and both replies, second unanswered question and decision.
+
+## Keyboard access in the reading view
+
+A slash outside inputs focuses the first writing command. Typing in a paragraph or composing with an input method leaves the slash untouched. The three writing buttons expose their existing Control and Command accelerators. Date and repeat icons keep their localized names and keyboard focus. The short-window layout reserves space above the status bar for the writing commands.
+
+The editor uses the same local DM Sans family as Week. Headings, question numbers and the date use weight and size for hierarchy. The inline composer inherits the displayed line height so that editing preserves the note layout. The decision label remains visible without its colored background.

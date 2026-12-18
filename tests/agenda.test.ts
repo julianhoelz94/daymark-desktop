@@ -694,3 +694,15 @@ it("retains a destination from the next page of the meeting list after a save", 
   expect(edit()).toMatchObject({ kind: "note", text: "Before leaving" });
   expect(editor.selected).toBe("page-49");
 });
+
+it("offers the writing tools with slash without taking punctuation from the writer", () => {
+  open();
+  expect(key("/", { isComposing: true })).toBe(true);
+  expect(key("a")).toBe(true);
+  expect(key("/")).toBe(false);
+  expect(document.activeElement!.id).toBe("compose-point");
+  expect(element("compose-decision").getAttribute("aria-keyshortcuts")).toBe("Control+3 Meta+3");
+  element("compose-note").click();
+  expect(key("/")).toBe(true);
+  expect(document.activeElement!.id).toBe("meeting-note");
+});

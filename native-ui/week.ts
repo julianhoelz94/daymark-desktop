@@ -6,6 +6,7 @@ import { calendarDay, text } from "./labels";
 import { button, node, priorities, statuses } from "./week-controls";
 import { header, offerTask, tint } from "./week-header";
 import { offset, project, today, type Card, type WeekItem } from "./week-days";
+import { paging, mondayHint } from "./week-paging";
 import { drag, cardEditor } from "./week-drag";
 import { glyph, icon } from "./symbol";
 import { bindTaskMenu, setStatus } from "./taskflow-control";
@@ -66,11 +67,12 @@ function tile(editor: Editor, card: Card): HTMLElement {
   if (card.due) {
     const due = node("span", text("weekDue"), "week-due");
     due.prepend(glyph("M5 21V4m0 1q4-3 8 0t7 0v9q-3 2-7 0t-8 0"));
+    due.title = text("weekDueDate", { day: calendarDay(card.day) });
     roles.append(due);
   }
   const meta = node("div", "", "week-meta");
   meta.append(owner, roles);
-  item.append(meta, title);
+  item.append(title, meta);
   if (card.due)
     item.append(
       node(
@@ -81,6 +83,17 @@ function tile(editor: Editor, card: Card): HTMLElement {
         "week-plans",
       ),
     );
+  if (!card.due && occurrence.due) {
+    const date = new Intl.DateTimeFormat(document.documentElement.lang || "en", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(Date.parse(occurrence.due));
+    const deadline = node("time", text("weekDueDate", { day: date }), "week-deadline");
+    deadline.dateTime = occurrence.due;
+    deadline.title = text("weekKeepsDeadline", { day: calendarDay(occurrence.due) });
+    item.append(deadline);
+  }
   appendStatus(item, card);
   if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, item, card.day);
   return item;
@@ -121,15 +134,19 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
     editor.paint("week-card-date");
   });
   pick.className = "week-pick";
-  pick.title = kind;
+  const deadline = card.occurrence.due
+    ? " · " + text("weekKeepsDeadline", { day: calendarDay(card.occurrence.due) })
+    : "";
+  pick.title = kind + deadline;
   pick.append(glyph(calendar), node("span", kind, card.planned ? "sr-only" : ""));
   pick.setAttribute(
     "aria-label",
-    text("weekPick", { action: kind, title: card.task.title, day: calendarDay(card.day) }),
+    text("weekPick", { action: kind, title: card.task.title, day: calendarDay(card.day) }) + deadline,
   );
   const bar = node("div", "", "week-card-controls");
   item.append(bar);
-  bar.append(completion(editor, card), pick);
+  item.prepend(completion(editor, card));
+  bar.append(pick);
   const details = node("details");
   const summary = node("summary", text("weekOpenActions"));
   icon(summary, "M5 12h.2M12 12h.2M19 12h.2");
@@ -198,8 +215,8 @@ function unscheduled(editor: Editor, items: WeekItem[]): void {
     control.dataset.occurrence = item.occurrence.id;
     tint(control, item.topic);
     control.append(
-      node("span", item.topic.title, "week-topic"),
       node("span", item.task.title, "week-loose-title"),
+      node("span", item.topic.title, "week-topic"),
       glyph(calendar),
     );
     list.append(control);
@@ -321,36 +338,18 @@ export function week(editor: Editor): string {
   grid.setAttribute("aria-labelledby", "week-heading");
   tools.insertBefore(summary, tools.children[1]);
   host.append(panel, grid);
-  const pager = node("div", "", "week-scroll");
-  const earlier = button(
-    text("earlierDays"),
-    () => {
-      grid.scrollLeft -= grid.clientWidth;
-    },
-    "week-earlier",
-  );
-  const later = button(
-    text("laterDays"),
-    () => {
-      grid.scrollLeft += grid.clientWidth;
-    },
-    "week-later",
-  );
-  icon(earlier, "M19 12H5m6-6-6 6 6 6");
-  icon(later, "M5 12h14m-6-6 6 6-6 6");
-  pager.append(earlier, later);
-  tools.append(pager);
   const controls = drag(editor);
   const next = offset(first, 7);
   if (data.writable && next) {
     const monday = node("span", text("weekNextMonday", { day: calendarDay(next) }), "week-next-day");
     monday.id = "week-next-monday";
     controls.drop(monday, next);
-    tools.append(monday);
+    mondayHint(grid, tools, monday);
   }
   const selected = board.days.find((day) => day.iso === editor.calendar.card);
   if (data.writable && selected) cardEditor(editor, selected.cards, panel);
   columns(editor, board, grid, controls);
+  paging(grid, tools);
   unscheduled(editor, board.unscheduled);
   return "week-heading";
 }

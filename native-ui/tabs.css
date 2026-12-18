@@ -1,6 +1,6 @@
 /* The surrounding file toolbar supplies the frame and its bottom hairline. */
 #tabs {
-  --tab-pad: 1.5625rem;
+  --tab-pad: 1rem;
   container-type: inline-size;
   display: flex;
   align-items: center;
@@ -34,11 +34,11 @@
   align-items: center;
   width: max-content;
   max-width: min(100%, clamp(12.1875rem, 26vw, 22.5rem));
-  height: calc(var(--bar) - 0.25rem);
+  height: var(--bar);
   color: #586776;
 }
 #tabs .tab-item + .tab-item {
-  margin-inline-start: -0.5625rem;
+  margin-inline-start: -0.1875rem;
 }
 #tabs .tab-shape {
   position: absolute;
@@ -51,8 +51,8 @@
   filter: drop-shadow(0 -1px 2px #25394c0b);
 }
 #tabs .tab-shape path {
-  stroke: #c8cecd;
-  fill: #e2e3e1;
+  stroke: #cbd6e5;
+  fill: #e1e8f1;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   stroke-linecap: round;
@@ -61,7 +61,7 @@
   display: none;
 }
 #tabs .tab-item:hover .tab-shape path {
-  fill: #f4f4ef;
+  fill: #f5f8fc;
 }
 #tabs .tab-active {
   z-index: 1;
@@ -78,7 +78,7 @@
 #tabs .tab-active .tab-shape path.ridge {
   display: block;
   fill: none;
-  stroke: #4c83a5;
+  stroke: var(--blue);
   stroke-width: 2.5;
 }
 #tabs button {
@@ -136,8 +136,8 @@
 }
 #tabs .tab-command {
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  width: var(--bar);
+  height: var(--bar);
   color: #4d5f70;
 }
 #tabs .tab-command svg {
@@ -204,7 +204,6 @@
 
 @media (max-width: 1050px) {
   #tabs {
-    --tab-pad: 1.375rem;
     font-size: 0.78125rem;
   }
   #tabs .tab-item {

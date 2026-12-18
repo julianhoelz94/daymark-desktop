@@ -76,7 +76,9 @@ export function mount(editor: Editor): void {
       "reschedule-meeting": "M4 5h16v15H4zM4 10h16M8 3v4m8-4v4M8 15h5",
       "postpone-unanswered": "M4 7h15m-4-4 4 4-4 4M4 17h15m-4-4 4 4-4 4",
     };
-    item.prepend(glyph(paths[item.id] ?? "M4 11V6h15l-3-3m3 3-3 3M20 13v5H5l3 3m-3-3 3-3"));
+    const path = paths[item.id] ?? "M4 11V6h15l-3-3m3 3-3 3M20 13v5H5l3 3m-3-3 3-3";
+    if (item.id === "postpone-unanswered") item.prepend(glyph(path));
+    else icon(item, path);
   }
   if (element("add-point")) suggestions(editor);
 }

@@ -16,7 +16,7 @@ Reopen the meeting. Both replies appear under the first question, with the task 
 
 ## Keyboard reference
 
-- Use Ctrl+1 for **Add point**, Ctrl+2 for **Note** and Ctrl+3 for **Decision**. On Mac, use ⌘ in place of Ctrl.
+- Press **/** while reading to focus writing tools. Ctrl+1/2/3 (⌘1/2/3 on Mac) opens **Add point**, **Note** or **Decision**.
 - At the start or end of a reply, the up and down arrows move between questions.
 - Select the title to rename the meeting. To edit a saved reply, click it or focus it and press Enter. Press Enter to save changes.
 - Escape leaves the paragraph and keeps your [draft on this device](tabs.md).

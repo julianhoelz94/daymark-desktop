@@ -2,22 +2,22 @@
 #split > article:has(#meeting-view:not([hidden])) {
   width: 100%;
   max-width: none;
-  padding: clamp(32px, 5.2vh, 64px) max(calc((100% - 936px) / 2), 6.35%) 38px;
+  padding: clamp(22px, 3.75vh, 42px) max(calc((100% - 960px) / 2), 4%) 28px;
   background: var(--paper);
   container: folio / inline-size;
 }
 #meeting-view {
-  --spread: clamp(20px, 3.1vh, 32px);
+  --spread: clamp(18px, 2.45vh, 26px);
   --ordinal: 42px;
   --indent: 16px;
   --answer-gap: 6px;
-  --question-gap: clamp(21px, 3.1vh, 30px);
-  --body: 400 clamp(1.0625rem, 1.35vw, 1.1875rem) / 1.68 var(--serif);
-  --answer: 400 clamp(1rem, 1.31vw, 1.1875rem) / 1.68 var(--serif);
-  --question: 600 clamp(1.1875rem, 1.54vw, 1.4375rem) / 1.42 var(--serif);
-  --decision: italic clamp(1.125rem, 1.51vw, 1.375rem) / 1.53 var(--serif);
-  --title-size: clamp(2.5rem, 4.14vw, 3.875rem);
-  --title-gap: clamp(20px, 3.3vh, 36px);
+  --question-gap: clamp(18px, 2.35vh, 24px);
+  --body: 400 clamp(1rem, 1.18vw, 1.0625rem) / 1.62 var(--sans);
+  --answer: var(--body);
+  --question: 650 clamp(1.0625rem, 1.25vw, 1.1875rem) / 1.45 var(--sans);
+  --decision: 500 clamp(1rem, 1.18vw, 1.0625rem) / 1.55 var(--sans);
+  --title-size: clamp(1.875rem, 2.65vw, 2.375rem);
+  --title-gap: clamp(14px, 1.95vh, 20px);
   --label-size: 0.6875rem;
   --compose-gap: clamp(20px, 3.4vh, 36px);
   --command-height: 2rem;
@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
-  border-bottom: 3px double #a5b2b8;
+  border-bottom: 1px solid var(--line);
   padding-bottom: var(--title-gap);
 }
 .agenda-mast-text {
@@ -106,7 +106,7 @@
 #meeting-view #meeting-name,
 #meeting-view .composer #rename,
 #meeting-form #meeting {
-  font: 400 var(--title-size, clamp(2rem, 4vw, 3.5rem))/1.13 var(--serif);
+  font: 650 var(--title-size, clamp(1.875rem, 2.65vw, 2.375rem))/1.18 var(--sans);
   letter-spacing: -0.043em;
   color: #14263a;
   margin-left: -0.03em;
@@ -124,12 +124,12 @@
   letter-spacing: 1.8px;
 }
 #meeting-stamp b {
-  font: 400 2.75rem/1.05 var(--serif);
-  letter-spacing: -2px;
+  font: 650 2rem/1.1 var(--sans);
+  letter-spacing: -0.035em;
   color: var(--blue);
 }
 #meeting-stamp em {
-  font: italic 1rem/1.24 var(--serif);
+  font: 500 0.8125rem/1.4 var(--sans);
   color: #364959;
 }
 
@@ -179,7 +179,7 @@
   position: absolute;
   inset: 0 auto auto 0;
   color: var(--blue);
-  font: italic 1.3125rem/1.43 var(--serif);
+  font: 600 0.875rem/1.85 var(--sans);
   font-variant-numeric: tabular-nums;
 }
 #meeting-view .agenda-row > p[data-id],
@@ -259,10 +259,9 @@
   color: #15385d;
 }
 #meeting-view #decision > :is(p, form) {
-  padding: 15px 22px 16px;
-  border-left: 3px solid #488393;
-  background: linear-gradient(113deg, #e7efef, #f0f3f0);
-  border-radius: 0 5px 5px 0;
+  padding: 12px 16px;
+  background: linear-gradient(105deg, #e0f6f1, #eef7ff);
+  border-radius: 4px;
 }
 #meeting-view #decision-body,
 #meeting-view .composer #meeting-decision {
@@ -469,7 +468,7 @@
     padding-inline: 5%;
   }
   #meeting-view {
-    --title-size: clamp(2.1875rem, 4.24vw, 3rem);
+    --title-size: clamp(1.75rem, 3.15vw, 2rem);
   }
   #meeting-view .agenda-spread {
     grid-template-columns: 119px minmax(0, 1fr);
@@ -486,10 +485,9 @@
     --label-size: 0.625rem;
     --ordinal: 32px;
     --indent: 12px;
-    --body: 400 1rem/1.58 var(--serif);
+    --body: 400 1rem/1.58 var(--sans);
     --answer: var(--body);
-    --question: 600 1.125rem/1.42 var(--serif);
-    --decision: italic 1.125rem/1.53 var(--serif);
+    --question: 650 1.0625rem/1.42 var(--sans);
     --command-pad: 12px;
     --command-size: 0.75rem;
   }
@@ -504,7 +502,7 @@
     font-size: 0.5625rem;
   }
   #meeting-stamp b {
-    font-size: 2.1875rem;
+    font-size: 1.75rem;
   }
   #meeting-stamp em {
     font-size: 0.875rem;
@@ -513,10 +511,7 @@
     grid-template-columns: 112px minmax(0, 1fr);
   }
   .agenda-ordinal {
-    font-size: 1.125rem;
-  }
-  #meeting-view #decision > :is(p, form) {
-    padding: 12px 16px;
+    font-size: 0.8125rem;
   }
 }
 @media (min-width: 811px) and (max-height: 740px) {
@@ -539,7 +534,7 @@
     --ordinal: 2rem;
     --spread: 15px;
     --question-gap: 18px;
-    --title-size: clamp(1.625rem, 7vw, 2.125rem);
+    --title-size: clamp(1.5rem, 6vw, 1.875rem);
   }
   #meeting-view .agenda-spread {
     display: block;
@@ -593,5 +588,38 @@
     align-items: center;
     padding: 0;
     border: none;
+  }
+}
+
+#meeting-view #compose {
+  position: sticky;
+  bottom: 0.9rem;
+  z-index: 2;
+  background: #fffefbf7;
+  box-shadow:
+    0 6px 20px #223a5114,
+    0 1px 3px #223a510d,
+    inset 0 1px white;
+}
+#meeting-view #compose-point {
+  background: #e4eff7;
+  color: #1b537a;
+  font-weight: 600;
+}
+#meeting-view :is(textarea, [data-write]) {
+  scroll-margin-block: 4.5rem;
+}
+#meeting-view:has(.composer textarea:focus) #compose {
+  position: static;
+}
+@media (max-height: 770px) {
+  #split > article:has(#meeting-view:not([hidden])) {
+    padding-block: 20px 16px;
+  }
+  #meeting-view {
+    --spread: 15px;
+    --title-gap: 13px;
+    --compose-gap: 14px;
+    --question-gap: 14px;
   }
 }

@@ -183,9 +183,25 @@ function compose(editor: Editor, title: string): void {
     advance: "add-point",
   });
   element("compose").setAttribute("aria-label", text("noteTools"));
+  const shortcuts = ["point", "note", "decision"];
+  for (const [index, name] of shortcuts.entries()) {
+    const item = element("compose-" + name);
+    item.title = item.textContent + " · Ctrl+" + (index + 1) + " / ⌘" + (index + 1);
+    item.setAttribute("aria-keyshortcuts", "Control+" + (index + 1) + " Meta+" + (index + 1));
+  }
   element("meeting-view").onkeydown = (event) => {
-    if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-    const kind = ["point", "note", "decision"][Number(event.key) - 1];
+    if (event.isComposing || event.altKey || event.shiftKey) return;
+    if (!event.ctrlKey && !event.metaKey) {
+      if (
+        event.key === "/" &&
+        !(event.target as Element).closest("input,textarea,select,[contenteditable]")
+      ) {
+        event.preventDefault();
+        element("compose-point").focus();
+      }
+      return;
+    }
+    const kind = shortcuts[Number(event.key) - 1];
     if (kind) {
       event.preventDefault();
       element("compose-" + kind).click();

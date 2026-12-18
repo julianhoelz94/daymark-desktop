@@ -29,7 +29,8 @@ async function prepare(page: Page) {
   const card = page.locator(".week-card[data-day='2026-03-27']");
   await expect(card).toHaveAttribute("draggable", "true");
   await expect(card.locator(".week-title")).toHaveText(title);
-  await card.dragTo(page.locator("#week-next-monday"), { sourcePosition: { x: 10, y: 12 } });
+  // Start in the row padding, clear of the completion toggle.
+  await card.dragTo(page.locator("#week-next-monday"), { sourcePosition: { x: 8, y: 8 } });
 }
 
 /**

@@ -84,3 +84,19 @@ it("retains Gregorian days across leap, DST and supported calendar boundaries", 
   for (const bad of ["02.2032-01", "01-02.2032", "29.02.2031", "2000.02.29"])
     expect(() => isoDay(bad)).toThrow("invalid_date");
 });
+
+it("counts only open assignments while preserving closed records for review", () => {
+  const file = structuredClone(data);
+  file.workflows = { taskflow: { edges: [], series: [] } };
+  file.occurrences[0].status = "completed";
+  file.tasks[1].status = "not_relevant";
+  const included = project(file, "*", "2032-01-02", false);
+  expect(included.days[4].cards).toHaveLength(2);
+  expect(included.deadlines).toBe(1);
+  expect(included.planned).toBe(1);
+  expect(included.unscheduled).toHaveLength(0);
+  const open = project(file, "*", "2032-01-02", false, false);
+  expect(open.days[4].cards).toHaveLength(1);
+  expect(open.days[4].cards[0].occurrence.id).toBe("b");
+  expect(open.days[6].cards[0].due).toBe(true);
+});

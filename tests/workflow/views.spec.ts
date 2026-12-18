@@ -116,6 +116,13 @@ async function linkGoal(page: Page, task: string, occurrence: string): Promise<v
   await expect(page.locator(".views-card")).toHaveCount(0);
   await page.locator("#views").getByLabel("Include completed and not relevant").check();
   await expect(page.locator(".views-card")).toHaveAttribute("data-status", "completed");
+  const move = page.locator(".views-move select");
+  await move.focus();
+  await expect(move).toBeFocused();
+  await move.selectOption("waiting");
+  await expect(page.locator('[data-state="waiting"] .views-card')).toHaveCount(1);
+  await move.selectOption("completed");
+  await expect(page.locator('[data-state="completed"] .views-card')).toHaveCount(1);
 }
 
 test("retain a task across Week, Board, Today, Month and Review in an offline repository", async ({
@@ -135,17 +142,36 @@ test("retain a task across Week, Board, Today, Month and Review in an offline re
     await expect(page.locator(".views-census")).toContainText("1 open · 1 planned · 1 due");
     await page.locator("#views-month").click();
     await expect(page.locator(".views-cell")).toHaveCount(42);
-    await page.locator(".views-month-item").press("Enter");
-    await page.locator("#views-more").click();
     await page.setViewportSize({ width: 700, height: 560 });
+    await expect(page.locator("#sidebar")).toBeHidden();
+    const grid = page.locator(".views-month");
+    const item = page.locator(".views-month-item");
+    const top = await grid.evaluate((node) => node.getBoundingClientRect().top);
+    expect(top).toBeGreaterThan(0);
+    expect(top).toBeLessThan(160);
+    expect(await grid.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(560);
+    if (process.env.DAYMARK_CAPTURE_VIEWS === "1") {
+      await page.screenshot({ path: test.info().outputPath("views-month-grid.png") });
+    }
+    await item.press("Enter");
+    await expect(item).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#views-selection")).toBeFocused();
+    expect(await grid.evaluate((node) => node.getBoundingClientRect().top)).toBeCloseTo(top);
+    await page.keyboard.press("Escape");
+    await expect(item).toBeFocused();
+    await expect(page.locator("#views-selection")).toHaveCount(0);
+    await expect(item).toHaveAttribute("aria-pressed", "true");
+    await item.press("Enter");
+    await page.locator("#views-more").click();
     await verify(page, task, occurrence);
-    await expect(page.locator(".views-month-item")).toHaveAttribute("aria-pressed", "true");
+    await expect(item).toHaveAttribute("aria-pressed", "true");
     await page.locator("#views-week").click();
     await expect(page.locator(".week-selected")).toHaveAttribute("data-day", date);
     await expect(page.locator(".week-card")).toHaveAttribute("data-occurrence", occurrence);
     await expect(page.locator(".week-card")).toHaveAttribute("data-current", "true");
     await page.setViewportSize({ width: 1366, height: 850 });
-    // Wait for ResizeObserver to restore the wide rail. A manual toggle races that restoration.
+    // Quick find opens a collapsed rail and leaves a visible rail open during resize.
+    await page.keyboard.press("Control+k");
     await expect(page.locator("#views-open")).toBeVisible();
     await page.locator("#views-open").click();
     await page.locator("#views-review").click();

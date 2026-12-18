@@ -207,7 +207,9 @@ it("redraws the sloping outline when the tab changes size and unsubscribes on cl
   Object.defineProperties(item, { clientWidth: { value: 225 }, clientHeight: { value: 32 } });
   resize!([{ target: item } as unknown as ResizeObserverEntry], {} as ResizeObserver);
   expect(item.querySelector(".tab-shape")?.getAttribute("aria-hidden")).toBe("true");
-  expect(item.querySelector(".ridge")?.getAttribute("d")).toContain("H199");
+  expect(item.querySelector(".ridge")?.getAttribute("d")).toBe(
+    "M4 4 Q4.5 1.5 7 1.5 H218 Q220.5 1.5 221 4",
+  );
   expect(item.querySelector(".tab-title")?.textContent).toBe("One");
   disposeTabs(editor);
   expect(disconnect).toHaveBeenCalled();

@@ -23,3 +23,5 @@ The initial anchor uses the local calendar. Day arithmetic uses UTC noon and YYY
 | delete | Explicit true marks the whole task deleted. The snapshot hides its occurrences and links. |
 
 A drag or keyboard move uses the existing `move` command. The inverse moves the destination back unless it was already planned, in which case it adds only the removed source. Undo requires the same visible revision. A stale write cannot override another window. See [calendar tests](../../tests/week.test.ts), [native tests](../../native-core/tests/week.rs) and [time-zone workflow](../../tests/workflow/week.spec.ts).
+
+Week uses one row per projected occurrence with a centered topic tint and four pixels of white space between neighboring tasks on both axes. Splitting each horizontal gap across adjacent task rows preserves full day widths for paging and drop targets. The longest day determines the grid height. The [layout test](../../tests/workflow/layout.spec.ts) checks the position of unscheduled work, title width, tab height and text scaling. Focus reveals the same controls as hover. Coarse pointers keep controls in flow.
