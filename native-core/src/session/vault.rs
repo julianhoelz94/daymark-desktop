@@ -15,43 +15,79 @@ fn validate(key: &str) -> Result<()> {
     Ok(())
 }
 
-/// Resolve one native credential item, with no disk or environment fallback.
-#[cfg(all(not(test), any(windows, target_os = "macos")))]
-fn entry(key: &str) -> Result<keyring::Entry> {
-    validate(key)?;
-    keyring::Entry::new("Daymark.desktop", key).map_err(|_| DENIED)
-}
-
-/// Only an explicit missing item permits provisioning. A locked store or failed read must never
-/// be mistaken for an unused slot.
-#[cfg(all(not(test), any(windows, target_os = "macos")))]
-pub(super) fn optional(key: &str) -> Result<Option<String>> {
-    match entry(key)?.get_password() {
-        Ok(value) => Ok(Some(value)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(_) => Err(DENIED),
-    }
-}
-
 /// Read an existing credential. Callers without provisioning rights require a value.
 pub(super) fn get(key: &str) -> Result<String> {
     optional(key)?.ok_or(DENIED)
 }
 
-/// Replace a secret only at the destination selected by the native service.
-#[cfg(all(not(test), any(windows, target_os = "macos")))]
-pub(super) fn set(key: &str, value: &str) -> Result<()> {
-    entry(key)?.set_password(value).map_err(|_| DENIED)
-}
+/// Share the production adapter with a credential-store double in unit tests.
+#[cfg(any(test, windows, target_os = "macos"))]
+mod platform {
+    use super::{DENIED, Result, validate};
+    use keyring::{Entry, Error};
 
-/// Disconnection is idempotent even after local manual deletion.
-#[cfg(all(not(test), any(windows, target_os = "macos")))]
-pub(super) fn remove(key: &str) -> Result<()> {
-    match entry(key)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(_) => Err(DENIED),
+    /// Resolve one native credential item, with no disk or environment fallback.
+    fn entry(key: &str) -> Result<Entry> {
+        validate(key)?;
+        Entry::new("Daymark.desktop", key).map_err(|_| DENIED)
+    }
+
+    /// Only an explicit missing item permits provisioning.
+    fn read(item: &Entry) -> Result<Option<String>> {
+        match item.get_password() {
+            Ok(value) => Ok(Some(value)),
+            Err(Error::NoEntry) => Ok(None),
+            Err(_) => Err(DENIED),
+        }
+    }
+
+    /// A locked store or failed read must never be mistaken for an unused slot.
+    pub(crate) fn optional(key: &str) -> Result<Option<String>> {
+        read(&entry(key)?)
+    }
+
+    /// Replace a secret only at the destination selected by the native service.
+    pub(crate) fn set(key: &str, value: &str) -> Result<()> {
+        entry(key)?.set_password(value).map_err(|_| DENIED)
+    }
+
+    /// Disconnection is idempotent even after local manual deletion.
+    fn forget(item: &Entry) -> Result<()> {
+        match item.delete_credential() {
+            Ok(()) | Err(Error::NoEntry) => Ok(()),
+            Err(_) => Err(DENIED),
+        }
+    }
+
+    /// Remove only one validated credential.
+    pub(crate) fn remove(key: &str) -> Result<()> {
+        forget(&entry(key)?)
+    }
+
+    /// Exercise the same public keyring API without opening or probing any system key store.
+    #[test]
+    fn unavailable_store_never_looks_empty() {
+        keyring::set_default_credential_builder(keyring::mock::default_credential_builder());
+        let key = uuid::Uuid::new_v4().to_string();
+        let item = entry(&key).unwrap();
+        let fake: &keyring::mock::MockCredential = item.get_credential().downcast_ref().unwrap();
+        assert_eq!(optional("../invalid"), Err(DENIED));
+        assert_eq!(optional(&key), Ok(None));
+        assert_eq!(set(&key, "synthetic"), Ok(()));
+        // Mock credentials persist on one entry only. Reuse it for round-trip and fault checks.
+        item.set_password("synthetic").unwrap();
+        fake.set_error(Error::Invalid("locked".into(), "private".into()));
+        assert_eq!(read(&item), Err(DENIED));
+        assert_eq!(read(&item), Ok(Some("synthetic".into())));
+        fake.set_error(Error::Invalid("locked".into(), "private".into()));
+        assert_eq!(forget(&item), Err(DENIED));
+        assert_eq!(forget(&item), Ok(()));
+        assert_eq!(read(&item), Ok(None));
+        assert_eq!(remove(&key), Ok(()));
     }
 }
+#[cfg(all(not(test), any(windows, target_os = "macos")))]
+pub(super) use platform::{optional, remove, set};
 
 /// Unsupported platforms only run the isolated workflow process. Forget credentials on exit.
 #[cfg(any(test, not(any(windows, target_os = "macos"))))]

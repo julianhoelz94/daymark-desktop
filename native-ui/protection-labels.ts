@@ -10,7 +10,7 @@ export const protectionLabels = {
   protectedSave:
     "Choose a new .daymark file, then save an opening key and a recovery key in two separate locations.",
   protectedWarning:
-    "Keep the recovery key away from this device and its backups. Losing both ways to unlock means permanent loss. An account cannot restore access.",
+    "Save each key in a private folder only you can read. Keep the recovery key off this device and away from backups. Losing both ways to unlock means permanent loss.",
   protectedChoose:
     "Choose the protected .daymark file or downloaded copy. Then select its key. You can recover offline.",
   protectedCurrent:

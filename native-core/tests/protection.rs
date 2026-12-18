@@ -92,6 +92,15 @@ fn assert_private(lab: &Lab, marker: &str) {
 fn separate_recovery_and_authenticated_copy_survive_offline() {
     let mut lab = Lab::new();
     let state = lab.create();
+    #[cfg(unix)]
+    for key in ["normal.txt", "recovery.txt"] {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(lab.root.path().join(key))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o077, 0);
+    }
     assert_eq!(state["protected"], true);
     assert_eq!(state["hasKeys"], true);
     assert!(!state.to_string().contains("AGE-SECRET"));
