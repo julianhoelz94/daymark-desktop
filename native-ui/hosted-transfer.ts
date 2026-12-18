@@ -76,6 +76,15 @@ function editing(editor: Editor): boolean {
   );
 }
 
+/** Refresh the working copy only if an edit did not begin during delivery.
+ * @param editor - Mounted repository.
+ */
+async function showReceived(editor: Editor): Promise<void> {
+  if (editing(editor)) return;
+  await editor.drafts.refresh();
+  editor.paint();
+}
+
 /** Pull, reconcile and acknowledge. Each poll completes at most one checked transaction.
  * @param editor - Active workspace.
  * @param manual - Provide foreground feedback.
@@ -98,13 +107,11 @@ export async function synchronize(editor: Editor, manual: boolean): Promise<void
       changed ||= !!outcome.received;
       more = !!outcome.more;
     }
-    if (changed && !editing(editor)) {
-      await editor.drafts.refresh();
-      editor.paint();
-    }
-    if (manual) status(text(more ? "hostedWorking" : "hostedSynced"));
+    if (changed) await showReceived(editor);
+    if (manual) status(text(more ? "hostedWorking" : "hostedChecked"));
   } finally {
     running.delete(editor);
+    if (manual) window.dispatchEvent(new Event("daymark-sync-changed"));
   }
 }
 

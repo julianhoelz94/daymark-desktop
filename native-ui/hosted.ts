@@ -45,6 +45,8 @@ async function perform(panel: Panel, action: Record<string, unknown>): Promise<v
   host.append(state);
   try {
     const result = await execute(action, host);
+    if (action.kind === "pair" || action.kind === "disconnect")
+      window.dispatchEvent(new Event("daymark-sync-changed"));
     const local = await identity();
     if (!host.isConnected) return;
     watch(editor, element("hosted-open"), local);

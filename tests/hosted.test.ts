@@ -4,6 +4,7 @@ import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { hostedAction, mount, openHosted } from "../native-ui/hosted";
 import { execute, synchronize, watch, type Identity } from "../native-ui/hosted-transfer";
 import type { Editor } from "../native-ui/editor";
+import { mount as mountStatus } from "../native-ui/reconcile";
 
 const invoke = vi.fn();
 const refresh = vi.fn();
@@ -64,6 +65,16 @@ beforeEach(() => {
   } as unknown as Editor;
   invoke.mockImplementation((_: string, { request }) => {
     const action = request.command;
+    if (request.kind === "reconcile") {
+      return {
+        repositoryId: "paper",
+        revision: 7,
+        provider: local.active ? "hosted" : null,
+        confirmed: null,
+        upload: local.active ? 1 : 0,
+        conflicts: [],
+      };
+    }
     if (action.kind === "status") return { ...local };
     if (action.kind === "signIn") local.origin = site;
     if (action.kind === "pair") local.active = true;
@@ -166,7 +177,7 @@ it("cancels a dismissed browser flow and handles detached workers safely", async
   expect(sent("poll").job).toBe("two");
   expect(refresh).toHaveBeenCalledOnce();
   expect(paint).toHaveBeenCalledOnce();
-  expect(field("#status").textContent).toContain("Sync complete");
+  expect(field("#status").textContent).toContain("Open Sync center to review pending changes");
 });
 
 it("defers automatic updates during edits and retries a network outage without surfacing raw details", async () => {
@@ -256,4 +267,30 @@ it("cancels the exact listener after browser handoff fails and preserves the ori
   await vi.advanceTimersByTimeAsync(100);
   await work;
   expect(sent("cancel")).toEqual({ kind: "cancel", job: "browser" });
+});
+
+it("updates the same window immediately on pairing and sign-out without claiming a pending edit synced", async () => {
+  field("main").insertAdjacentHTML("afterbegin", '<span id="mode"></span>');
+  local.origin = site;
+  mount(editor);
+  mountStatus(editor);
+  await settle();
+  const badge = field("#sync-state");
+  expect(badge.textContent).toBe("Saved locally");
+  field("#hosted-open").click();
+  await settle();
+  field("#hosted-pair").click();
+  await settle();
+  expect(badge.textContent).toBe("Sync pending");
+  expect(sent("sync")).toBeUndefined();
+  button("Sync now").click();
+  await settle();
+  expect(field("#status").textContent).toContain("pending changes");
+  expect(badge.textContent).toBe("Sync pending");
+  field("#hosted-open").click();
+  await settle();
+  button("Sign out and pause").click();
+  await settle();
+  expect(badge.textContent).toBe("Saved locally");
+  expect(invoke.mock.calls.filter(([, args]) => args.request.command.kind === "sync")).toHaveLength(1);
 });

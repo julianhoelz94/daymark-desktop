@@ -30,7 +30,7 @@ export const hostedLabels = {
   hostedRevokeHint:
     "This stops future access. Existing copies stay on the device. Rotate shared keys if the device is lost.",
   hostedSync: "Sync now",
-  hostedSynced: "Sync complete. Check the sync center for any conflicts.",
+  hostedChecked: "Service checked. Open Sync center to review pending changes and conflicts.",
   hostedSignOut: "Sign out and pause",
   hostedOut: "Signed out. Your saved work and queued edits remain on this computer.",
   hostedDrafts: "Finish or put aside pending edits before syncing.",

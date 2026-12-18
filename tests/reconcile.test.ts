@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Editor } from "../native-ui/editor";
 import { busy } from "../native-ui/elements";
+import * as bridge from "../native-ui/bridge";
 import { delivery, mount, type SyncState } from "../native-ui/reconcile";
 import { connect } from "../native-ui/connect";
 vi.mock("../native-ui/connect", async (importOriginal) => ({
@@ -112,7 +113,7 @@ it("does not claim delivery before confirmation or when any work remains", () =>
   expect(document.querySelector("button")).toBeNull();
 });
 
-it("drops detached and out-of-order status reads and polls only an enabled method", async () => {
+it("drops detached and out-of-order status reads and checks an enabled method frequently", async () => {
   vi.useFakeTimers();
   const enabled: SyncState = { ...state, provider: "hosted", confirmed: 555, download: null };
   editor({ ...enabled, revision: 5 });
@@ -283,3 +284,46 @@ it("refreshes a disconnected window after a connection is enabled elsewhere", as
   window.dispatchEvent(new Event("focus"));
   await vi.waitFor(() => expect(document.querySelector("#sync-state")!.textContent).toBe("Synced"));
 });
+
+it("detects pairing in another window without focus or a remote request from an idle check", async () => {
+  vi.useFakeTimers();
+  editor(state);
+  await vi.advanceTimersByTimeAsync(1);
+  const badge = document.querySelector("#sync-state")!;
+  expect(badge.textContent).toBe("Saved locally");
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(invoke).toHaveBeenCalledTimes(2);
+  invoke.mockResolvedValueOnce({ ...state, provider: "webdav", upload: 1 });
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(badge.textContent).toBe("Sync pending");
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(badge.textContent).toBe("Saved locally");
+  expect(invoke).toHaveBeenCalledTimes(4);
+  for (const [, { request }] of invoke.mock.calls)
+    expect(request).toEqual({ kind: "reconcile", command: { kind: "status" } });
+});
+
+it.each(["success", "failure"])(
+  "ignores a delayed status %s after pairing at the same revision",
+  async (outcome) => {
+    vi.useFakeTimers();
+    let finish!: () => void;
+    const pending = new Promise<SyncState>((resolve, reject) => {
+      finish = () => (outcome === "success" ? resolve(state) : reject("unavailable"));
+    });
+    // Hold the first reply outside the serialized host queue to simulate reordered callbacks.
+    const first = vi.spyOn(bridge, "transfer").mockReturnValueOnce(pending);
+    editor({ ...state, provider: "hosted", upload: 1 });
+    first.mockRestore();
+    await vi.advanceTimersByTimeAsync(1);
+    window.dispatchEvent(new Event("daymark-sync-changed"));
+    await vi.advanceTimersByTimeAsync(1);
+    const badge = document.querySelector("#sync-state")!;
+    expect(badge.textContent).toBe("Sync pending");
+    finish();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(badge.textContent).toBe("Sync pending");
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(invoke).toHaveBeenCalledTimes(2);
+  },
+);

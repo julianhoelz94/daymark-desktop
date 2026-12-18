@@ -178,6 +178,8 @@ async function openCenter(editor: Editor): Promise<void> {
 
 /** One status timer per window, independent of the currently displayed tab. */
 let timer: number | undefined;
+/** Pairing can change without a new repository revision. Only the latest read owns the badge. */
+let latest = 0;
 /** Refresh the active window without retaining a closed editor through a global listener. */
 function refocus(): void {
   document.getElementById("sync-state")?.dispatchEvent(new Event("sync-refresh"));
@@ -207,10 +209,11 @@ function ready(state: SyncState, earlier?: number): boolean {
  */
 async function update(editor: Editor, badge: HTMLButtonElement, earlier?: number): Promise<void> {
   if (!badge.isConnected) return;
+  const reading = ++latest;
   try {
     const state = await transfer<SyncState>("reconcile", { kind: "status" });
     const data = editor.drafts.data;
-    if (!badge.isConnected || data.repositoryId !== state.repositoryId) return;
+    if (reading !== latest || !badge.isConnected || data.repositoryId !== state.repositoryId) return;
     const label = state.revision < data.revision ? "syncPending" : delivery(state);
     badge.textContent = text(label);
     badge.dataset.state = label;
@@ -226,11 +229,18 @@ async function update(editor: Editor, badge: HTMLButtonElement, earlier?: number
       .filter(Boolean)
       .join(" · ");
     if (ready(state, earlier) && state.revision === data.revision) settled(editor);
+    // A disconnected window can be paired elsewhere. Its observation is never a settled upload.
+    const observed = state.provider === "webdav" ? state.revision : undefined;
     window.clearTimeout(timer);
-    if (state.provider)
-      timer = window.setTimeout(() => void update(editor, badge, state.revision), 4000);
+    timer = window.setTimeout(
+      () => void update(editor, badge, observed),
+      state.provider ? 4000 : 30_000,
+    );
   } catch {
+    if (reading !== latest || !badge.isConnected) return;
     badge.textContent = text("syncUnavailable");
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void update(editor, badge), 30_000);
   }
 }
 
@@ -241,6 +251,7 @@ async function update(editor: Editor, badge: HTMLButtonElement, earlier?: number
 export function mount(editor: Editor): void {
   window.clearTimeout(timer);
   window.removeEventListener("focus", refocus);
+  window.removeEventListener("daymark-sync-changed", refocus);
   const data = editor.drafts.data;
   if (!data.writable || data.schemaVersion !== 4) return;
   /** Open the same center from the file menu and the rail. */
@@ -259,5 +270,6 @@ export function mount(editor: Editor): void {
     void update(editor, badge);
   });
   window.addEventListener("focus", refocus);
+  window.addEventListener("daymark-sync-changed", refocus);
   void update(editor, badge);
 }

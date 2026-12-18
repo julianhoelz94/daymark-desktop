@@ -39,6 +39,8 @@ Selective removal of test data competes with new references to any removed recor
 
 ## Connection states
 
+Each window reads its local delivery record on focus and after hosted pairing, sign-out or a manual hosted exchange. While a connection is active, it rechecks every four seconds. Disconnected windows recheck every 30 seconds to pick up pairing changes made elsewhere. These reads use the local owner only. A WebDAV transfer requires two observations of the same revision with WebDAV already paired, outstanding work or no prior acknowledgement, and no known conflict or connection error. A completed exchange alone cannot confirm a newer edit. Only the verified queue state may show **Synced**.
+
 | Local evidence                                      | UI and recovery                                                                                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | No enabled provider                                 | Saved locally. Pair explicitly after comparing repository and history.                                                                |
