@@ -38,15 +38,13 @@ test("first launch and two reopens never require a service or create user data",
     if (run) await page.reload();
     await expect(page.getByRole("heading")).toHaveText("Choose a repository");
     await expect(page.locator("#mode")).toHaveText("Local only");
-    await expect(page.getByRole("status")).toHaveText("File actions are unavailable in this preview.");
+    await expect(page.getByRole("status")).toHaveText("Keep your meetings and tasks in one local file.");
     await expect(page.getByRole("button")).toHaveCount(3);
     await expect(page.locator("form,input,a,li,article,dialog")).toHaveCount(0);
     for (const name of labels) {
       const action = page.getByRole("button", { name, exact: true });
-      await expect(action).toBeDisabled();
+      await expect(action).toBeEnabled();
       await expect(action).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toHaveText(/is unavailable in this preview/);
       if (name !== labels[2]) await page.keyboard.press("Tab");
     }
     for (const name of [labels[1], labels[0]]) {
@@ -87,3 +85,50 @@ for (const directory of ["native", "native-long"]) {
     expect(attempts).toEqual([]);
   });
 }
+
+test("keyboard users can launch a calendar and retain an invalid German date for correction", async ({
+  page,
+}) => {
+  const attempts = await launch(page, "native");
+  await page.evaluate(() => {
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: async () => ({
+          repositoryId: "example",
+          fileName: "Example.daymark",
+          writable: true,
+          revision: 1,
+          schemaVersion: 2,
+          topicIds: ["topic"],
+          topics: [{ id: "topic", title: "Studio" }],
+          meetings: [],
+          points: [],
+          replies: [],
+          tasks: [],
+          links: [],
+          occurrences: [],
+        }),
+      },
+    });
+  });
+  await page.locator("#open").click();
+  await page.locator("#new-task").click();
+  await page.keyboard.insertText("Inspect studio");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#plan")).toBeFocused();
+  await page.keyboard.insertText("02.01.2032");
+  await page.keyboard.press("Tab");
+  const button = page.getByRole("button", { name: "Plan for · Open calendar" });
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#plan + button + input")).toHaveValue("2032-01-02");
+  await page.locator("#deadline").fill("31.02.2032");
+  await page.locator("#save-action").click();
+  await expect(page.getByRole("status")).toContainText("DD.MM.YYYY");
+  await expect(page.locator("#plan")).toHaveValue("02.01.2032");
+  await expect(page.locator("#deadline")).toHaveValue("31.02.2032");
+  await expect(page.locator("#task")).toHaveValue("Inspect studio");
+  await page.close();
+  expect(attempts).toEqual([]);
+});

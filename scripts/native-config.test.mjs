@@ -17,14 +17,16 @@ function checkLocal(candidate) {
   assert.equal(picker.url, "index.html");
   assert.equal(picker.create, false);
   assert.equal(picker.incognito, true);
+  assert.equal(picker.dragDropEnabled, false);
   assert.equal(picker.devtools, false);
   assert.deepEqual(candidate.app.security.capabilities, []);
   assert.equal(candidate.bundle.windows.webviewInstallMode.type, "offlineInstaller");
   const rules = candidate.app.security.csp.split(/;\s*/);
-  for (const key of ["default-src", "connect-src", "base-uri", "form-action", "frame-ancestors"])
+  for (const key of ["default-src", "base-uri", "form-action", "frame-ancestors"])
     assert(rules.includes(key + " 'none'"), key);
   for (const key of ["script-src", "style-src", "img-src", "font-src"])
     assert(rules.includes(key + " 'self'"), key);
+  assert(rules.includes("connect-src ipc: http://ipc.localhost"));
   assert.equal(rules.length, 9);
 }
 
@@ -35,6 +37,7 @@ test("network-based startup and weakened asset policy are rejected", () => {
   for (const change of [
     (c) => (c.build.frontendDist = remote),
     (c) => (c.build.devUrl = remote),
+    (c) => (c.app.security.csp = c.app.security.csp.replace("ipc:", remote)),
     (c) => (c.app.windows[0].url = remote),
     (c) => (c.app.security.csp += "; font-src " + remote),
     (c) => (c.bundle.windows.webviewInstallMode.type = "downloadBootstrapper"),

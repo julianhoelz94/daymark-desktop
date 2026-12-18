@@ -1,8 +1,11 @@
 /** @file Check the rendered picker inside a test-only native web view or an isolated browser. */
 (async () => {
   try {
+    while (document.querySelector("#picker")?.inert) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     const faces = await document.fonts.load('400 16px "DM Sans"');
-    const actions = document.querySelectorAll("button[aria-disabled=true]");
+    const actions = document.querySelectorAll("#picker button:enabled");
     const long = document.documentElement.lang === "en-XA";
     if (long) document.documentElement.style.fontSize = "200%";
     const first = actions[0].getBoundingClientRect();

@@ -1,8 +1,10 @@
-//! Offline desktop entry point. The picker has no file commands or remote services.
+//! Offline desktop entry point for window-bound local repository commands.
 #![cfg_attr(all(windows, not(feature = "smoke")), windows_subsystem = "windows")]
 
 use tauri::{WebviewWindowBuilder, webview::NewWindowResponse};
 
+mod controller;
+mod dialogs;
 mod navigation;
 #[cfg(feature = "smoke")]
 mod smoke;
@@ -42,7 +44,7 @@ fn main() {
         fail(include_str!("../locales/en/webview2.txt"));
     }
     const STARTUP: &str = include_str!("../locales/en/startup.txt");
-    if tauri::Builder::default()
+    if controller::install(tauri::Builder::default())
         .setup(|app| {
             // Tauri panics on an error returned by setup. Provide the recovery dialog first.
             if open_picker(app).is_err() {

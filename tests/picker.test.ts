@@ -1,7 +1,7 @@
-/** @file Check the native picker's labels, keyboard focus and unavailable actions without file access. */
+/** @file Check native focus and localized errors without opening files. */
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { mountPicker } from "../native-ui/picker";
 
 beforeEach(() => {
@@ -12,7 +12,7 @@ beforeEach(() => {
   document.body.replaceChildren(...page.body.children);
 });
 
-it("starts in local mode, explains unavailable actions and keeps them keyboard discoverable", async () => {
+it("starts in local mode with keyboard access to all three native operations", async () => {
   await import("../native-ui/index");
   expect(document.title).toBe("Daymark");
   expect(document.documentElement.lang).toBe("en");
@@ -21,40 +21,29 @@ it("starts in local mode, explains unavailable actions and keeps them keyboard d
   const buttons = Array.from(document.querySelectorAll("button"));
   expect(buttons.map((button) => button.id)).toEqual(["create", "open", "restore"]);
   const status = document.querySelector('[role="status"]')!;
-  expect(status.textContent).toBe("File actions are unavailable in this preview.");
+  expect(status.textContent).toBe("Keep your meetings and tasks in one local file.");
   for (const [index, button] of buttons.entries()) {
-    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
     expect(button.tabIndex).toBe(0);
     const name = document.getElementById(button.getAttribute("aria-labelledby")!)!;
     expect(name.textContent).toBe(["Create repository", "Open repository", "Restore backup"][index]);
     expect(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent).toBeTruthy();
     button.click();
-    expect(status.textContent).toBe(
-      ["Creating repositories", "Opening repositories", "Restoring backups"][index] +
-        " is unavailable in this preview.",
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe("Open Daymark Desktop to work with local files."),
     );
   }
 });
 
-it("renders translations as text and falls back per missing label or error", () => {
-  mountPicker("en-XA", {
-    "create-label": "<b>A longer action name</b>",
-    "create-error": "Creating a new file is unavailable.",
-  });
+it("renders long translations as text and falls back per missing key", () => {
+  mountPicker("en-XA", { "create-label": "<b>A longer action name than the original label</b>" });
   const label = document.getElementById("create-label")!;
   expect(document.documentElement.lang).toBe("en-XA");
-  expect(label.textContent).toBe("<b>A longer action name</b>");
+  expect(label.textContent).toBe("<b>A longer action name than the original label</b>");
   expect(label.children).toHaveLength(0);
   expect(label.lang).toBe("en-XA");
   expect(document.getElementById("restore-label")!.lang).toBe("en");
   expect(document.getElementById("restore-label")!.textContent).toBe("Restore backup");
-  const status = document.getElementById("status")!;
-  document.getElementById("create")!.click();
-  expect(status.textContent).toBe("Creating a new file is unavailable.");
-  expect(status.lang).toBe("en-XA");
-  document.getElementById("restore")!.click();
-  expect(status.textContent).toBe("Restoring backups is unavailable in this preview.");
-  expect(status.lang).toBe("en");
 });
 
 it("uses English for an unknown locale", () => {

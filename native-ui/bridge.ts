@@ -1,0 +1,70 @@
+/** @file Typed local desktop messages. Only the host chooses a repository path or window. */
+import type { Snapshot } from "../src/entities/commands";
+import { operations } from "./operations";
+
+/** Saved content plus the file metadata needed to enable safe actions. */
+export interface Workspace extends Snapshot {
+  topics: { id: string; title: string }[];
+  images?: { taskId: string; hash: string; size: number }[];
+  writable: boolean;
+  fileName: string;
+  schemaVersion: number;
+  canUpgrade?: boolean;
+  safetyBackup?: string;
+}
+
+/** Read-only, verified records and differences against the current file, when comparable. */
+export interface Preview {
+  snapshot: Workspace;
+  counts: Record<string, number>;
+  location: string;
+  time: number | null;
+  target?: string;
+  differences?: { table: string; added: number; removed: number; changed: number }[];
+}
+
+/** Receipt for a verified standalone backup. */
+export interface Backup {
+  revision: number;
+  time: number | null;
+  location: string;
+}
+
+/** No path, window label or storage handle is accepted in a request. */
+type Operation = (typeof operations)[number];
+/** Execute is the only operation with a command payload. */
+type Request = { kind: Exclude<Operation, "execute"> } | { kind: "execute"; command: object };
+/** A cancelled native dialog leaves the current view intact. */
+type Reply<K extends Operation> = K extends "execute"
+  ? Workspace
+  : K extends "preview"
+    ? Preview | null
+    : K extends "backup"
+      ? Backup | null
+      : K extends "close" | "cancelPreview" | "newWindow"
+        ? null
+        : Workspace | null;
+/** Tauri's private local transport, absent in a normal browser. */
+type Host = Window & {
+  __TAURI_INTERNALS__?: { invoke: (name: string, args: { request: Request }) => Promise<unknown> };
+};
+
+/**
+ * Invoke one host operation, allowing only compact error codes through to the UI.
+ * @param request - File operation or versioned command.
+ * @returns The verified host result, or null on cancellation.
+ */
+export async function send<R extends Request>(request: R): Promise<Reply<R["kind"]>> {
+  if (!operations.includes(request.kind)) throw new Error("invalid_request");
+  const host = (window as Host).__TAURI_INTERNALS__;
+  if (!host) {
+    if (request.kind === "current") return null as Reply<R["kind"]>;
+    throw new Error("host_unavailable");
+  }
+  try {
+    return (await host.invoke("daymark", { request })) as Reply<R["kind"]>;
+  } catch (reason) {
+    const safe = typeof reason === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(reason);
+    throw new Error(safe ? reason : "host_unavailable");
+  }
+}

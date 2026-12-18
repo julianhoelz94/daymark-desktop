@@ -13,6 +13,8 @@ smoke = []
 tauri-build = "=2.8.1"
 
 [dependencies]
+daymark-core = { path = "../native-core" }
+serde_json = "1"
 rfd = { version = "=0.18.0", default-features = false }
 tauri = { version = "=2.13.1", default-features = false, features = ["wry", "compression", "common-controls-v6"] }
 

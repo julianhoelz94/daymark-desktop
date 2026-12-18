@@ -1,0 +1,1 @@
+A previous save may have been interrupted. Try recovering the last committed version to a new file? Daymark will leave the original and its recovery files in place.

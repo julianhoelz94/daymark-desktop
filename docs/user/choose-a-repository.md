@@ -1,16 +1,16 @@
-# Check the repository picker
+# Choose a repository
 
-You can check the first Daymark window offline without an account. This preview cannot create, open or restore files yet.
+Open Daymark offline and choose where to keep your test work. Use only generated records during this trial.
 
 ## Steps
 
-1. On a test computer, open the [desktop build](../../CONTRIBUTING.md#build-the-desktop-picker).
-2. Look for **Local only** and **Choose a repository**.
-3. Press **Tab** to move from **Create repository** to **Open repository** and **Restore backup**. Use **Shift+Tab** to go back.
-4. Press **Enter** on any choice to hear or read why it is unavailable.
+1. On a disposable test computer, open the [desktop build](../../CONTRIBUTING.md#build-the-desktop-picker). Look for **Local only**.
+2. Use **Tab** and **Shift+Tab** to move between the choices. Press **Enter** to start.
+3. Choose **Create repository** for an [empty local file](create-repository.md), **Open repository** for an existing `.daymark` file or **Restore backup** to [inspect a saved version](restore-offline.md).
+4. Select a local file or cancel to stay on the picker.
 
 ## Result
 
-No file picker or login appears. Closing and reopening Daymark returns to the same empty screen. With larger text, scroll down for the later choices.
+An open repository shows its name, saved revision and topics. **New window** opens the same file. To work in another repository, choose **Close** in that new window and open a different file. **Refresh** loads saved changes from another window.
 
-If Windows reports a missing web view, ask your administrator to install the WebView2 Runtime from local media. To try the meeting workflow, use the separate [browser preview](plan-an-action.md).
+If Windows reports a missing web view, use the WebView2 Runtime from prepared offline media. If a file is missing, locate the original before continuing.

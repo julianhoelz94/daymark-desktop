@@ -4,7 +4,7 @@ import { mountPicker } from "../../native-ui/picker";
 mountPicker("en-XA", {
   mode: "Local files only",
   heading: "Choose a repository on this computer",
-  status: "Repository actions are unavailable in this desktop preview.",
+  status: "Keep your meeting notes and tasks together in one local file.",
   "create-label": "Create a new repository on this computer",
   "create-detail": "Start with a completely empty .daymark file stored on this computer.",
   "open-label": "Open an existing repository from a local file",

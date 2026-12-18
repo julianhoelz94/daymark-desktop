@@ -1,18 +1,16 @@
 # Move a repository to another computer
 
-Take your work with you in one closed `.daymark` file. This is the planned desktop workflow. The current browser preview cannot move repositories.
+Take generated work to a second test computer using a closed `.daymark` file. Both computers can stay offline.
 
 ## Steps
 
-1. Save your work and close all windows for this repository. Wait for Daymark to finish closing the file.
-2. Transfer the closed file to a local folder on the other computer. Keep the original until you verify the transfer. Leave it closed.
-3. Open the transferred file offline. If Daymark recognizes a copy, review the repository name, last change and pending edits before continuing with the moved file.
-4. Check a meeting, its linked task and an attachment. Use the transferred file for new work.
+1. Save your work, note the revision and close every window using this repository. Wait for the app to quit.
+2. Copy the closed file to a local folder on the other computer. Leave the first file closed. If there are journal files beside it, keep them together and [recover the interrupted save](create-repository.md) first.
+3. Choose **Open repository** on the second computer and select the transferred file.
+4. Check the revision, reply, linked action, planned day and deadline. Keep the original unchanged until you verify the transfer.
 
 ## Result
 
-Your work and links travel together. The new computer stays offline until you choose to connect it. You can keep working without an account.
+The moved file keeps its identity. Continue editing on one computer only. Two copies can diverge without warning. For a separate copy with a new identity, [restore a verified backup](restore-offline.md).
 
-## If opening fails
-
-Keep the original file and any files beside it together. If Daymark needs a newer reader, use a compatible version. For a damaged file, preview a verified backup before replacing anything.
+If Daymark refuses the file, preserve the original and any files beside it. Check the file format and application version before trying again.

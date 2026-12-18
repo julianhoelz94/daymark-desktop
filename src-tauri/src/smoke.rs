@@ -1,9 +1,21 @@
 //! Dedicated hosted-runner build. Communicate via inherited pipes, never a listening port.
 use std::io::{self, Write};
+use std::path::PathBuf;
 use tauri::{App, Manager, WebviewWindowBuilder, Wry, webview::PageLoadEvent};
 
 /// Builder for the single, local repository picker.
 type Picker<'a> = WebviewWindowBuilder<'a, Wry, App>;
+
+/// Substitute only the file dialog. No path supplied by the renderer is accepted.
+pub(crate) fn selection(kind: &str) -> Option<PathBuf> {
+    let path = match kind {
+        "create" | "open" => "primary.daymark",
+        "backup" | "preview" => "transfer.daymark-backup",
+        "copy" => "restored.daymark",
+        _ => return None,
+    };
+    Some(PathBuf::from(std::env::var_os("DAYMARK_SMOKE_PROFILE")?).join(path))
+}
 
 /// Report the WebView version, wait off the event loop and request a normal shutdown.
 fn wait_for_quit(app: tauri::AppHandle) {
