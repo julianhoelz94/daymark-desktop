@@ -28,7 +28,7 @@ The host requires a single bound window for either operation. Replacement additi
 
 ## Verification
 
-Run the following from the project root using the native toolchain.
+Run the following from the project root using the [native toolchain](native-quality.md).
 
 ~~~sh
 cargo test --locked --manifest-path native-core/Cargo.toml --test recovery --test recovery_faults --test recovery_crash

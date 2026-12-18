@@ -20,7 +20,7 @@ pub fn indirect(flag: bool) { choose!(flag); }
  * @returns {string} Path to the current host executable.
  * @throws If Cargo fails to produce the probe.
  */
-function build() {
+export function buildProbe() {
   const options = ["--locked", "--manifest-path", manifest];
   run(".", "cargo", ["fmt", "--manifest-path", manifest, "--check"]);
   run(".", "cargo", [
@@ -102,7 +102,7 @@ function examine(tool, root, file, specimen) {
  * @param {string} root - Fresh directory for the fixtures.
  */
 export function checkComplexity(root) {
-  const tool = build();
+  const tool = buildProbe();
   const probe = "tools/rust-quality/src/main.rs";
   const report = JSON.parse(run(".", tool, [probe]));
   verify(probe + ":1 file", report, 0, limits.file, false);
