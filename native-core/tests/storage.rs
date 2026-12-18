@@ -464,3 +464,18 @@ fn interrupted_set_with_damaged_journal_never_publishes() {
         assert_eq!(fs::read(&journal).unwrap(), bytes);
     }
 }
+
+/// Platform leases must exclude other owners without blocking SQLite on the same file.
+#[test]
+fn repository_lease_coexists_with_sqlite_locking() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("lease.daymark");
+    let mut owner = Owner::create(&path).unwrap();
+    insert_topic(owner.connection(true).unwrap(), "First");
+    assert_eq!(Owner::open(&path).err(), Some("locked"));
+    insert_topic(owner.connection(true).unwrap(), "Second");
+    drop(owner);
+    let mut reopened = Owner::open(&path).unwrap();
+    assert_eq!(topics(&mut reopened), 2);
+    assert_eq!(Owner::preview(&path).err(), Some("locked"));
+}

@@ -51,7 +51,7 @@ pub fn check_destination(path: &Path) -> Result<()> {
 #[cfg(windows)]
 type Lease = file_guard::FileGuard<Box<File>>;
 
-/// Unix flock locks follow the open file description, separately from SQLite's record locks.
+/// Unix leases remain attached to the original open file description.
 #[cfg(unix)]
 type Lease = File;
 
@@ -63,10 +63,44 @@ fn claim(file: File) -> Result<Lease> {
 }
 
 /// Wait-free, per-open-file lock released on drop or process termination.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn claim(file: File) -> Result<Lease> {
     file.try_lock().map_err(|_| "locked")?;
     Ok(file)
+}
+
+/// Darwin uses a common namespace for flock and SQLite's fcntl locks. Reserve one byte
+/// beyond the largest database instead. A read-only descriptor can only share a read lease.
+#[cfg(target_os = "macos")]
+fn claim(file: File) -> Result<Lease> {
+    use std::os::fd::AsRawFd;
+    let mut range = libc::flock {
+        l_start: 1_i64 << 60,
+        l_len: 1,
+        l_pid: 0,
+        l_type: if writable_descriptor(&file)? {
+            libc::F_WRLCK
+        } else {
+            libc::F_RDLCK
+        },
+        l_whence: libc::SEEK_SET as i16,
+    };
+    // SAFETY: the live descriptor owns the lease and Darwin reads the initialized
+    // flock synchronously. F_OFD_SETLK never retains the pointer or waits for another owner.
+    let result = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &mut range) };
+    if result != 0 {
+        return Err("locked");
+    }
+    Ok(file)
+}
+
+/// A read-only lease cannot become a writer if its permissions change after opening.
+#[cfg(target_os = "macos")]
+fn writable_descriptor(file: &File) -> Result<bool> {
+    use rustix::fs::{OFlags, fcntl_getfl};
+    fcntl_getfl(file)
+        .map(|flags| flags.contains(OFlags::RDWR))
+        .map_err(|_| "storage_error")
 }
 
 /// Compare device and inode without closing another descriptor on the SQLite file.
@@ -164,7 +198,15 @@ impl LockedFile {
         if !path.is_file() {
             return Err("invalid_path");
         }
-        let file = File::open(&path).map_err(|_| "storage_error")?;
+        #[cfg(target_os = "macos")]
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .or_else(|_| File::open(&path));
+        #[cfg(not(target_os = "macos"))]
+        let file = File::open(&path);
+        let file = file.map_err(|_| "storage_error")?;
         let locked = Self {
             path,
             lease: claim(file)?,
@@ -195,6 +237,10 @@ impl LockedFile {
 
     /// Confirm parent and file permissions are suitable for rollback journals.
     pub fn allows_write(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if !writable_descriptor(&self.lease).unwrap_or(false) {
+            return false;
+        }
         self.path.parent().is_some_and(can_create)
             && self
                 .path
@@ -248,7 +294,7 @@ impl LockedFile {
 }
 
 /// Release flock explicitly before closing, even while another thread is forking a child.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 impl Drop for LockedFile {
     fn drop(&mut self) {
         let _ = self.lease.unlock();

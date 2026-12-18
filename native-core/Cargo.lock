@@ -70,6 +70,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "base64",
  "file-guard",
+ "libc",
  "rusqlite",
  "rustix",
  "same-file",

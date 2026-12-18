@@ -4,11 +4,13 @@ Run **`npm run check:all`** from the project root. Exit 0 means the checks avail
 
 ## Start with a clean checkout
 
-1. Install Git, Node.js 24 and rustup. CI pins Node 24.17.0. Use GCC and G++ on Linux, MinGW-w64 with GCC, G++ and windres on Windows or the system Command Line Tools on macOS. Follow [desktop setup](../../CONTRIBUTING.md#build-the-desktop-picker) to select the Windows GNU host when applicable.
-2. Select Rust 1.100.1 in the shell. In Bash on Linux or macOS run `export RUSTUP_TOOLCHAIN=1.100.1`. In PowerShell use `$env:RUSTUP_TOOLCHAIN = "1.100.1-x86_64-pc-windows-gnu"`.
-3. Install the selected compiler with `rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools-preview`. On Windows replace the version with `1.100.1-x86_64-pc-windows-gnu`.
+1. Install Git, Node.js 24 and rustup. CI pins Node 24.17.0. Use GCC and G++ on Linux, Visual Studio Build Tools with Desktop development with C++ on Windows or the system Command Line Tools on macOS. The separate Windows [desktop launch check](../../CONTRIBUTING.md#build-the-desktop-picker) uses the GNU host.
+2. Select Rust 1.100.1 in the shell. In Bash on Linux or macOS run `export RUSTUP_TOOLCHAIN=1.100.1`. In PowerShell use `$env:RUSTUP_TOOLCHAIN = "1.100.1-x86_64-pc-windows-msvc"`.
+3. Install the selected compiler with `rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools-preview`. On Windows replace the version with `1.100.1-x86_64-pc-windows-msvc`.
 4. Run `npm ci --ignore-scripts` and `npx playwright install chromium webkit`. Ensure the browser system libraries are present. Windows uses installed Edge by default. Rust resolves the committed Cargo lockfiles on first build.
 5. Run `npm run check:all`. In PowerShell use `npm.cmd` and `npx.cmd` if script wrappers are blocked. No signing material, provider credentials or personal repository is needed.
+
+On Windows, the GNU distribution lacks the profiler runtime required by coverage. The separate native launch job still exercises GNU. On macOS, WebKit uses Option-Tab and Shift-Option-Tab for keyboard navigation across buttons with default keyboard settings.
 
 ## Find and fix a failure
 

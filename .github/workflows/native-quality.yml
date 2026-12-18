@@ -20,7 +20,7 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            toolchain: 1.100.1-x86_64-pc-windows-gnu
+            toolchain: 1.100.1-x86_64-pc-windows-msvc
           - os: macos-latest
             toolchain: "1.100.1"
     env:
@@ -38,7 +38,8 @@ jobs:
       - name: Install compiler components and locked build tools
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy,llvm-tools-preview
-          if [[ "$RUNNER_OS" == Windows ]]; then gcc --version && g++ --version && windres --version; fi
+          # Coverage needs the profiler runtime shipped in the Windows MSVC toolchain.
+          rustc -Vv
           npm ci --ignore-scripts
           npm run build -- --fixtures
       - name: Check boundaries, documentation, readability, tests and coverage
