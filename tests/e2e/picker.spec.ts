@@ -137,3 +137,29 @@ test("keyboard users can launch a calendar and retain an invalid German date for
   await page.close();
   expect(attempts).toEqual([]);
 });
+
+test("native zoom relabels the mounted picker without opening a second session", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.addInitScript({ path: "tests/support/native-flow-network.js" });
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: async () => {
+          performance.mark("startup-invoke");
+          return null;
+        },
+      },
+    });
+  });
+  const attempts = await launch(page, "native");
+  const translation = readFileSync("dist/native-long/picker.js", "utf8");
+  const check = readFileSync("tests/support/smoke-ready.js", "utf8");
+  await page.evaluate(translation + "\n;" + check);
+  expect(await page.title()).toBe("DAYMARK_READY");
+  await expect(page.locator("#picker button:enabled")).toHaveCount(6);
+  await expect(page.locator("#restore-label")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-XA");
+  await expect(page.locator("#create")).toBeFocused();
+  expect(await page.evaluate(() => performance.getEntriesByName("startup-invoke").length)).toBe(1);
+  expect(attempts).toEqual([]);
+});

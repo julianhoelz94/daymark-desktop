@@ -16,13 +16,25 @@ async function settled(page: Page): Promise<void> {
   await page.locator("main:not([inert])").waitFor({ state: "visible" });
 }
 
+/** A closed dialog can remain in the DOM until the browser delivers its close event.
+ * @param page - Active workspace.
+ * @param name - Accessible name of the review requested by this operation.
+ * @returns The only open health review in the workspace.
+ */
+async function review(page: Page, name: string) {
+  const active = page.locator("dialog.health[open]");
+  await expect(active).toHaveAccessibleName(name);
+  return active;
+}
+
 /** Follow a fresh unchecked decision with keyboard consent.
  * @param page - Reviewed dialog.
  */
 async function confirm(page: Page): Promise<void> {
-  await expect(page.locator("#health-confirm")).toBeDisabled();
-  await page.locator("#health-ack").check();
-  await page.locator("#health-confirm").click();
+  const active = page.locator("dialog.health[open]");
+  await expect(active.locator("#health-confirm")).toBeDisabled();
+  await active.locator("#health-ack").check();
+  await active.locator("#health-confirm").click();
   await settled(page);
 }
 
@@ -34,7 +46,8 @@ async function generate(page: Page): Promise<void> {
   for (let i = 0; i < 7; i++) await page.locator("#version").press("Enter");
   await expect(page.locator("#trial-preview")).toBeVisible();
   await page.locator("#health-current").click();
-  await expect(page.locator("dialog.health")).toContainText("Remote backups off");
+  const proposal = await review(page, "Add test data to this repository?");
+  await expect(proposal).toContainText("Remote backups off");
   await confirm(page);
   await expect(page.locator("#revision")).toHaveText("Revision 1");
   await page.locator("#close").click();
@@ -103,15 +116,15 @@ async function prune(page: Page): Promise<void> {
   await page.locator("#health-batches").click();
   await page.getByRole("button", { name: "Review full recovery" }).click();
   await settled(page);
-  await expect(page.locator("dialog.health")).toContainText(
-    "Revision 0 compared with current revision 3",
-  );
+  const full = await review(page, "Recover to a separate file");
+  await expect(full).toContainText("Revision 0 compared with current revision 3");
   await page.keyboard.press("Escape");
   await page.locator("#health-batches").click();
   await page.getByRole("button", { name: "Review selective removal" }).click();
   await settled(page);
-  await expect(page.locator("dialog.health")).toContainText("Keep ·");
-  await expect(page.locator("dialog.health")).toContainText("Remove ·");
+  const removal = await review(page, "Review generated records");
+  await expect(removal).toContainText("Keep ·");
+  await expect(removal).toContainText("Remove ·");
   await confirm(page);
   await expect(page.locator("#revision")).toHaveText("Revision 4");
   await expect(page.locator("#topics")).toContainText(independent);
@@ -134,7 +147,8 @@ async function recover(page: Page, host: ReturnType<typeof worker>, id: string):
   await page.locator("#health-revision").fill("3");
   await page.locator("#health-compare").click();
   await settled(page);
-  await expect(page.locator("dialog.health")).toContainText("meeting task");
+  const point = await review(page, "Recover to a separate file");
+  await expect(point).toContainText("meeting task");
   await confirm(page);
   await expect(page.locator("#status")).toContainText("Recovered revision 3");
   const restored = await page.context().newPage();
