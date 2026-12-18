@@ -144,7 +144,26 @@ function schedule(editor: Editor, root: HTMLElement, delay: number): void {
  */
 export function watch(editor: Editor, root: HTMLElement, local: Identity): void {
   window.clearTimeout(timers.get(editor));
-  if (local.active && local.ready && local.origin) schedule(editor, root, 1200);
+  if (
+    local.active &&
+    local.ready &&
+    local.origin &&
+    local.repository === editor.drafts.data.repositoryId
+  )
+    schedule(editor, root, 1200);
+}
+
+/** Recheck local authorization when opening a workspace or returning from a preview.
+ * @param editor - The original workspace, including its drafts.
+ * @param root - Its existing hosted settings command.
+ */
+export function resume(editor: Editor, root: HTMLElement): void {
+  window.clearTimeout(timers.get(editor));
+  void identity()
+    .then((local) => {
+      if (root.isConnected) watch(editor, root, local);
+    })
+    .catch(() => {});
 }
 
 /** Start the manual check and report only localized errors.

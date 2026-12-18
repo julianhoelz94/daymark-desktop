@@ -7,6 +7,7 @@ import { node } from "./week-controls";
 import {
   execute,
   identity,
+  resume,
   syncNow,
   watch,
   type Device,
@@ -209,9 +210,6 @@ export function mount(editor: Editor): void {
   root.id = "hosted-open";
   element("file-commands").append(root);
   if (!data.hasKeys) return;
-  void identity()
-    .then((local) => {
-      if (root.isConnected) watch(editor, root, local);
-    })
-    .catch(() => {});
+  root.addEventListener("sync-refresh", () => resume(editor, root));
+  resume(editor, root);
 }

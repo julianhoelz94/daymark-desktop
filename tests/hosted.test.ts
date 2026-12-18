@@ -1,10 +1,12 @@
 /** @file Exercise the hosted setup dialog and local-only scheduling guards. */
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { hostedAction, mount, openHosted } from "../native-ui/hosted";
 import { execute, synchronize, watch, type Identity } from "../native-ui/hosted-transfer";
 import type { Editor } from "../native-ui/editor";
 import { mount as mountStatus } from "../native-ui/reconcile";
+import { mountPicker } from "../native-ui/picker";
 
 const invoke = vi.fn();
 const refresh = vi.fn();
@@ -65,6 +67,7 @@ beforeEach(() => {
   } as unknown as Editor;
   invoke.mockImplementation((_: string, { request }) => {
     const action = request.command;
+    if (!action) return null;
     if (request.kind === "reconcile") {
       return {
         repositoryId: "paper",
@@ -92,10 +95,75 @@ beforeEach(() => {
   });
   vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
 });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+it.each([true, false])(
+  "resumes local checks after a long backup preview and rechecks hosted consent (active %s)",
+  async (active) => {
+    const page = new DOMParser().parseFromString(
+      readFileSync("native-ui/index.html", "utf8"),
+      "text/html",
+    );
+    document.body.replaceChildren(
+      ...Array.from(page.body.children, (node) => document.importNode(node, true)),
+    );
+    const snapshot = {
+      repositoryId: "paper",
+      fileName: "Paper.daymark",
+      revision: 7,
+      schemaVersion: 4,
+      topics: [],
+      topicIds: [],
+      meetings: [],
+      points: [],
+      replies: [],
+      tasks: [],
+      occurrences: [],
+      links: [],
+    };
+    Object.assign(local, { origin: site, active: true });
+    invoke.mockResolvedValueOnce({
+      ...snapshot,
+      writable: true,
+      protected: false,
+      tabsEnabled: true,
+      hasKeys: true,
+      workflows: {},
+    });
+    mountPicker();
+    await settle();
+    const badge = field("#sync-state");
+    expect(badge.textContent).toBe("Sync pending");
+    invoke.mockResolvedValueOnce({ snapshot, counts: {}, location: "test", time: null });
+    field("#preview").click();
+    await settle();
+    expect(badge.isConnected).toBe(false);
+    invoke.mockClear();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(invoke).not.toHaveBeenCalled();
+    local.active = active;
+    field("#cancel-preview").click();
+    await settle();
+    expect(field("#sync-state")).toBe(badge);
+    expect(badge.textContent).toBe(active ? "Sync pending" : "Saved locally");
+    /** Inspect service requests without depending on the order of local tab checks. */
+    const operations = () =>
+      invoke.mock.calls.map(([, { request }]) => [request.kind, request.command?.kind]);
+    expect(operations()).toContainEqual(["reconcile", "status"]);
+    expect(operations()).toContainEqual(["hosted", "status"]);
+    expect(operations()).not.toContainEqual(["hosted", "sync"]);
+    invoke.mockClear();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(operations().some(([kind]) => kind === "reconcile")).toBe(active);
+    expect(operations().some(([, kind]) => kind === "sync")).toBe(active);
+    field("#close").click();
+    await settle();
+  },
+);
 
 it("requires explicit consent and compares device identities before activating service", async () => {
   mount(editor);

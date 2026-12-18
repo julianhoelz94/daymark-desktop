@@ -215,6 +215,9 @@ export async function preview(home: () => void, current?: Editor): Promise<void>
       await send({ kind: "cancelPreview" });
       document.querySelector("main")!.replaceWith(previous);
       element(current ? "file-options" : "restore").focus();
+      // The old timers retire while detached. Resume only this workspace's existing controls.
+      for (const control of previous.querySelectorAll("#sync-state, #hosted-open"))
+        control.dispatchEvent(new Event("sync-refresh"));
     });
     element("save-copy").onclick = () => {
       if (current && hasDrafts(current)) confirm("copy", () => restore("copy"));
