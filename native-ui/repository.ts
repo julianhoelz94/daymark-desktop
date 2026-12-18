@@ -188,7 +188,7 @@ export async function preview(home: () => void, current?: Editor): Promise<void>
     click("cancel-preview", async () => {
       await send({ kind: "cancelPreview" });
       document.querySelector("main")!.replaceWith(previous);
-      element(current ? "preview" : "restore").focus();
+      element(current ? "file-options" : "restore").focus();
     });
     element("save-copy").onclick = () => {
       if (current && hasDrafts(current)) confirm("copy", () => restore("copy"));

@@ -1,9 +1,9 @@
-/** @file English resources for the device-local File → Backups panel. */
+/** @file English resources for the device-local Backups panel. */
 
 /** Public label keys for independent destinations, retention and recovery states. */
 export const scheduleLabels = {
   trialBatch: "Trial batches",
-  schedulesOpen: "File → Backups",
+  schedulesOpen: "Backups",
   scheduleTitle: "Backups",
   scheduleHelp:
     "Daily on change by default. Keep the repository open for automatic backups, or catch up on next open. A copy on the same disk cannot cover device loss.",

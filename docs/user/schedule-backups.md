@@ -4,7 +4,7 @@ Daymark checks an open repository daily and saves a verified copy when the last 
 
 ## Steps
 
-1. Save your changes. Choose **File → Backups** to see the local folder, last verified revision, next check, pending work and any error.
+1. Save your changes. In the app bar, open **•••** (**File options**) and choose **Backups** to see the local folder, last verified revision, next check, pending work and any error.
 2. Choose **Add destination** for a second local folder or removable drive. Choose **Back up now** to save an extra copy there. Manual versions stay out of automatic cleanup.
 3. Under **Schedule and retention**, set the interval in hours and the daily, weekly and monthly counts for this folder. Choose **Apply settings**. Reducing the counts can remove older automatic versions.
 4. Open **Verified versions** and choose **Pin** to protect an automatic copy. Use **Restore from file…** to [preview or recover a version](restore-offline.md).

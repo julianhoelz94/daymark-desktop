@@ -60,7 +60,7 @@
   cursor: text;
 }
 #meeting-view [data-write]:hover {
-  background: #f7f7fd;
+  background: #f4faff;
   border-radius: 0.26rem;
 }
 #meeting-view [data-write]:focus-visible {
@@ -78,19 +78,22 @@
   font-size: 0.81rem;
   font-weight: 600;
   color: var(--accent);
-  background: #f2f0ff;
+  background: #eaf5ff;
   border: 0;
 }
 #compose #compose-point {
-  background: var(--accent);
+  background: linear-gradient(#1478cd, #045aa9);
+  box-shadow:
+    inset 0 1px #ffffff44,
+    0 2px 5px #0f558c26;
   color: white;
 }
 #compose #compose-point:hover {
-  background: #3d329c;
+  background: #064b9e;
 }
 #compose button:hover,
 #agenda-list button:not(.symbol):hover {
-  background: #e2dcff;
+  background: #cfe9ff;
 }
 #compose button svg {
   width: 1rem;
@@ -127,7 +130,7 @@
 #meeting-view #decision {
   border-inline-start: 0.2rem solid #ce752e;
   padding: 0.6rem 1rem;
-  background: #fff6e8;
+  background: linear-gradient(100deg, #fff1d8, #fff9f0);
   border-radius: 0 0.55rem 0.55rem 0;
 }
 #meeting-view #decision h3 {
@@ -142,7 +145,7 @@
   content: "";
   width: 0.44rem;
   height: 0.44rem;
-  background: #7361dc;
+  background: #1283d5;
   position: absolute;
   inset: 0.34rem auto auto 0;
   border-radius: 100%;
@@ -151,7 +154,7 @@
   background: #dc863d;
 }
 #agenda-list .agenda-row > h3 {
-  color: #5649af;
+  color: #085ba6;
   padding-right: 4rem;
 }
 #agenda-list .agenda-row[data-waiting="true"] > h3 {
@@ -164,7 +167,7 @@
 }
 .agenda-answer {
   position: relative;
-  border-inline-start: 2px solid #b5acee;
+  border-inline-start: 2px solid #93c4ec;
   margin: 0.5rem 0 0.18rem;
   padding: 0 0.85rem;
 }
@@ -186,7 +189,7 @@
 }
 #agenda-list button[id^="compose-reply-"]:hover,
 #agenda-list button[id^="link-reply-"]:hover {
-  background: var(--lavender);
+  background: var(--ice);
 }
 #agenda-list button.symbol {
   position: absolute;
@@ -233,7 +236,7 @@
   padding: 0.16rem 2.2rem 0.16rem 0.6rem;
 }
 #meeting-view .composer textarea:focus {
-  background: #f9f8ff;
+  background: #f5fbff;
 }
 #meeting-view .composer small {
   color: var(--quiet);

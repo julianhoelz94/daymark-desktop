@@ -254,11 +254,11 @@ svg {
   font-weight: 600;
 }
 .workspace {
-  --line: #dfe1ed;
-  --ink: #23253e;
-  --lavender: #f0edff;
-  --quiet: #586079;
-  --accent: #5544be;
+  --line: #d9e4ed;
+  --ink: #142e47;
+  --ice: #e5f3ff;
+  --quiet: #50657b;
+  --accent: #075db3;
   min-height: 100%;
   display: flex;
   flex-direction: column;
@@ -296,7 +296,7 @@ svg {
   background: white;
   padding: 0.4rem 0.65rem;
   border-radius: 0.44rem;
-  border: 1px solid #cdd1e0;
+  border: 1px solid #c6d5e0;
 }
 .workspace button {
   cursor: pointer;
@@ -306,8 +306,8 @@ svg {
   font-weight: 600;
 }
 .workspace button:hover {
-  background: var(--lavender);
-  border-color: #ada1ec;
+  background: var(--ice);
+  border-color: #85bde7;
 }
 .workspace button.primary {
   color: white;
@@ -315,7 +315,7 @@ svg {
   border-color: var(--accent);
 }
 .workspace button.primary:hover {
-  background: #40319d;
+  background: #064f9d;
 }
 .workspace button.danger {
   color: #963a2d;
@@ -380,7 +380,8 @@ svg {
 .toolbar {
   padding: 0.34rem 0.85rem;
   color: #fff;
-  background: var(--ink);
+  background: linear-gradient(113deg, #0d263d 0%, #124770 46%, #0b2e4a 100%);
+  box-shadow: inset 0 1px #ffffff1a;
 }
 .toolbar .wordmark {
   min-width: 0;
@@ -402,7 +403,7 @@ svg {
 #tools button {
   background: transparent;
   border: 0;
-  color: #e6e7fa;
+  color: #e6f4ff;
   font-size: 0.81rem;
   padding: 0.42rem 0.5rem;
   display: inline-flex;
@@ -413,10 +414,10 @@ svg {
 }
 #tools button:hover,
 #tools [aria-expanded="true"] {
-  background: #494d6a;
+  background: #245077;
   color: white;
 }
-#tools :is(#close, #refresh) span {
+#tools :is(#close, #refresh, #new-window) span {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
@@ -427,12 +428,16 @@ svg {
   background: #a8374e;
 }
 #tools #week-open {
-  background: #5144b0;
+  background: linear-gradient(#1b86d5, #0861b0);
+  box-shadow:
+    inset 0 1px #ffffff66,
+    inset 0 0 0 1px #ffffff25,
+    0 2px 6px #001c374a;
   color: white;
   margin-right: 0.45rem;
 }
 #tools #week-open:hover {
-  background: #6958d7;
+  background: #1586d8;
 }
 #tools svg,
 .list-heading svg,
@@ -442,25 +447,61 @@ svg {
   height: 1.08rem;
   flex: none;
 }
-@container (width < 60em) {
-  #tools :is(#backup, #preview, #new-window) span {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
+
+#file-actions {
+  position: relative;
 }
-@container (width < 39em) {
+#file-options {
+  display: grid;
+  place-items: center;
+  color: #f1f8ff;
+  list-style: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.45rem;
+}
+#file-options::-webkit-details-marker {
+  display: none;
+}
+#file-options:hover,
+#file-actions[open] #file-options {
+  background: #ffffff24;
+}
+#file-commands {
+  position: absolute;
+  z-index: 6;
+  inset: calc(100% + 0.26rem) 0 auto auto;
+  width: min(14rem, 80vw);
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.32rem;
+  background: white;
+  box-shadow:
+    0 12px 32px #052d5426,
+    0 1px 5px #052d541c;
+  border-radius: 0.72rem;
+  border: 1px solid #d5e3ee;
+}
+#tools #file-commands button {
+  color: var(--ink);
+  gap: 0.68rem;
+}
+#tools #file-commands button:hover {
+  background: var(--ice);
+}
+#tools #file-commands svg {
+  color: var(--accent);
+}
+#file-commands :focus-visible {
+  outline-color: var(--accent);
+  outline-offset: -1px;
+}
+@container (width < 32em) {
   .toolbar .wordmark {
     flex-basis: 100%;
   }
-  #tools #schedules-open span {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+  #file-commands {
+    inset-inline-end: -1rem;
   }
 }
 .info {
@@ -468,7 +509,7 @@ svg {
   font-size: 0.78rem;
   color: var(--quiet);
   border-top: 1px solid var(--line);
-  background: #f8f9fd;
+  background: #f5f9fc;
   gap: 0.28rem 0.9rem;
   position: sticky;
   bottom: 0;
@@ -534,7 +575,7 @@ svg {
 }
 .workspace aside {
   padding: 1rem;
-  background: #f6f7fb;
+  background: linear-gradient(135deg, #f8fcff, #eff6fc 42%, #edf4f8);
   border-inline-end: 1px solid var(--line);
 }
 #topic-form,
@@ -571,8 +612,8 @@ svg {
   border-color: transparent;
 }
 .list button[aria-current] {
-  background: #e5e0ff;
-  color: #40319d;
+  background: #cde7ff;
+  color: #064f9d;
   font-weight: 650;
 }
 .workspace article {
@@ -613,7 +654,7 @@ svg {
   font-size: 0.9rem;
 }
 .workspace .schedule {
-  background: #f3f4fb;
+  background: #f0f7fd;
   border-radius: 0.65rem;
   margin: 1.2rem 0;
   padding: 1rem;
@@ -767,7 +808,7 @@ svg {
   font-size: 0.8rem;
   font-weight: 500;
   text-align: end;
-  color: #505573;
+  color: #456278;
   flex: none;
   max-width: 42%;
 }
@@ -812,7 +853,7 @@ svg {
 }
 .workspace .list button {
   font-size: 0.9rem;
-  color: #383c57;
+  color: #2a4359;
   border-radius: 0.35rem;
   padding: 0.46rem 0.6rem;
 }
@@ -820,8 +861,11 @@ svg {
   margin-top: 0.12rem;
 }
 .workspace .list [aria-current] {
-  color: #4436a0;
-  background: #e9e5ff;
+  color: #064e93;
+  background: linear-gradient(100deg, #e1f3ff, #d6ebff);
+  box-shadow:
+    inset 0 1px white,
+    0 2px 4px #2759850a;
 }
 .workspace #topic-settings {
   margin: 0;
@@ -863,7 +907,7 @@ svg {
   padding: 0.32rem;
 }
 .workspace button.symbol:hover {
-  background: var(--lavender);
+  background: var(--ice);
   color: var(--accent);
 }
 
@@ -886,7 +930,7 @@ svg {
   pointer-events: none;
 }
 .workspace :is(input, textarea)::placeholder {
-  color: #687087;
+  color: #647488;
   opacity: 1;
 }
 #topic-form:not([hidden]) {
@@ -902,4 +946,16 @@ svg {
 .workspace .list button.owned span {
   max-width: 100%;
   margin-left: auto;
+}
+
+.workspace aside :is(input:not([type="checkbox"]), select) {
+  box-shadow:
+    inset 0 1px 2px #12345108,
+    0 2px 4px #0e365008;
+}
+#tools #new-window {
+  margin-inline-end: 0.2rem;
+}
+.toolbar .wordmark svg {
+  filter: drop-shadow(0 1px 5px #ffb6555e);
 }

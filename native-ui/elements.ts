@@ -22,6 +22,7 @@ export function workspace(): HTMLElement {
     if (node.matches("#tools span")) node.parentElement!.title = node.textContent!;
   }
   previous.replaceWith(view);
+  fileOptions();
   return previous;
 }
 
@@ -90,4 +91,28 @@ export async function run(action: () => Promise<void>, line?: HTMLElement): Prom
  */
 export function click(id: string, action: () => Promise<void>): void {
   element(id).onclick = () => run(action);
+}
+
+/** Keep secondary file commands off the toolbar and restore focus after a dismissal. */
+function fileOptions(): void {
+  const area = element<HTMLDetailsElement>("file-actions");
+  const trigger = element("file-options");
+  const page = area.closest("main")!;
+  /** Return to the visible menu trigger before any modal operation. */
+  const close = () => {
+    area.open = false;
+    trigger.focus();
+  };
+  area.onkeydown = (event) => {
+    if (event.key === "Escape" && area.open) {
+      event.preventDefault();
+      close();
+    }
+  };
+  element("file-commands").addEventListener("click", close, true);
+  for (const name of ["pointerdown", "focusin"]) {
+    page.addEventListener(name, (event) => {
+      if (area.open && !area.contains(event.target as Node)) area.open = false;
+    });
+  }
 }

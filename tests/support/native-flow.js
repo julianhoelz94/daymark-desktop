@@ -202,6 +202,7 @@
     await enter();
     await links();
     operation = "backup";
+    await press("#file-options");
     await press("#backup");
     if (!/^Verified revision 10\b/.test(get("#status").textContent)) throw Error();
   }

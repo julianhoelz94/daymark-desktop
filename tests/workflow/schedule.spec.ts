@@ -36,6 +36,7 @@ async function save(page: Page, source: ReturnType<typeof fixture>) {
   await page.locator("#save-action").click();
   await expect(page.locator("#image-hash")).toHaveText(source.hash);
   await expect(page.locator("#revision")).toHaveText("Revision 5");
+  await page.locator("#file-options").click();
   await page.locator("#schedules-open").click();
   await expect(page.locator("#schedules")).toContainText("No verified backup yet");
   await page.locator("#schedules").getByRole("button", { name: "Add destination" }).click();
@@ -72,6 +73,7 @@ test("reopening catches up once and restores the saved revision and PNG on a cle
     const reopened = await page.context().newPage();
     await host.attach(reopened);
     await reopened.locator("#open").click();
+    await reopened.locator("#file-options").click();
     await reopened.locator("#schedules-open").click();
     const panel = reopened.locator("#schedules");
     await expect(panel.locator("section")).toHaveCount(2);
@@ -92,6 +94,7 @@ test("reopening catches up once and restores the saved revision and PNG on a cle
     await expect(restore.locator("#revision")).toHaveText("Revision 5");
     await restore.locator("#actions button").click();
     await expect(restore.locator("#image-hash")).toHaveText(source.hash);
+    await restore.locator("#file-options").click();
     await restore.locator("#schedules-open").click();
     await expect(restore.locator("#schedules section")).toHaveCount(1);
   } finally {

@@ -582,3 +582,22 @@ it("opens a copy only after explicit draft discard and a successful destination 
   expect(last().kind).toBe("copy");
   expect(element("file-name").dataset.id).toBe("independent");
 });
+
+it("keeps backup commands in a keyboard-dismissible file menu", async () => {
+  await launch(topic);
+  const menu = element<HTMLDetailsElement>("file-actions");
+  const trigger = element("file-options");
+  trigger.click();
+  expect(menu.open).toBe(true);
+  element("preview").focus();
+  element("preview").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(document.activeElement).toBe(trigger);
+  expect(menu.open).toBe(false);
+  trigger.click();
+  element("topic").focus();
+  expect(menu.open).toBe(false);
+  trigger.click();
+  await click("backup");
+  expect(menu.open).toBe(false);
+  expect(last().kind).toBe("backup");
+});

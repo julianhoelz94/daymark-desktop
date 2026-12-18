@@ -93,11 +93,6 @@
                 <path d="M4 5h16v16H4z M8 3v5m8-5v5M4 10h16M9 10v11m6-11v11" /></svg
               ><span data-label="showWeek"></span>
             </button>
-            <button id="schedules-open" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 19V5h7l2 3h9v11z M9 13h6m-3-3v6" /></svg
-              ><span data-label="schedulesOpen"></span>
-            </button>
             <button id="refresh">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M20 10a8.3 8.3 0 1 0-1.6 7M20 4v6h-6" /></svg
@@ -108,16 +103,30 @@
                 <path d="M9 9h12v12H9z M5 15H3V3h12v2 M12 12h6" /></svg
               ><span data-label="newWindow"></span>
             </button>
-            <button id="backup">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 16v4h16v-4M12 15V3m-5 5 5-5 5 5" /></svg
-              ><span data-label="backup"></span>
-            </button>
-            <button id="preview">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" /></svg
-              ><span data-label="preview"></span>
-            </button>
+            <details id="file-actions">
+              <summary id="file-options">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-width="3.5" d="M5 12h.2M12 12h.2M19 12h.2" /></svg
+                ><span class="sr-only" data-label="fileOptions"></span>
+              </summary>
+              <div id="file-commands">
+                <button id="schedules-open" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 19V5h7l2 3h9v11z M9 13h6m-3-3v6" /></svg
+                  ><span data-label="schedulesOpen"></span>
+                </button>
+                <button id="backup">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 16v4h16v-4M12 15V3m-5 5 5-5 5 5" /></svg
+                  ><span data-label="backup"></span>
+                </button>
+                <button id="preview">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" /></svg
+                  ><span data-label="preview"></span>
+                </button>
+              </div>
+            </details>
             <button id="close">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg
               ><span data-label="close"></span>

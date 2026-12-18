@@ -4,8 +4,8 @@ Inspect a backup without signing in. Save an independent copy to keep both versi
 
 ## Steps
 
-1. To make a backup, save your edits, choose **Back up** and select an unused local filename ending in `.daymark-backup`. Note the verified revision, time and location. You can transfer that one file to another computer.
-2. Choose **Restore backup** at startup or **Preview backup** in an open repository. Select the backup or a cleanly closed `.daymark` file. Check the repository, revision, counts and linked records. Plain files have no backup time.
+1. Save your edits. In the app bar, open **•••** (**File options**) and choose **Back up**. Select an unused local filename ending in `.daymark-backup`. Note the verified revision, time and location. You can transfer that one file to another computer.
+2. Choose **Restore backup** at startup or open **•••** and choose **Preview backup** in an open repository. Select the backup or a cleanly closed `.daymark` file. Check the repository, revision, counts and linked records. Plain files have no backup time.
 3. Choose **Cancel preview** to return without changing either file. To keep both versions, choose **Save independent copy** and select a new `.daymark` filename. Save any open drafts before switching files.
 4. To roll back instead, open the current repository and preview a backup of that same history. Check **Replacement target** and **Changes if replaced**. Close other windows using this file. **Replace open repository** asks for confirmation. Confirming replaces later edits and discards unsaved drafts. Daymark first saves a verified safety backup of committed work.
 5. For an older read-only file, choose **Upgrade with backup** when available.

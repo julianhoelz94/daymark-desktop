@@ -40,6 +40,7 @@ export const english = {
   "restore-label": "Restore backup",
   "restore-detail": "Review a saved copy before restoring.",
   newWindow: "New window",
+  fileOptions: "File options",
   planDrag: "Drag {day}",
   planMonday: "Move to Monday {day}",
   planUndo: "Undo move",

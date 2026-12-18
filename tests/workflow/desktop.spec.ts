@@ -45,6 +45,22 @@ async function rename(page: Page, name: string): Promise<void> {
   await expect(page.locator("#meeting-name")).toHaveText(name);
 }
 
+/**
+ * Check that the file menu hides backup controls and restores focus on Escape.
+ * @param page - Writable repository with all three backup commands available.
+ */
+async function checkFileOptions(page: Page): Promise<void> {
+  const options = page.locator("#file-options");
+  const items = [page.locator("#backup"), page.locator("#preview"), page.locator("#schedules-open")];
+  await expect(options).toHaveAttribute("title", "File options");
+  for (const item of items) await expect(item).toBeHidden();
+  await options.click();
+  for (const item of items) await expect(item).toBeVisible();
+  await page.locator("#preview").press("Escape");
+  for (const item of items) await expect(item).toBeHidden();
+  await expect(options).toBeFocused();
+}
+
 /** Saved identities for checking both directions after a process restart. */
 interface Keys {
   meeting: string;
@@ -131,6 +147,7 @@ async function capture(page: Page): Promise<Keys> {
   await expect(page.locator("#planned-days")).toHaveText("30.03.2026");
   await page.locator("#source-reply").click();
   await rename(page, title + " II");
+  await page.locator("#file-options").click();
   await page.locator("#backup").click();
   await expect(page.locator("#status")).toContainText("Verified revision 9");
   return { meeting, reply: saved, task, repository, hash };
@@ -172,6 +189,7 @@ test("recover a committed action after abrupt worker exit and restore a verified
     await host.attach(next);
     await next.locator("#open").click();
     expect(await key(next, "#file-name")).toBe(ids.repository);
+    await checkFileOptions(next);
     await verify(next, ids);
     await next.screenshot({ path: info.outputPath("action.png"), fullPage: true });
     await next.locator("#close").click();
@@ -209,6 +227,7 @@ test("a second window keeps its independent edit through a live update, preview 
     await expect(second.locator("#revision")).toHaveText("Revision 10");
     await expect(second.locator("#meeting-name")).toHaveText(title + " III");
     await expect(second.locator("#task")).toHaveValue(action + " II");
+    await second.locator("#file-options").click();
     await second.locator("#preview").click();
     await expect(second.locator("#review")).toBeVisible();
     await second.locator("#cancel-preview").click();

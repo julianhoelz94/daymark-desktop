@@ -74,8 +74,8 @@ async function secondTopic(page: Page, id: string) {
   await settings.locator("summary").click();
   await page.locator("#topic-up").click();
   await expect(page.locator("#topic-up")).toBeDisabled();
-  await page.locator("#topic-color").fill("#7057af");
-  await expect(page.locator("#topic-color")).toHaveValue("#7057af");
+  await page.locator("#topic-color").fill("#1771c8");
+  await expect(page.locator("#topic-color")).toHaveValue("#1771c8");
   await page.locator("#topic-name").fill(alternate + " revised");
   await page.locator("#topic-save").click();
   await expect(page.locator("#topics")).toContainText(alternate + " revised");
@@ -97,7 +97,7 @@ async function combined(page: Page, id: string) {
   await expect(tasks).toHaveCount(2);
   await expect(page.locator("#meetings .owned")).toHaveCount(2);
   await expect(tasks.locator("span")).toHaveText([source, alternate + " revised"]);
-  await expect(tasks.last()).toHaveCSS("border-inline-start-color", "rgb(112, 87, 175)");
+  await expect(tasks.last()).toHaveCSS("border-inline-start-color", "rgb(23, 113, 200)");
   await expect(tasks.first()).toHaveAttribute("data-id", id);
 }
 
