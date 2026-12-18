@@ -29,6 +29,8 @@ Run `npm run preview` after setup. A disposable browser session starts with an e
 
 ## Reproduce a failure
 
+For changes to [meeting and planning commands](docs/technical/commands.md), run `npx vitest run tests/commands.test.ts tests/command-validation.test.ts tests/command-examples.test.ts`. Reuse the cases in `tests/support/command-cases.ts` for each new adapter.
+
 Run `npm test` for coverage or `npm run e2e` for the offline UI. Copy the reported number into `DAYMARK_SEED` to reproduce a generated case. For example, in PowerShell, run `$env:DAYMARK_SEED = "42"` before the command. Clear the override after debugging. The next run chooses a fresh random seed.
 
 The release process, coverage thresholds and future native checks are in the [testing plan](docs/plans/daymark-testing.md). For privacy, share only synthetic reproductions. Never submit vault contents, adapted real examples, database files, browser profiles, secrets or screenshots of private data.

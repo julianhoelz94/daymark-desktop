@@ -1,5 +1,7 @@
 # How one action is saved
 
+Start with the [version 1 command contract](commands.md) for new client and adapter work. It defines meeting capture, reading, date moves, retries and conflict handling. The workflow below describes the earlier browser preview.
+
 The current prototype proves offline behavior at the command boundary. The browser has no database credentials or path input. A test host supplies the transport. The [desktop plan](../plans/daymark-desktop.md) describes the intended Tauri and Rust implementation.
 
 1. [The window](../../src/ui/window.ts) reads the form, sends a command and renders the committed result as text. It retains unsaved input when a write fails.

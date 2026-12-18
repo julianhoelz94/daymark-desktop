@@ -12,8 +12,8 @@ Keep the deadline while moving the day you plan to work.
 
 ## Result
 
-The planned day changes. The due date and reply stay the same.
+The planned day changes. The due date and reply stay the same. The saved card shows the due date as **DD.MM.YYYY**.
 
 ## If saving fails
 
-Check for blank fields or missing dates and try again. Your draft stays in the form.
+The preview needs a reply, one planned day and a due date. Fill in any missing fields and try again. Your draft stays in the form.
