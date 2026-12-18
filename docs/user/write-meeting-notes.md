@@ -8,11 +8,11 @@ Daymark saves your writing after a short pause. A count shows how many questions
 2. Type a question and press Enter. Type an answer underneath it. Shift+Enter adds a line. Enter saves the reply and leaves space for another answer to the same question.
 3. Type a second answer and press Enter. On the empty reply line, press the down arrow. Type another question and press Enter. Leave it unanswered.
 4. Press Ctrl+2 (⌘2 on Mac) for **Note**. Type your note and press Enter to save immediately and move to **Decision**. Type your decision and press Enter to return to **Add point**.
-5. To turn an answer into a task, choose **Create action** beside that reply. [Plan the action](meeting-action.md).
+5. To turn an answer into a task, hover over that reply or use Tab to reveal **Create action**. Choose the checkmark and [plan the action](meeting-action.md).
 
 ## Result
 
-Reopen the meeting. Both replies appear under the first question. The second still says **Awaiting reply**. Notes and decisions stay separate.
+Reopen the meeting. Both replies appear under the first question, with the task linked directly beneath its source. **Discussion** shows **1 unanswered**. Choose **Write a reply…** to answer the second question.
 
 ## Keyboard reference
 

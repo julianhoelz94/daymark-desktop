@@ -3,6 +3,10 @@
 /** Meeting labels and instructions. Only independent user content is persisted. */
 export const agendaLabels = {
   dismissAction: "Back to notes",
+  meetingDocument: "Meeting notes",
+  meetingNotes: "Notes",
+  discussion: "Discussion",
+  unanswered: "{number} unanswered",
   noteTools: "Write in this meeting",
   pointPrompt: "What do you want to discuss?",
   notePrompt: "Write your notes…",

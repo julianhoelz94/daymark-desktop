@@ -58,6 +58,7 @@ async function capture(page: Page) {
  * @param id - Stable identifier of the task being discussed.
  */
 async function secondTopic(page: Page, id: string) {
+  if (await page.locator("#topic").isHidden()) await page.locator("#topic-new").click();
   await page.locator("#topic").fill(alternate);
   await page.locator("#topic").press("Enter");
   await page.locator("#meeting").fill("Briefing " + seed);
@@ -95,6 +96,9 @@ async function combined(page: Page, id: string) {
   await page.locator("#topics").selectOption("*");
   const tasks = page.locator("#actions .owned");
   await expect(tasks).toHaveCount(2);
+  if (await tasks.first().isHidden()) await page.locator("#tasks-open").click();
+  await expect(tasks.first()).toBeVisible();
+  await expect(tasks.last()).toBeVisible();
   await expect(page.locator("#meetings .owned")).toHaveCount(2);
   await expect(tasks.locator("span")).toHaveText([source, alternate + " revised"]);
   await expect(tasks.last()).toHaveCSS("border-inline-start-color", "rgb(23, 113, 200)");
@@ -109,6 +113,7 @@ async function combined(page: Page, id: string) {
  */
 async function compare(left: Page, right: Page, record: Awaited<ReturnType<typeof capture>>) {
   await right.locator("#topics").selectOption(record.first);
+  if (await right.locator("#actions button").isHidden()) await right.locator("#tasks-open").click();
   await right.locator("#actions button").click();
   await right.locator("#week-show").click();
   await expect(right.locator('.week-card[data-day="2032-01-05"]')).toContainText(task);

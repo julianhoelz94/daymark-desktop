@@ -154,12 +154,22 @@ async function capture(page: Page): Promise<Keys> {
 }
 
 /**
+ * Reveal and select the single saved task in the sidebar.
+ * @param page - Workspace with one committed task.
+ */
+async function selectTask(page: Page): Promise<void> {
+  const task = page.locator("#actions button");
+  if (await task.isHidden()) await page.locator("#tasks-open").click();
+  await task.click();
+}
+
+/**
  * Compare independent expected dates, identities and text after each handoff.
  * @param page - Original or restored workspace.
  * @param ids - Identities before the process stopped.
  */
 async function verify(page: Page, ids: Keys) {
-  await page.locator("#actions button").click();
+  await selectTask(page);
   await expect(page.locator("#action-name")).toHaveText(action);
   await expect(page.locator("#image-hash")).toHaveText(ids.hash);
   await expect(page.locator("#planned-days")).toHaveText("30.03.2026");
@@ -296,7 +306,7 @@ test("detach a draft, move its action, return, then recover after abrupt stop", 
       ]),
     ).toEqual([3, 8, 25]);
     await page.bringToFront();
-    await page.locator("#actions button").click();
+    await selectTask(page);
     await page.locator("#move-to").fill("31.03.2026");
     await page.locator("#move").click();
     await expect(page.locator("#planned-days")).toHaveText("31.03.2026");
@@ -327,7 +337,7 @@ test("detach a draft, move its action, return, then recover after abrupt stop", 
     await restarted.locator("#meeting-note").press("Enter");
     await expect(restarted.locator("#note-body")).toHaveText(pending);
     await expect(restarted.locator("#revision")).toHaveText("Revision 11");
-    await restarted.locator("#actions button").click();
+    await selectTask(restarted);
     await expect(restarted.locator("#planned-days")).toHaveText("31.03.2026");
     await restarted.locator("#close").click();
     await expect(restarted.locator("#picker")).toBeVisible();

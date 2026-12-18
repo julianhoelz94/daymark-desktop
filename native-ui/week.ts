@@ -1,11 +1,12 @@
 /** @file A Monday-first planning board for one topic or the combined view. */
 import type { Editor } from "./editor";
 import { isoDay } from "./date-field";
-import { element, run } from "./elements";
+import { element } from "./elements";
 import { calendarDay, text } from "./labels";
-import { button, dateForm, inputValue, node, priorities, statuses } from "./week-controls";
+import { button, node, priorities, save, statuses } from "./week-controls";
+import { header, offerTask, tint } from "./week-header";
 import { offset, project, today, type Card, type WeekItem } from "./week-days";
-import { drag, cardEditor, undo } from "./week-drag";
+import { drag, cardEditor } from "./week-drag";
 import { glyph, icon } from "./symbol";
 import { links } from "./week-edit";
 
@@ -20,6 +21,7 @@ export interface CalendarState {
 }
 
 const weekdays = ["weekMon", "weekTue", "weekWed", "weekThu", "weekFri", "weekSat", "weekSun"] as const;
+const calendar = "M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2";
 
 /**
  * Open the exact occurrence without inferring identity from title, topic or day.
@@ -48,14 +50,20 @@ function tile(editor: Editor, card: Card): HTMLElement {
   item.dataset.role = card.planned ? (card.due ? "both" : "plan") : "due";
   const owner = node("small", topic.title, "week-topic");
   owner.dataset.topic = topic.id;
-  if (topic.color && /^#[a-f0-9]{6}$/i.test(topic.color)) item.style.setProperty("--topic", topic.color);
+  tint(item, topic);
   const title = button(task.title, () => open(editor, card));
   title.className = "week-title";
   title.setAttribute("aria-label", text("weekEdit", { title: task.title }));
   const roles = node("div", "", "week-roles");
-  if (card.planned) roles.append(node("span", text("planned")));
-  if (card.due) roles.append(node("span", text("weekDue"), "week-due"));
-  item.append(owner, title, roles);
+  if (card.planned) roles.append(node("span", text("planned"), card.due ? "week-plan" : "sr-only"));
+  if (card.due) {
+    const due = node("span", text("weekDue"), "week-due");
+    due.prepend(glyph("M5 21V4m0 1q4-3 8 0t7 0v9q-3 2-7 0t-8 0"));
+    roles.append(due);
+  }
+  const meta = node("div", "", "week-meta");
+  meta.append(owner, roles);
+  item.append(meta, title);
   if (card.due)
     item.append(
       node(
@@ -63,14 +71,32 @@ function tile(editor: Editor, card: Card): HTMLElement {
         occurrence.planned.length
           ? text("weekAlso", { days: occurrence.planned.map(calendarDay).join(", ") })
           : text("unscheduled"),
+        "week-plans",
       ),
     );
-  const flags = [text(statuses[occurrence.status ?? task.status])];
+  appendStatus(item, card);
+  return item;
+}
+
+/**
+ * Distinguish series, flags and completion while keeping default status unobtrusive.
+ * @param item - Card for one occurrence.
+ * @param card - Task metadata and the occurrence status.
+ */
+function appendStatus(item: HTMLElement, { task, occurrence }: Card): void {
+  const state = occurrence.status ?? task.status;
+  item.dataset.status = state;
+  const flags = [text(statuses[state])];
   if (task.priority && priorities[task.priority]) flags.push(text(priorities[task.priority]));
   if (task.focus) flags.push(text("weekFocused"));
   if (occurrence.originalKey) flags.push(text("weekRepeat", { key: occurrence.originalKey }));
-  roles.append(node("small", flags.join(" · "), "week-flags"));
-  return item;
+  item.append(
+    node(
+      "small",
+      flags.join(" · "),
+      state === "todo" && flags.length === 1 ? "week-flags sr-only" : "week-flags",
+    ),
+  );
 }
 
 /**
@@ -81,25 +107,32 @@ function tile(editor: Editor, card: Card): HTMLElement {
  */
 function actions(editor: Editor, card: Card, item: HTMLElement): void {
   const kind = text(card.planned ? "weekMove" : "weekPlan");
-  const pick = button(kind, () => {
+  const pick = button("", () => {
     editor.calendar.occurrence = card.occurrence.id;
     editor.calendar.card = card.day;
     editor.paint("week-card-date");
   });
   pick.className = "week-pick";
-  pick.prepend(glyph("M3 9h15m-4-4 4 4-4 4m7 3H6m4-4-4 4 4 4"));
+  pick.title = kind;
+  pick.append(glyph(calendar), node("span", kind, card.planned ? "sr-only" : ""));
   pick.setAttribute(
     "aria-label",
     text("weekPick", { action: kind, title: card.task.title, day: calendarDay(card.day) }),
   );
   const bar = node("div", "", "week-card-controls");
   item.append(bar);
-  bar.append(pick);
+  bar.append(completion(editor, card), pick);
   const details = node("details");
   const summary = node("summary", text("weekOpenActions"));
   icon(summary, "M5 12h.2M12 12h.2M19 12h.2");
   details.append(summary);
   links(editor, card.task.id, details);
+  const related = details.querySelector("button");
+  if (related) {
+    const jump = button(related.textContent!, () => related.click());
+    icon(jump, "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4");
+    bar.insertBefore(jump, pick);
+  }
   for (const [name, id] of [
     ["deadline", "week-due"],
     ["weekStatus", "week-status"],
@@ -121,66 +154,25 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
 }
 
 /**
- * Change the visible week, leaving saved assignments untouched.
- * @param editor - Active workspace.
- * @param day - ISO target.
+ * Change only the selected occurrence's completion status and return focus to its card.
+ * @param editor - Current tab.
+ * @param card - Matching instance and visible day.
+ * @returns One named toggle with keyboard support.
  */
-function go(editor: Editor, day: string): void {
-  editor.calendar.anchor = day;
-  editor.calendar.card = undefined;
-  editor.paint();
-}
-
-/**
- * Navigate with buttons, typed dates or the operating system calendar.
- * @param editor - Active workspace.
- * @param first - Monday of the current week.
- * @param last - Last visible date.
- * @returns Toolbar for filters and undo.
- */
-function header(editor: Editor, first: string, last: string): HTMLElement {
-  const host = element("week");
-  const row = node("div", "", "week-tools");
-  const heading = node("h2", calendarDay(first) + " – " + calendarDay(last));
-  heading.id = "week-heading";
-  heading.tabIndex = -1;
-  const back = button(text("weekBack"), () => editor.chooseTopic(editor.topic), "week-back");
-  const previous = offset(first, -7);
-  const next = offset(first, 7);
-  const prev = button(text("weekPrev"), () => go(editor, previous), "week-previous");
-  const forward = button(text("weekNext"), () => go(editor, next), "week-next");
-  prev.disabled = !previous;
-  forward.disabled = !next;
-  icon(prev, "M15 5l-7 7 7 7");
-  icon(forward, "M9 5l7 7-7 7");
-  const steps = node("div", "", "week-steps");
-  steps.append(
-    prev,
-    button(text("weekToday"), () => go(editor, today()), "week-today"),
-    forward,
+function completion(editor: Editor, card: Card): HTMLButtonElement {
+  const { occurrence, task } = card;
+  const done = (occurrence.status ?? task.status) === "completed";
+  const id = "week-complete-" + occurrence.id + "-" + card.day;
+  const label = text(done ? "weekReopen" : "weekMarkDone", { title: task.title });
+  const toggle = button(
+    label,
+    () => save(editor, occurrence, "status", done ? "todo" : "completed", id),
+    id,
   );
-  row.append(heading, steps);
-  const tools = node("div", "", "week-subhead");
-  host.append(row, tools);
-  const jump = dateForm(row, "week-jump", "weekJump", "weekGo", calendarDay(editor.calendar.anchor));
-  jump.querySelector("label")!.className = "sr-only";
-  jump.onsubmit = (event) => {
-    event.preventDefault();
-    return run(async () => go(editor, isoDay(inputValue("week-jump"))));
-  };
-  const label = node("label", "", "week-filter");
-  const check = node("input");
-  check.id = "week-workdays";
-  check.type = "checkbox";
-  check.checked = editor.calendar.workdays;
-  check.onchange = () => {
-    editor.calendar.workdays = check.checked;
-    editor.paint("week-workdays");
-  };
-  label.append(check, text("weekWorkdays"));
-  row.append(label, back);
-  undo(editor, tools);
-  return tools;
+  toggle.className = "week-complete";
+  toggle.setAttribute("aria-pressed", String(done));
+  icon(toggle, done ? "M5 12l5 5 9-10" : "M5 5h14v14H5z");
+  return toggle;
 }
 
 /**
@@ -189,16 +181,70 @@ function header(editor: Editor, first: string, last: string): HTMLElement {
  * @param items - Unscheduled instances matching the topic filter.
  */
 function unscheduled(editor: Editor, items: WeekItem[]): void {
+  const area = node("div", "", "week-loose");
   const details = node("details", "", "week-unassigned");
+  details.open = true;
   details.append(node("summary", text("weekUnscheduled", { count: items.length })));
+  const list = node("div", "", "week-stack");
   for (const item of items) {
-    const control = button(item.task.title + " · " + item.topic.title, () =>
+    const control = button("", () =>
       open(editor, item, editor.drafts.data.writable ? "week-add" : undefined),
     );
     control.dataset.occurrence = item.occurrence.id;
-    details.append(control);
+    tint(control, item.topic);
+    control.append(
+      node("span", item.topic.title, "week-topic"),
+      node("span", item.task.title, "week-loose-title"),
+      glyph(calendar),
+    );
+    list.append(control);
   }
-  element("week").append(details);
+  details.append(list);
+  area.append(details);
+  offerTask(editor, area);
+  element("week").append(area);
+}
+
+/**
+ * Build a date selector tied to the same calendar anchor as the sidebar.
+ * @param editor - Current calendar editor.
+ * @param iso - Date of the column.
+ * @param index - Day index starting at zero for Monday.
+ * @returns Named day column with its optional new task control.
+ */
+function dayColumn(editor: Editor, iso: string, index: number): HTMLElement {
+  const column = node("section", "", "week-column");
+  column.dataset.day = iso;
+  const dayHead = node("div", "", "week-dayhead");
+  const label = node("h3");
+  const weekday = text(weekdays[index]);
+  const short = node("span", weekday.slice(0, 3), "week-dayname");
+  short.setAttribute("aria-hidden", "true");
+  const date = node("time", calendarDay(iso), "sr-only");
+  date.dateTime = iso;
+  const number = node("span", String(Number(iso.slice(-2))), "week-numeral");
+  number.setAttribute("aria-hidden", "true");
+  const key = "week-select-" + iso;
+  const pick = button(
+    "",
+    () => {
+      editor.calendar.anchor = iso;
+      editor.calendar.card = undefined;
+      editor.paint(key);
+    },
+    key,
+  );
+  pick.className = "week-select";
+  pick.title = calendarDay(iso);
+  pick.setAttribute("aria-pressed", String(iso === editor.calendar.anchor));
+  pick.append(short, number, node("span", weekday + " ", "sr-only"), date);
+  label.append(pick);
+  dayHead.append(label);
+  offerTask(editor, dayHead, iso);
+  column.append(dayHead);
+  if (iso === today()) column.setAttribute("aria-current", "date");
+  if (iso === editor.calendar.anchor) column.classList.add("week-selected");
+  return column;
 }
 
 /**
@@ -215,18 +261,7 @@ function columns(
   controls: ReturnType<typeof drag>,
 ): void {
   for (const [index, day] of board.days.entries()) {
-    const column = node("section", "", "week-column");
-    column.dataset.day = day.iso;
-    const label = node("h3", text(weekdays[index]));
-    const date = node("time", calendarDay(day.iso), "sr-only");
-    date.dateTime = day.iso;
-    const number = node("span", day.iso.slice(-2));
-    number.setAttribute("aria-hidden", "true");
-    label.title = calendarDay(day.iso);
-    label.prepend(number);
-    label.append(date);
-    column.append(label);
-    if (day.iso === today()) column.setAttribute("aria-current", "date");
+    const column = dayColumn(editor, day.iso, index);
     if (editor.drafts.data.writable) controls.drop(column, day.iso);
     for (const card of day.cards) {
       const item = tile(editor, card);
@@ -272,7 +307,7 @@ export function week(editor: Editor): string {
   grid.tabIndex = 0;
   grid.setAttribute("role", "region");
   grid.setAttribute("aria-labelledby", "week-heading");
-  tools.prepend(summary);
+  tools.insertBefore(summary, tools.children[1]);
   host.append(panel, grid);
   const pager = node("div", "", "week-scroll");
   const earlier = button(

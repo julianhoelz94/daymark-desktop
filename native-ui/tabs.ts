@@ -76,6 +76,70 @@ function command(
   return node;
 }
 
+/**
+ * Keep the selected week's dates short and independent of the system time zone.
+ * @param tab - Calendar tab or ordinary document.
+ * @returns Visible range, or no override for an unbound week or other views.
+ */
+function weekRange(tab: TabView): string {
+  if (tab.view !== "week") return "";
+  const first = new Date(tab.calendar.anchor + "T12:00:00Z");
+  if (!Number.isFinite(first.getTime())) return "";
+  first.setUTCDate(first.getUTCDate() + 1 - (first.getUTCDay() || 7));
+  const last = new Date(first);
+  last.setUTCDate(first.getUTCDate() + (tab.calendar.workdays ? 4 : 6));
+  if (last.getUTCFullYear() > 9999) last.setUTCFullYear(9999, 11, 31);
+  const language = document.documentElement.lang;
+  const locale = language && language !== "en" ? language : "en-GB";
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).formatRange(first, last);
+}
+
+/**
+ * Draw just the outline. The sloped edges retain their proportions as the title width changes.
+ * @param item - One measured tab containing a native title button and optional close button.
+ */
+function outline(item: Element): void {
+  if (!item.clientWidth || !item.clientHeight) return;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const scale = Math.max(1, item.clientHeight / 32);
+  const w = item.clientWidth / scale;
+  const h = item.clientHeight / scale;
+  const inset = Math.min(21, Math.round(w * 0.19));
+  const start = inset + 5;
+  const top = `${inset - 2} 6 Q${inset} 1.5 ${start} 1.5 H${w - start} Q${w - inset} 1.5 ${w - inset + 2} 6`;
+  const face = document.createElementNS(ns, "path");
+  const ridge = document.createElementNS(ns, "path");
+  face.setAttribute(
+    "d",
+    `M0 ${h} Q4 ${h} 6 ${h - 5} L${top} L${w - 6} ${h - 5} Q${w - 4} ${h} ${w} ${h}`,
+  );
+  ridge.classList.add("ridge");
+  ridge.setAttribute("d", "M" + top);
+  svg.classList.add("tab-shape");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.append(face, ridge);
+  item.querySelector(".tab-shape")?.remove();
+  item.prepend(svg);
+}
+
+/**
+ * Support vertical mouse wheels without interfering with trackpads or zoom gestures.
+ * @param event - Wheel movement on a scrollable strip.
+ */
+function scrollTabs(event: WheelEvent): void {
+  const strip = event.currentTarget as HTMLElement;
+  if (event.ctrlKey || event.deltaX || strip.scrollWidth <= strip.clientWidth) return;
+  event.preventDefault();
+  strip.scrollLeft += event.deltaY * (event.deltaMode ? 30 : 1);
+}
+
 /** One controller per binding. A preview temporarily detaches its original controls. */
 class WindowTabs {
   private view: TabView;
@@ -94,6 +158,10 @@ class WindowTabs {
   private update: Update | null = null;
   private bar!: HTMLElement;
   private listeners = new AbortController();
+  private shapes =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver((entries) => entries.forEach(({ target }) => outline(target)));
 
   /** Bind revision and close notifications exactly once. @param editor - Active workspace. */
   constructor(readonly editor: Editor) {
@@ -130,6 +198,7 @@ class WindowTabs {
 
   /** Release every listener when the file is replaced, closed or its last window exits. */
   dispose(): void {
+    this.shapes?.disconnect();
     window.clearInterval(this.interval);
     window.clearTimeout(this.timer);
     this.listeners.abort();
@@ -163,9 +232,10 @@ class WindowTabs {
   /** Update the checkpoint indicator without taking focus from a live editor. @param key - Status key. */
   private indicator(key?: Label): void {
     this.hint = key;
-    const node = this.bar.querySelector("#draft-state");
+    const node = this.bar.querySelector<HTMLElement>("#draft-state");
     if (node) {
       node.textContent = key ? text(key) : "";
+      node.title = node.textContent;
       node.classList.toggle("tab-failure", key === "tabLost");
     }
   }
@@ -326,17 +396,18 @@ class WindowTabs {
       const current = this.bar.querySelector<HTMLElement>("[aria-current]")!;
       window.setTimeout(() => current.focus(), 0);
     });
-    this.bar.replaceChildren(
-      text("tabUnsaved"),
-      button("tab-discard", text("tabDiscard"), discard),
-      keep,
-    );
+    const prompt = document.createElement("span");
+    prompt.textContent = text("tabUnsaved");
+    this.bar.setAttribute("aria-label", prompt.textContent);
+    this.shapes?.disconnect();
+    this.bar.replaceChildren(prompt, button("tab-discard", text("tabDiscard"), discard), keep);
     // Let run() release the inert screen before focusing the non-destructive choice.
     window.setTimeout(() => keep.focus(), 0);
   }
 
   /** Draw the tab switcher after every workspace render. */
   render(): void {
+    this.shapes?.disconnect();
     this.bar = element("tabs");
     this.bar.replaceChildren();
     this.bar.setAttribute("role", "navigation");
@@ -347,12 +418,17 @@ class WindowTabs {
     this.order = [...new Set([...this.order.filter((id) => slots.has(id)), ...slots])];
     all.sort((a, b) => this.order.indexOf(a.id) - this.order.indexOf(b.id));
     const strip = tabStrip();
+    strip.onwheel = scrollTabs;
     for (const [index, tab] of all.entries()) {
       const title = caption(this.editor, tab);
-      const name = this.restored.has(tab.id) ? text("tabRecovered") + " · " + title : title;
+      const range = weekRange(tab);
+      const prefix = this.restored.has(tab.id) ? text("tabRecovered") + " · " : "";
+      const name = prefix + (range || title);
       const node = button("tab-" + tab.id, name, () => this.select(tab));
+      if (range) node.title = prefix + text("tabWeek", { title, range });
       const item = tabItem(node, tab.view, index + 1);
       strip.append(item);
+      this.shapes?.observe(item);
       if (tab === this.view) {
         node.setAttribute("aria-current", "page");
         item.classList.add("tab-active");

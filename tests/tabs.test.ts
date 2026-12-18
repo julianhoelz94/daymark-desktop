@@ -32,7 +32,7 @@ const invoke = vi.fn();
 /** Draw a test form with two separate values and the actual production draft bindings. */
 function paint(): void {
   document.body.innerHTML =
-    '<main><div id="tabs"></div><p id="status"></p><article class="split"><input id="search-archive" type="checkbox"><form id="form"><input id="title"><textarea id="memo"></textarea><button id="submit"></button></form></article><div id="week"><div id="week-grid"></div></div></main>';
+    '<main><div id="tabs"></div><p id="status"></p><article class="split"><input id="search-archive" type="checkbox"><form id="form"><input id="title"><textarea id="memo"></textarea><button id="submit"></button></form></article><div id="draft-recovery"></div><div id="week"><div id="week-grid"></div></div></main>';
   const first = editor.drafts.data.meetings[0];
   element<HTMLInputElement>("title").value = first.title;
   element<HTMLTextAreaElement>("memo").value = first.note ?? "";
@@ -150,6 +150,69 @@ it("distinguishes repeated names and exposes the active close button as a keyboa
   expect(second.getAttribute("aria-current")).toBe("page");
 });
 
+it("keeps a short week range in view and includes the localized view and position in the tooltip", () => {
+  editor.calendar.anchor = "2026-12-18";
+  editor.show("week");
+  const tab = document.querySelector<HTMLButtonElement>(".tab-title")!;
+  expect(tab.textContent?.replace(/\s*–\s*/, "–")).toBe("14–20 Dec");
+  expect(tab.title).toContain("Week");
+  expect(tab.title).toContain("Tab 1");
+  expect(tab.getAttribute("aria-label")).toBe(tab.title);
+  editor.calendar.anchor = "2032-01-02";
+  paint();
+  const range = document.querySelector(".tab-title")!.textContent;
+  expect(range).toContain("29 Dec");
+  expect(range).toContain("4 Jan");
+  editor.calendar.workdays = true;
+  paint();
+  expect(document.querySelector(".tab-title")!.textContent).toContain("2 Jan");
+  editor.calendar = { anchor: "9999-12-31", workdays: false };
+  paint();
+  expect(document.querySelector(".tab-title")!.textContent).toContain("31 Dec");
+});
+
+it("scrolls overflowing tabs with a mouse wheel without capturing pinch zoom", async () => {
+  await click("tab-new");
+  const strip = document.querySelector<HTMLElement>(".tab-strip")!;
+  Object.defineProperties(strip, { clientWidth: { value: 180 }, scrollWidth: { value: 420 } });
+  strip.dispatchEvent(new WheelEvent("wheel", { deltaY: 52 }));
+  expect(strip.scrollLeft).toBe(52);
+  strip.dispatchEvent(new WheelEvent("wheel", { deltaY: 20, ctrlKey: true }));
+  expect(strip.scrollLeft).toBe(52);
+  strip.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, deltaMode: 1 }));
+  expect(strip.scrollLeft).toBeLessThan(52);
+});
+
+it("redraws the sloping outline when the tab changes size and unsubscribes on close", () => {
+  let resize: ResizeObserverCallback;
+  const disconnect = vi.fn();
+  const observe = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      /** Record the callback for a synthetic font resize. @param callback - Layout observer. */
+      constructor(callback: ResizeObserverCallback) {
+        resize = callback;
+      }
+      observe = observe;
+      disconnect = disconnect;
+    },
+  );
+  disposeTabs(editor);
+  paint();
+  const item = document.querySelector<HTMLElement>(".tab-item")!;
+  expect(observe).toHaveBeenCalledWith(item);
+  resize!([{ target: item } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+  expect(item.querySelector(".tab-shape")).toBeNull();
+  Object.defineProperties(item, { clientWidth: { value: 225 }, clientHeight: { value: 32 } });
+  resize!([{ target: item } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+  expect(item.querySelector(".tab-shape")?.getAttribute("aria-hidden")).toBe("true");
+  expect(item.querySelector(".ridge")?.getAttribute("d")).toContain("H199");
+  expect(item.querySelector(".tab-title")?.textContent).toBe("One");
+  disposeTabs(editor);
+  expect(disconnect).toHaveBeenCalled();
+});
+
 it("retains a typed selection and scroll during a different-field change and drops stale notifications", async () => {
   type("memo", "Meine Antwort");
   const field = element<HTMLTextAreaElement>("memo");
@@ -206,6 +269,7 @@ it("keeps week state and drafts independent across navigation, close confirmatio
   type("memo", "Local");
   await tick(350);
   expect(element("draft-state").textContent).toContain("saved on this device");
+  expect(element("draft-state").title).toBe(element("draft-state").textContent);
   const first = document.querySelector<HTMLElement>("#tabs [aria-current]")!.id;
   await click(first);
   await click("tab-new");
@@ -373,7 +437,7 @@ it("recovers exact reply and action drafts after remote deletion and discards ea
   editor.show("week");
   expect(document.querySelector(".draft-conflict")).toBeNull();
   await notify({ current: { ...data, revision: 2 } });
-  const banners = document.querySelectorAll<HTMLElement>(".draft-conflict");
+  const banners = document.querySelectorAll<HTMLElement>("#draft-recovery > .draft-conflict");
   expect(banners).toHaveLength(2);
   const [paragraph, action] = banners;
   expect(paragraph.querySelector("img")).toBeNull();

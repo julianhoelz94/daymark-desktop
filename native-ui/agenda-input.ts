@@ -29,23 +29,6 @@ function adjacent(event: KeyboardEvent, field: Line): string | undefined {
 }
 
 /**
- * Use the clicked control again on the newly acknowledged document. Resolve lists by row identity.
- * @param target - The activated control before redraw.
- * @returns A way to resume the requested action.
- */
-function continuation(target: HTMLElement): () => void {
-  const { id, dataset } = target;
-  const parent = target.parentElement?.id;
-  return () => {
-    if (id) element(id)?.click();
-    else if (parent && dataset.id)
-      Array.from(element(parent)?.querySelectorAll<HTMLButtonElement>("button") ?? [])
-        .find((node) => node.dataset.id === dataset.id)
-        ?.click();
-  };
-}
-
-/**
  * Intercept a navigation click while a valid line still needs a commit. Detaching a tab
  * intentionally moves its draft as-is, so it remains separate from document navigation.
  * @param field - Active document line.
@@ -59,16 +42,15 @@ function beforeAction(field: Line, ready: () => boolean, leave: (resume: () => v
     (event) => {
       const target = (event.target as Element).closest<HTMLElement>("button,[data-write]");
       if (
-        !target ||
+        !target?.id ||
         !ready() ||
         target.closest("form,.draft-conflict,#tabs,#preview,#search-panel") ||
         target.id.startsWith("remove-reply-")
       )
         return;
-      if (!target.id && !target.dataset.id) return;
       event.preventDefault();
       event.stopPropagation();
-      leave(continuation(target));
+      leave(() => element(target.id)?.click());
     },
     true,
   );
@@ -195,6 +177,13 @@ export function autosave(editor: Editor, field: Line, owner: string, back: strin
         else move();
       }
     }
+  };
+  // Sidebar destinations can disappear after a redraw, for example a paged result.
+  // Resume from the saved identity instead of looking for its old button.
+  editor.saveBeforeNavigation = (resume) => {
+    if (!ready()) return false;
+    submit(false, resume);
+    return true;
   };
   beforeAction(field, ready, (after) => submit(false, after));
   return (advance: string, inline: string, committed: boolean) => {

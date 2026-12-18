@@ -1,7 +1,7 @@
 /** @file Ordered questions, their replies and cross-topic references in a saved meeting. */
 import type { Workspace } from "./bridge";
 import { protectReply } from "./orphan";
-import { glyph, icon } from "./symbol";
+import { icon } from "./symbol";
 import { control, writer } from "./agenda-fields";
 import type { Editor } from "./editor";
 import { element, run, status } from "./elements";
@@ -86,6 +86,7 @@ function answerTools(editor: Editor, region: HTMLElement, reply: Reply): void {
     editor.reply = id;
     editor.paint("task");
   });
+  icon(add, "M14 4H5v15h15v-8M8 11l3 3L21 4");
   const data = editor.drafts.data;
   const topicId = data.meetings.find((m) => m.id === editor.selected)!.topicId;
   add.hidden = !!data.topics.find((t) => t.id === topicId)?.archived;
@@ -124,6 +125,7 @@ function answer(editor: Editor, row: HTMLElement, reply: Reply, number: number):
   region.id = "reply-" + reply.id;
   region.tabIndex = -1;
   const heading = document.createElement("h4");
+  heading.className = "sr-only";
   heading.textContent = text("agendaAnswer", { number });
   region.append(heading);
   row.append(region);
@@ -191,7 +193,7 @@ function references(editor: Editor, row: HTMLElement, point: Point): void {
 }
 
 /**
- * Append one question with its answer count, existing responses and new reply editor.
+ * Append one question with its accessible heading, responses and new reply editor.
  * @param editor - Current workspace.
  * @param point - Saved question.
  * @param position - Display order within this meeting.
@@ -209,9 +211,14 @@ function question(editor: Editor, point: Point, position: number, size: number):
   row.dataset.waiting = String(pending);
   row.tabIndex = -1;
   const heading = document.createElement("h3");
+  heading.className = "sr-only";
   heading.textContent = text("agendaPoint", { number: position + 1 });
   if (pending) heading.textContent += " · " + text("agendaWaiting");
-  row.append(heading);
+  const ordinal = document.createElement("span");
+  ordinal.className = "agenda-ordinal";
+  ordinal.setAttribute("aria-hidden", "true");
+  ordinal.textContent = String(position + 1).padStart(2, "0");
+  row.append(heading, ordinal);
   element("agenda-list").append(row);
   paragraph(row, position === 0 ? "saved-point" : "question-" + point.id, point.text, point.id);
   references(editor, row, point);
@@ -219,8 +226,8 @@ function question(editor: Editor, point: Point, position: number, size: number):
   replies.forEach((reply, index) => answer(editor, row, reply, index + 1));
   if (data.writable) {
     const id = "add-reply-" + point.id;
-    const trigger = control(row, "compose-reply-" + point.id, "reply", () => {});
-    trigger.prepend(glyph("M10 6l-6 6 6 6M4 12h10q6 0 6 6"));
+    const trigger = control(row, "compose-reply-" + point.id, "replyPrompt", () => {});
+    if (!pending) icon(trigger, "M10 6l-6 6 6 6M4 12h10q6 0 6 6");
     trigger.setAttribute("aria-label", text("agendaRespond", { number: position + 1 }));
     const start = document.createElement("p");
     start.id = "reply-start-" + point.id;
@@ -236,7 +243,13 @@ function question(editor: Editor, point: Point, position: number, size: number):
       advance: id,
       edit: { kind: "reply", meetingId: point.meetingId, pointId: point.id },
     });
-    trigger.hidden = editor.writing === id;
+    trigger.hidden = editor.writing === id || !start.hidden;
+  } else if (pending) {
+    const waiting = document.createElement("p");
+    waiting.className = "agenda-waiting";
+    waiting.setAttribute("aria-hidden", "true");
+    waiting.textContent = text("agendaWaiting");
+    row.append(waiting);
   }
   return pending;
 }
@@ -251,7 +264,16 @@ export function discussion(editor: Editor): void {
   points.forEach((point, index) => {
     if (question(editor, point, index, points.length)) pending++;
   });
-  element("awaiting-summary").textContent = text("agendaCount", {
-    number: pending,
-  });
+  const summary = element("awaiting-summary");
+  summary.className = "sr-only";
+  summary.textContent = text("agendaCount", { number: pending });
+  if (pending) {
+    const count = document.createElement("span");
+    count.className = "agenda-count";
+    count.setAttribute("aria-hidden", "true");
+    count.textContent = text("unanswered", { number: pending });
+    summary.after(count);
+  }
+  element("discussion").hidden =
+    !points.length && editor.writing !== "add-point" && element("point-start").hidden;
 }

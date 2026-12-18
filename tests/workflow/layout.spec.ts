@@ -76,6 +76,8 @@ async function populate(page: Page) {
     });
   });
   for (const [topic, tasks] of studio) {
+    await page.locator("#topic").waitFor({ state: "attached" });
+    if (await page.locator("#topic").isHidden()) await page.locator("#topic-new").click();
     await page.locator("#topic").fill(topic);
     await page.locator("#topic").press("Enter");
     await expect(page.locator("#topics option:checked")).toHaveText(topic);
@@ -99,6 +101,21 @@ async function populate(page: Page) {
 }
 
 /**
+ * Check the single tab row and keep the last sample meeting above the month.
+ * @param page - Offline window at default text size.
+ * @param width - Tested viewport width.
+ */
+async function checkSidebar(page: Page, width: number) {
+  const strip = (await page.locator(".toolbar").boundingBox())!;
+  expect(strip.height).toBe(width === 900 ? 34 : 36);
+  expect((await page.locator("#tabs").boundingBox())!.height).toBe(strip.height);
+  const month = (await page.locator("#month").boundingBox())!;
+  const last = (await page.locator("#meetings button").last().boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(month.y + 1);
+  await expect(page.locator("#month")).toBeInViewport({ ratio: 1 });
+}
+
+/**
  * Allow the calendar's own scrolling region while keeping the page within the viewport.
  * @param page - Committed meeting or calendar.
  * @param info - Private local output directory for opt-in captures.
@@ -117,8 +134,12 @@ async function checkLayout(page: Page, info: TestInfo, name: string, width: numb
       return root.scrollWidth <= root.clientWidth + 1;
     }, size);
     expect(fits, name + " at " + size).toBe(true);
-    if (size === "100%" && process.env.DAYMARK_CAPTURE_PILOT === "1")
-      await page.screenshot({ path: info.outputPath(name) });
+    if (size === "100%") {
+      await checkSidebar(page, width);
+      await page.mouse.move(0, 0);
+      if (process.env.DAYMARK_CAPTURE_PILOT === "1")
+        await page.screenshot({ path: info.outputPath(name) });
+    }
   }
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
 }
@@ -134,6 +155,8 @@ test("studio meetings and combined week fit at desktop widths and double text si
     await page.locator("#create").click();
     await populate(page);
     await checkLayout(page, info, "studio-meeting.png", 1366, 850);
+    await checkLayout(page, info, "studio-meeting-narrow.png", 900, 700);
+    await page.setViewportSize({ width: 1366, height: 850 });
     await page.locator("#tab-new").click();
     await expect(page.locator("#tab-close")).toBeVisible();
     await page.locator("#week-open").click();
@@ -154,15 +177,47 @@ test("studio meetings and combined week fit at desktop widths and double text si
       }
     }
     await checkLayout(page, info, "studio-week.png", 1366, 850);
+    await expect(page.locator(".week-column").last()).toBeInViewport({ ratio: 0.99 });
     await checkLayout(page, info, "studio-narrow.png", 900, 700);
+    await expect(page.locator(".week-column").nth(3)).toBeInViewport({ ratio: 0.99 });
     await page.locator("#week-later").click();
     await expect(page.locator(".week-column").last()).toBeInViewport();
     await page.locator("#week-earlier").click();
     await expect(page.locator(".week-column").first()).toBeInViewport();
     expect((await page.locator("#week-grid").boundingBox())!.y).toBeLessThan(220);
     expect((await page.locator(".week-card").first().boundingBox())!.width).toBeGreaterThan(145);
+    await changeMonth(page);
   } finally {
     await host.stop();
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+/**
+ * Confirm a month jump opens the intended date in the active tab and the sidebar can
+ * give its full width to the board without losing the meeting.
+ * @param page - Narrow window containing a meeting tab and the combined calendar.
+ */
+async function changeMonth(page: Page) {
+  const selected = page.locator("#month [aria-pressed=true]");
+  const start = (await selected.getAttribute("data-date"))!;
+  await selected.press("PageDown");
+  const target = page.locator("#month .fm-date:focus");
+  const date = (await target.getAttribute("data-date"))!;
+  expect(date.slice(0, 7)).not.toBe(start.slice(0, 7));
+  await target.press("Enter");
+  await expect(page.locator(".week-selected")).toHaveAttribute("data-day", date);
+  await expect(selected).toHaveAttribute("data-date", date);
+  await expect(page.locator(".week-selected .week-select")).toBeFocused();
+  await expect(page.locator(".week-selected")).toBeInViewport({ ratio: 0.99 });
+  const grid = page.locator("#week-grid");
+  const width = (await grid.boundingBox())!.width;
+  await page.locator("#toggle-sidebar").click();
+  await expect(page.locator("#sidebar")).toBeHidden();
+  expect((await grid.boundingBox())!.width).toBeGreaterThan(width + 190);
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("#search-query")).toBeFocused();
+  await page.locator("#tabs .tab-title").first().click();
+  await expect(page.locator("#meeting-name")).toHaveText(meetingTitle);
+  await expect(page.locator("#decision-body")).toHaveText(decision);
+}

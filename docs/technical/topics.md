@@ -4,7 +4,7 @@ A repository starts with no topics. The [topic controls](../../native-ui/topics.
 
 ## Ownership
 
-The [record writer](../../native-core/src/meetings/records.rs) assigns a fresh UUIDv4 to each topic. A meeting or task has exactly one `topic_id`. An `addAction` request resolves the selected reply through its point and meeting, then uses the meeting’s topic for the new task and any attached image. New meetings, independent tasks and actions require an active owner in this repository. A missing or archived destination returns `out_of_scope`.
+The [record writer](../../native-core/src/meetings/records.rs) assigns a fresh UUIDv4 to each topic. New topics cycle through a six-color palette starting with blue, rose and teal. Existing colors and the schema migration defaults stay unchanged. A meeting or task has exactly one `topic_id`. An `addAction` request resolves the selected reply through its point and meeting, then uses the meeting’s topic for the new task and any attached image. New meetings, independent tasks and actions require an active owner in this repository. A missing or archived destination returns `out_of_scope`.
 
 An [agenda reference](agenda.md) joins a point to an existing task, including one in a different topic. Renaming, recoloring, reordering and archiving update only topic metadata. The task, its links and its history keep their identities. An archive keeps existing work accessible through the topic selector, direct links and [search with archives enabled](search.md).
 

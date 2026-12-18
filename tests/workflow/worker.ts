@@ -77,6 +77,8 @@ export function worker(cwd: string) {
       });
     });
     await page.goto(pathToFileURL(resolve("dist/native/index.html")).href);
+    // Initial window binding is asynchronous. Let the host release the picker before clicking.
+    await page.locator("main:not([inert])").waitFor({ state: "visible" });
   }
   /**
    * End the process after the last visible acknowledgement.

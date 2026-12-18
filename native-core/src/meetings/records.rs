@@ -32,9 +32,9 @@ fn topic(db: &Transaction<'_>, title: &str) -> Result<String> {
     db.execute(
         "INSERT INTO topic(id,title,position,color)
          SELECT ?,?,coalesce(max(position),0)+1,
-            CASE count(*)%6 WHEN 0 THEN '#24766C' WHEN 1 THEN '#1771C9'
-            WHEN 2 THEN '#C35833' WHEN 3 THEN '#377C87' WHEN 4 THEN '#B74433'
-            ELSE '#96720A' END FROM topic",
+            CASE count(*)%6 WHEN 0 THEN '#376F9B' WHEN 1 THEN '#B35261'
+            WHEN 2 THEN '#308275' WHEN 3 THEN '#52627B' WHEN 4 THEN '#8C6649'
+            ELSE '#607342' END FROM topic",
         [&id, title],
     )
     .db()?;

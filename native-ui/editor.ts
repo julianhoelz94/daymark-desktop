@@ -8,10 +8,10 @@ import { element } from "./elements";
 import { calendarDay, label, text } from "./labels";
 
 import { orphan } from "./orphan";
-import { topics, navigation, destinationField } from "./topics";
+import { destinationField } from "./topics";
 import { meetingForm, meeting, focusReply } from "./agenda";
 import { week, editWeek, restorePlan, type CalendarState } from "./week";
-import { search } from "./search";
+import { Sidebar } from "./sidebar";
 /** The selected tab remembers its view independently of its topic filter. */
 type View = "meeting" | "action" | "new-meeting" | "new-task" | "week";
 
@@ -30,7 +30,10 @@ function record(id: string, key: string, value: string): void {
 /** One window's selected topic, detail record, saved data and drafts. */
 export class Editor {
   readonly drafts: Drafts;
+  /** A mounted document can defer navigation until its active paragraph commits. */
+  saveBeforeNavigation?: (resume: () => void) => boolean;
   private plan = new Plan();
+  private sidebar = new Sidebar();
   topic: string;
   reply = "";
   writing = "";
@@ -83,8 +86,17 @@ export class Editor {
     this.paint(focus);
   }
 
+  /** Change a filter without losing the open week. @param id - Topic ID or all active topics. */
+  filterTopic(id: string): void {
+    if (this.view !== "week") return this.chooseTopic(id);
+    this.topic = id;
+    this.calendar.card = undefined;
+    this.paint();
+  }
+
   /** Switch the list without changing an item's owner. @param id - Topic or combined filter. */
   chooseTopic(id: string): void {
+    if (this.saveBeforeNavigation?.(() => this.chooseTopic(id))) return;
     this.writing = "";
     this.actionReply = "";
     this.topic = id;
@@ -101,6 +113,7 @@ export class Editor {
    */
   openRecord(view: "meeting" | "action", id: string, focus?: string): void {
     const data = this.drafts.data;
+    if (this.saveBeforeNavigation?.(() => this.openRecord(view, id, focus))) return;
     const record = (view === "meeting" ? data.meetings : data.tasks).find((r) => r.id === id);
     if (!record) return;
     if (this.topic !== "*" || data.topics.find((t) => t.id === record.topicId)?.archived)
@@ -130,18 +143,13 @@ export class Editor {
   /** Render the current topic and records. @returns Default keyboard destination. */
   render(): string {
     const data = this.drafts.data;
+    this.saveBeforeNavigation = undefined;
     this.reconcile();
     orphan(this);
-    element("week-open").hidden = !data.topics.length;
-    element("week-open").onclick = () => this.show("week");
-    if (this.view === "week") {
-      element("split").hidden = true;
-      return week(this);
-    }
-    topics(this);
-    search(this);
+    this.sidebar.render(this);
+    element("detail").hidden = this.view === "week";
+    if (this.view === "week") return week(this);
     if (!this.topic) return this.empty(data.writable ? "getStarted" : "noTopics");
-    navigation(this);
     if (this.view === "meeting") return meeting(this);
     if (this.view === "action") return this.action();
     if (!data.writable || !this.destination()) return this.empty("empty");

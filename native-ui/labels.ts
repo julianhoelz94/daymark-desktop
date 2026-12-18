@@ -1,6 +1,7 @@
 /** @file Local English resources for the desktop shell, including all host errors. */
 
 import { agendaLabels } from "./agenda-labels";
+import { monthLabels } from "./month-labels";
 import { weekLabels } from "./week-labels";
 import { trialLabels } from "./trial-labels";
 import { tabsLabels } from "./tabs-labels";
@@ -9,11 +10,18 @@ import { scheduleLabels } from "./schedule-labels";
 /** English is the required baseline. Never use localized labels as stored field values. */
 export const english = {
   ...agendaLabels,
+  ...monthLabels,
   ...weekLabels,
   ...trialLabels,
   ...tabsLabels,
   ...searchLabels,
   ...scheduleLabels,
+  toggleSidebar: "Toggle sidebar",
+  myTasks: "My tasks",
+  quickFind: "Quick find",
+  findShortcut: "Ctrl K",
+  macFindShortcut: "⌘ K",
+  filterTopics: "Filter meetings and tasks by topic",
   topicMore: "Show more",
   allTopics: "All topics",
   manageTopic: "Topic settings",
@@ -123,11 +131,12 @@ export const english = {
   replace: "Replace open repository",
   confirmReplace: "Back up and replace",
   replaceWarning:
-    "Replacing discards later changes and any unsaved drafts. Daymark will first save a verified backup of the open file.",
-  copyWarning: "Opening the saved copy closes the current file and discards unsaved drafts.",
+    "Daymark will back up the open file, then replace later changes. Saved drafts can return as recovered drafts. Unsaved input may be lost.",
+  copyWarning:
+    "Opening the copy closes the original. Saved drafts can return when you reopen the original. Unsaved input may be lost.",
   closeWarning: "Closing will discard unsaved drafts.",
   confirmClose: "Discard and close",
-  confirmCopy: "Discard drafts and continue",
+  confirmCopy: "Save and open copy",
   cancel: "Cancel",
   goBack: "Return to the open repository to review your drafts.",
   changeSummary: "{name} · {added} added, {removed} removed, {changed} changed",

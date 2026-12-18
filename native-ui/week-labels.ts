@@ -3,6 +3,11 @@
 export const weekLabels = {
   earlierDays: "Show earlier days",
   laterDays: "Show later days",
+  weekNumber: "Week {number}",
+  weekNew: "New task for {day}",
+  weekResume: "Resume task draft",
+  weekMarkDone: "Complete {title}",
+  weekReopen: "Reopen {title}",
   weekBack: "Back to list",
   weekShow: "Show in Week",
   weekToday: "Today",

@@ -65,7 +65,7 @@ export function meetingForm(editor: Editor): string {
  */
 function writing(editor: Editor, kind: "note" | "decision", value: string): void {
   const area = element(kind);
-  const title = text(kind === "note" ? "meetingNote" : "meetingDecision");
+  const title = text(kind === "note" ? "meetingNotes" : "meetingDecision");
   const heading = document.createElement("h3");
   heading.textContent = title;
   const body = document.createElement("p");
@@ -90,7 +90,7 @@ function writing(editor: Editor, kind: "note" | "decision", value: string): void
 }
 
 /**
- * Follow action links from all points, keyed to tasks in the bound repository.
+ * Group tasks by their exact source. Older actions without a reply keep the meeting footer.
  * @param editor - Active meeting editor.
  */
 function actions(editor: Editor): void {
@@ -98,14 +98,26 @@ function actions(editor: Editor): void {
   const links = data.links.filter(
     (link) => link.kind === "action" && link.meetingId === editor.selected,
   );
-  element("links").hidden = !links.length;
+  const footer = element("links");
+  const groups = new Map<HTMLElement, HTMLElement>();
   for (const link of links) {
+    const source = element("reply-" + link.replyId) ?? footer;
+    if (source === footer) footer.hidden = false;
+    if (!groups.has(source)) {
+      const group = groups.size ? document.createElement("div") : element("linked-actions");
+      group.className = "agenda-links";
+      source.append(group);
+      groups.set(source, group);
+    }
     const task = data.tasks.find((row) => row.id === link.taskId)!;
     const button = document.createElement("button");
+    button.id = "agenda-action-" + task.id;
     button.dataset.id = task.id;
-    button.append(glyph("M4 4h16v16H4z M8 12l3 3 5-6"), task.title);
+    const title = document.createElement("span");
+    title.textContent = task.title;
+    button.append(glyph("M3 5v9h17m-5-5 5 5-5 5"), title);
     button.onclick = () => editor.openRecord("action", task.id);
-    element("linked-actions").append(button);
+    groups.get(source)!.append(button);
   }
 }
 
@@ -156,7 +168,7 @@ function compose(editor: Editor, title: string): void {
   icon(edit, "M4 16 16 4l4 4L8 20H4z M13 7l4 4");
   edit.onclick = () => element("meeting-name").click();
   element("compose-point").prepend(glyph("M5 12h14M12 5v14"));
-  element("compose-note").prepend(glyph("M5 3h14v12l-6 6H5z M13 21v-6h6M8 7h8M8 11h6"));
+  element("compose-note").prepend(glyph("M4 16 16 4l4 4L8 20H4z M13 7l4 4"));
   element("compose-decision").prepend(glyph("M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M8 12l3 3 5-6"));
   const start = element("point-start");
   start.hidden = true;
@@ -182,6 +194,33 @@ function compose(editor: Editor, title: string): void {
 }
 
 /**
+ * Format a calendar day without crossing a time zone boundary. Keep the numeric date accessible.
+ * @param day - ISO calendar day, absent on older documents.
+ */
+function stamp(day?: string | null): void {
+  const area = element<HTMLTimeElement>("meeting-stamp");
+  area.hidden = !day;
+  if (!day) return;
+  area.dateTime = day;
+  element("meeting-day").textContent = calendarDay(day);
+  const date = new Date(day + "T12:00Z");
+  const weekday = document.createElement("span");
+  weekday.textContent = date.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+  const number = document.createElement("b");
+  number.textContent = String(date.getUTCDate());
+  const month = document.createElement("em");
+  month.textContent = date.toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  for (const part of [weekday, number, month]) {
+    part.setAttribute("aria-hidden", "true");
+    area.append(part);
+  }
+}
+
+/**
  * Draw a saved meeting or its read-only preview. Match every relationship by ID.
  * @param editor - Window with an existing meeting selected.
  * @returns Focus target for the selected block, task or document heading.
@@ -192,10 +231,10 @@ export function meeting(editor: Editor): string {
   element("meeting-view").hidden = false;
   element("meeting-name").textContent = current.title;
   element("meeting-name").dataset.id = current.id;
-  element("meeting-day").textContent = current.day ? calendarDay(current.day) : "";
+  stamp(current.day);
   const topic = data.topics.find((row) => row.id === current.topicId)!;
   element("meeting-topic").textContent = topic.title;
-  element("meeting-topic").style.setProperty("--topic", topic.color ?? "#24766c");
+  element("meeting-topic").style.setProperty("--topic", topic.color ?? "var(--blue)");
   element("compose").hidden = !data.writable;
   if (data.writable) compose(editor, current.title);
   discussion(editor);

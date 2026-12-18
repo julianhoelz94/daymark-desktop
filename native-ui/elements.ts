@@ -19,7 +19,7 @@ export function workspace(): HTMLElement {
   const view = element<HTMLTemplateElement>("workspace").content.cloneNode(true) as DocumentFragment;
   for (const node of view.querySelectorAll<HTMLElement>("[data-label]")) {
     label(node, node.dataset.label as Label);
-    if (node.matches("#tools span")) node.parentElement!.title = node.textContent!;
+    if (node.matches("#tools span, .icon span")) node.parentElement!.title = node.textContent!;
   }
   previous.replaceWith(view);
   fileOptions();
