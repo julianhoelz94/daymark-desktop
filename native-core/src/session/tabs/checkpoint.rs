@@ -1,17 +1,14 @@
 //! Device-only draft checkpoints. No path, owner or repository identifier comes from a tab.
+use super::{device, metadata};
 use crate::{Result, storage::Owner};
 use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use tempfile::NamedTempFile;
 use uuid::Uuid;
-
-/// Limit one draft before publication and before parsing a recovered file.
-const LIMIT: u64 = 8 * 1024 * 1024;
 
 /// Canonical location and both logical identities isolate files, copies and replacements.
 pub(super) fn scope(owner: &Owner, folder: &Path) -> PathBuf {
@@ -50,6 +47,8 @@ struct View {
     calendar: Value,
     /// Selected control and scroll offsets.
     cursor: Value,
+    /// An optional split target in this repository.
+    companion: Option<Value>,
     /// Per-form baselines, edited text, receipt identities and staged images.
     drafts: Drafts,
 }
@@ -98,6 +97,7 @@ fn valid_form(form: &Form) -> bool {
 /// Check shape and scope before retaining input or passing a recovered view to a new document.
 pub(super) fn validate(folder: &Path, view: &Value) -> Result<PathBuf> {
     let state: View = serde_json::from_value(view.clone()).map_err(|_| "invalid_request")?;
+    metadata::check(&state.cursor, &state.calendar, state.companion.as_ref())?;
     if !matches!(
         state.view.as_str(),
         "meeting"
@@ -113,8 +113,6 @@ pub(super) fn validate(folder: &Path, view: &Value) -> Result<PathBuf> {
     ) || [&state.topic, &state.reply, &state.selected]
         .iter()
         .any(|id| id.len() > 128)
-        || !state.calendar.is_object()
-        || !state.cursor.is_object()
         || !state.drafts.forms.values().all(valid_form)
         || state
             .drafts
@@ -133,23 +131,10 @@ pub(super) fn persist(
     view: &Value,
     keys: Option<&crate::storage::Keys>,
 ) -> Result<()> {
+    let bytes = device::encode(file, view, keys, device::Record::Draft)?;
     let folder = file.parent().ok_or("storage_error")?;
-    let data = serde_json::to_vec(view).map_err(|_| "invalid_request")?;
-    if data.len() as u64 > LIMIT {
-        return Err("draft_too_large");
-    }
-    let data = match keys {
-        Some(k) => k.encrypt(&data)?,
-        None => data,
-    };
-    fs::create_dir_all(folder).map_err(|_| "storage_error")?;
-    let mut staged = NamedTempFile::new_in(folder).map_err(|_| "storage_error")?;
-    staged
-        .write_all(&data)
-        .and_then(|_| staged.as_file().sync_all())
-        .map_err(|_| "storage_error")?;
-    staged.persist(file).map_err(|_| "storage_error")?;
-    Ok(())
+    inventory(folder, Some((file, bytes.len() as u64)))?;
+    device::publish(file, &bytes)
 }
 
 /// Read only regular, bounded files produced for this physical and logical owner.
@@ -159,19 +144,7 @@ pub(super) fn read(
     keys: Option<&crate::storage::Keys>,
 ) -> Result<Value> {
     let bad = "draft_damaged";
-    let metadata = file.symlink_metadata().map_err(|_| bad)?;
-    if !metadata.is_file() || metadata.len() > LIMIT + 16384 {
-        return Err(bad);
-    }
-    let bytes = fs::read(file).map_err(|_| bad)?;
-    let bytes = match keys {
-        Some(k) => k.decrypt(&bytes).map_err(|_| bad)?,
-        None => bytes,
-    };
-    if bytes.len() as u64 > LIMIT {
-        return Err(bad);
-    }
-    let view: Value = serde_json::from_slice(&bytes).map_err(|_| bad)?;
+    let view = device::load(file, keys, device::Record::Draft)?;
     if validate(folder, &view).as_deref() != Ok(file) {
         return Err(bad);
     }
@@ -180,16 +153,33 @@ pub(super) fn read(
 
 /// Ignore abandoned staging files. An inaccessible draft folder must surface as an error.
 pub(super) fn files(folder: &Path) -> Result<Vec<PathBuf>> {
-    match fs::read_dir(folder) {
-        Ok(entries) => entries
-            .map(|entry| entry.map(|e| e.path()).map_err(|_| "storage_error"))
-            .filter(|file| {
-                !file
-                    .as_ref()
-                    .is_ok_and(|p| p.extension().is_none_or(|ext| ext != "json"))
-            })
-            .collect(),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
-        Err(_) => Err("storage_error"),
+    inventory(folder, None)
+}
+
+/// Limit both recovery memory and total outstanding checkpoints in this file's profile.
+/// On overwrite, count the new staged size instead of the slot's previous contents.
+fn inventory(folder: &Path, replacement: Option<(&Path, u64)>) -> Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err("storage_error"),
+    };
+    let mut total = replacement.map_or(0, |(_, size)| size);
+    let mut paths = Vec::new();
+    let slots = 128 - usize::from(replacement.is_some());
+    for entry in entries {
+        let path = entry.map_err(|_| "storage_error")?.path();
+        if path.extension().is_none_or(|ext| ext != "json")
+            || replacement.is_some_and(|(file, _)| file == path)
+        {
+            continue;
+        }
+        let size = path.symlink_metadata().map_err(|_| "storage_error")?.len();
+        total = total.saturating_add(size);
+        if paths.len() >= slots || total > 64 * 1024 * 1024 {
+            return Err("draft_too_large");
+        }
+        paths.push(path);
     }
+    Ok(paths)
 }

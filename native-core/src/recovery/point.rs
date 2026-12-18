@@ -71,6 +71,7 @@ fn same_rows(saved: &Value, observed: &Value) -> bool {
 /// expiring recycle-bin view. Equal sets tolerate a different physical rowid after an undo.
 fn projections(saved: &Value, actual: &Value) -> bool {
     let sections: &[(&str, &[&str])] = &[
+        ("inbox", &["items"]),
         ("resources", &["items", "links"]),
         ("taskflow", &["edges", "series"]),
         ("timebook", &["hours"]),

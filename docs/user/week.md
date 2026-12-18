@@ -13,6 +13,6 @@ Select a sidebar date. Blue dots indicate planned work and teal dots indicate de
 
 ## Result
 
-Topic colors fade behind each row. Unscheduled work follows the longest day. Moving a plan to an existing planned day merges the two. Undo restores both. The deadline stays unchanged.
+Tasks use their topic’s color. Select the colored circle beside a topic to [change its color](topics.md). Unscheduled work follows the longest day. Moving a plan to an existing planned day merges the two. Undo restores both. The deadline stays unchanged.
 
 If work seems missing, clear **Workdays** and check **Show closed**. Select the active topic again to restore all topics or use the topic menu.

@@ -157,7 +157,7 @@ function correct(editor: Editor, panel: HTMLElement | undefined, edit: object): 
  * @param revision - Action to inspect.
  * @param recycle - Label the command as restoring a deletion.
  */
-function compare(editor: Editor, revision: number, recycle = false): void {
+export function compare(editor: Editor, revision: number, recycle = false): void {
   const panel = dialog(text("timelineReview", { revision }));
   panel.classList.add("timeline");
   void run(async () => {

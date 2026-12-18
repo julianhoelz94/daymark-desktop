@@ -11,7 +11,7 @@
   justify-content: space-between;
   gap: 2px;
   flex-wrap: wrap;
-  border-bottom: 1px solid #ffffff20;
+  border-bottom: 1px solid var(--line);
   padding-bottom: 4px;
 }
 #sidebar #feature-tools button {
@@ -20,14 +20,14 @@
   min-height: 28px;
   min-width: 26px;
   padding: 4px;
-  color: #d5e6f4;
+  color: var(--quiet);
   border: none;
   background: transparent;
   border-radius: 6px;
 }
 #sidebar #feature-tools button:is(:hover, [aria-pressed="true"], [aria-current]) {
-  background: #ffffff20;
-  color: white;
+  background: var(--active);
+  color: var(--accent);
 }
 #sidebar:has(#feature-tools:not(:empty)) .brand {
   padding-block: 6px;

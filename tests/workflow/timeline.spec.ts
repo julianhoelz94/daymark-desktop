@@ -127,6 +127,9 @@ test("correct and recycle a completed meeting without changing its linked task",
     await recycle(next);
     await next.locator("#close").click();
     await next.locator("#open").click();
+    // Restoring the deletion kept its task active. Reopen that tab before following the source.
+    await expect(next.locator("#week-status")).toHaveValue("completed");
+    await next.locator("#source-reply").click();
     await expect(next.locator("#saved-reply")).toHaveText(answer);
     await expect(next.locator("#timeline-completed")).toHaveText(saved.completed);
     await next.locator("#linked-actions button").click();

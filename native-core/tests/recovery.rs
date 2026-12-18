@@ -297,7 +297,7 @@ fn legacy_records(db: &mut Connection) -> Value {
 
 #[test]
 fn protected_upgrade_preserves_records_and_can_repeat_on_a_clean_profile() {
-    for version in [1, 2, 3] {
+    for version in [1, 2, 3, 4] {
         repeat_upgrade(version);
     }
 }
@@ -313,8 +313,10 @@ fn repeat_upgrade(version: i64) {
         storage::initialize_v1(&mut db).unwrap();
     } else if version == 2 {
         storage::initialize_v2(&mut db).unwrap();
-    } else {
+    } else if version == 3 {
         storage::initialize_v3(&mut db).unwrap();
+    } else {
+        storage::initialize_v4(&mut db).unwrap();
     }
     let mut expected = legacy_records(&mut db);
     drop(db);
@@ -358,5 +360,5 @@ fn repeat_upgrade(version: i64) {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(steps, "1,2,3,4");
+    assert_eq!(steps, "1,2,3,4,5");
 }

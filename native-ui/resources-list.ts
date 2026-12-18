@@ -1,4 +1,5 @@
 /** @file Text-only previews, searchable resource metadata and independent attachment actions. */
+import { backlinks, mentionText, renderMentions } from "./mention";
 import { send } from "./bridge";
 import { command } from "./features";
 import { text } from "./labels";
@@ -124,7 +125,10 @@ function inspect(panel: Panel, item: ResourceItem, row: HTMLElement): HTMLButton
         return;
       }
       const preview = node("div", "", "resources-preview");
-      preview.append(node("pre", literal(await payload(item))));
+      const body = literal(await payload(item));
+      const content = node("pre", body);
+      if (item.kind === "snippet") renderMentions(panel.editor, content, body);
+      preview.append(content);
       if (item.kind === "bookmark")
         preview.append(
           command(text("resOpen"), () =>
@@ -146,8 +150,10 @@ function inspect(panel: Panel, item: ResourceItem, row: HTMLElement): HTMLButton
  */
 function entry(panel: Panel, item: ResourceItem): HTMLElement {
   const row = node("article", "", "resources-item");
-  const name = node("strong", item.title);
+  row.dataset.id = item.id;
+  if (panel.focusId === item.id) row.tabIndex = -1;
   const data = panel.editor.drafts.data;
+  const name = node("strong", mentionText(data, item.title));
   const topic = data.topics.find((topic) => topic.id === item.topicId)!;
   const info = [text(kinds[item.kind]), topic.title, item.filename, text("resSize", { size: item.size })]
     .filter(Boolean)
@@ -171,6 +177,7 @@ function entry(panel: Panel, item: ResourceItem): HTMLElement {
     row.append(tools);
   }
   references(panel, item, row);
+  if (data.schemaVersion >= 5) backlinks(panel.editor, row, "resource", item.id);
   return row;
 }
 
@@ -238,11 +245,14 @@ export function library(panel: Panel): void {
   const active = new Set(
     panel.editor.drafts.data.topics.filter((topic) => !topic.archived).map((topic) => topic.id),
   );
+  const focused = panel.data.items.find((item) => item.id === panel.focusId);
   const topic =
-    panel.target || panel.editor.topic === "*" ? "*" : panel.destination.value || panel.editor.topic;
+    focused?.topicId ??
+    (panel.target || panel.editor.topic === "*" ? "*" : panel.destination.value || panel.editor.topic);
   const items = panel.data.items
     .filter((item) => (topic === "*" ? active.has(item.topicId) : item.topicId === topic))
     .reverse();
+  if (focused) items.unshift(...items.splice(items.indexOf(focused), 1));
   /** Narrow before any optional content read. @returns Candidates in the current filter. */
   const candidates = () => items.filter((item) => !type.value || item.kind === type.value);
   /** Search metadata without ever fetching payloads. */

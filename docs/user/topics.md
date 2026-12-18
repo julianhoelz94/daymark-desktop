@@ -4,14 +4,18 @@ Each meeting and task belongs to one topic. Open the **Topics** menu and choose 
 
 ## Steps
 
-1. Type your first topic name in the sidebar and press Enter. To add another, choose **+** beside **Topics**. Names must be unique, even among archived topics. Extra spaces and capitalization do not make a name unique.
-2. Select a topic in the sidebar. The number beside it counts its tasks. The sliders beside **Topics** open **Topic settings**. Change the name with **Save name**, pick a **Topic color** or adjust the order with **Move up** and **Move down**.
-3. Choose **All topics**. Look for each meeting or task’s topic below its title and a matching bar on the left. Choose **+** beside **Meetings** or **My tasks** and check **Save in topic**.
-4. To discuss an existing task, open a meeting and choose **Add point**. Select the task under **Discuss an existing task**, then type the point and press Enter.
+1. Enter a unique topic name in the sidebar. Press Enter. For another topic, choose **+** beside **Topics**. Archived names remain reserved.
+2. Select a topic. The number beside it counts tasks. Use the sliders beside **Topics** to rename or reorder it.
+3. Choose **All topics**. Select **+** beside **Meetings** or **My tasks** and check **Save in topic**.
+4. To discuss an existing task, choose **Add point** in a meeting. Select the task under **Discuss an existing task**, enter your point and press Enter.
 
 ## Result
 
 Expand **My tasks** to see the list. A task appears once, even when several meetings discuss it. Changing filters preserves ownership. A [new action from a reply](meeting-action.md) belongs to that meeting’s topic.
+
+## Change a topic color
+
+Choose the colored dot beside any topic to change its color without changing your filter. For the selected topic, you can also open **Topic settings**. Choose one of seven colors or open **Custom color**. Use the arrow keys to browse the presets and press **Enter** or **Space** to choose one. Your choice saves immediately. A check marks a matching preset. The color code beside **Custom color** shows the saved shade.
 
 ## Archive and restore
 

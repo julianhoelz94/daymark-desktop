@@ -36,7 +36,7 @@ pub(super) fn memory(raw: Option<&[u8]>) -> Result<(Connection, Header)> {
     db.execute_batch("PRAGMA journal_mode=MEMORY; PRAGMA secure_delete=ON;")
         .db()?;
     let header = inspect(&db)?;
-    if header.version != LATEST || !header.supports_writer() {
+    if !(4..=LATEST).contains(&header.version) || !header.supports_writer() {
         return Err("incompatible_reader");
     }
     Ok((db, header))

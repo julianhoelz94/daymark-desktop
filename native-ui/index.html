@@ -181,8 +181,8 @@
               <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
                 <defs>
                   <linearGradient id="tide" x1="0" x2="0.35" y2="1">
-                    <stop stop-color="#d0edfa" />
-                    <stop offset="1" stop-color="#86bbd6" />
+                    <stop stop-color="#5ab0e8" />
+                    <stop offset="1" stop-color="#215796" />
                   </linearGradient>
                 </defs>
                 <path
@@ -193,6 +193,7 @@
             </div>
             <div class="rail-scroll">
               <div id="feature-tools"></div>
+              <div id="inbox-slot" data-preserve-draft></div>
               <div id="search-panel" role="search">
                 <label for="search-query"
                   ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -201,14 +202,19 @@
                 ></label>
                 <input
                   id="search-query"
-                  aria-keyshortcuts="Control+k Meta+k"
                   type="search"
                   autocomplete="off"
                   spellcheck="false"
                   aria-controls="search-results"
                   aria-describedby="search-message"
                 />
-                <kbd id="search-shortcut" aria-hidden="true"></kbd
+                <button
+                  type="button"
+                  id="search-shortcut"
+                  data-preserve-draft
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="Control+k Meta+k"
+                ></button
                 ><label id="search-filter">
                   <input id="search-archive" type="checkbox" />
                   <span data-label="searchArchive"></span>
@@ -280,10 +286,21 @@
                     <label><span data-label="topicEdit"></span><input id="topic-name" required /></label
                     ><button id="topic-save" data-label="topicUpdate"></button>
                   </form>
+                  <fieldset id="topic-palette">
+                    <legend data-label="topicColor"></legend>
+                    <div id="topic-swatches"></div>
+                    <label>
+                      <input
+                        type="color"
+                        id="topic-color"
+                        aria-labelledby="topic-custom-label"
+                        aria-describedby="topic-color-value"
+                      />
+                      <span id="topic-custom-label" data-label="topicCustomColor"></span>
+                      <span id="topic-color-value"></span>
+                    </label>
+                  </fieldset>
                   <div class="topic-tools">
-                    <label
-                      ><span data-label="topicColor"></span><input type="color" id="topic-color"
-                    /></label>
                     <button type="button" id="topic-up" data-label="topicUp"></button
                     ><button type="button" id="topic-down" data-label="topicDown"></button>
                     <button type="button" id="topic-archive"></button>

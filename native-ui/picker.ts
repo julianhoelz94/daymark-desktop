@@ -1,4 +1,5 @@
 /** @file Start a local session only after the user chooses a file or the host binds a window. */
+import { bindGlobalCapture } from "./inbox-shortcut";
 import { pickerTools } from "./file-menu";
 import { healthPicker } from "./health";
 import { protectionPicker } from "./protection";
@@ -14,6 +15,7 @@ import { openRepository, preview } from "./repository";
  */
 export function mountPicker(locale = "en", translations: Partial<typeof english> = {}): void {
   language(locale, translations);
+  bindGlobalCapture();
   const picker = element("picker");
   /** Reuse the initial screen after closing a repository. */
   const ready = () => {

@@ -3,7 +3,21 @@ import type { Occurrence } from "../src/entities/commands";
 import type { Editor } from "./editor";
 import { dateField } from "./date-field";
 import { element, run, status } from "./elements";
-import { text, type Label } from "./labels";
+import { calendarDay, text, type Label } from "./labels";
+
+/** Show a compact secondary date without dropping a year boundary.
+ * @param day - ISO date of the other plan or deadline.
+ * @param anchor - ISO date of the column.
+ * @returns Local month and day, or the full date for another year.
+ */
+export function shortDate(day: string, anchor: string): string {
+  if (day.slice(0, 4) !== anchor.slice(0, 4)) return calendarDay(day);
+  return new Intl.DateTimeFormat(document.documentElement.lang || "en", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(Date.parse(day));
+}
 
 /** One field per command, so setting a deadline never replaces a plan draft. */
 type Field =

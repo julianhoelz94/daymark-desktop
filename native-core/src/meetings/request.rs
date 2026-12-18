@@ -229,7 +229,7 @@ fn digits(bytes: &[u8]) -> Result<u32> {
 }
 
 /// Validate a proleptic Gregorian day without any clock or time-zone conversion.
-pub(super) fn day(value: &Value) -> Result<&str> {
+pub(crate) fn day(value: &Value) -> Result<&str> {
     let raw = value.as_str().ok_or(INVALID)?;
     let bytes = raw.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
@@ -253,7 +253,7 @@ pub(super) fn day(value: &Value) -> Result<&str> {
 }
 
 /// Reject unknown keys at every level, including repository or path overrides.
-fn only(object: &Value, common: &[&str], fields: &[&str]) -> Result<()> {
+pub(super) fn only(object: &Value, common: &[&str], fields: &[&str]) -> Result<()> {
     let keys = object.as_object().ok_or(INVALID)?.keys();
     for key in keys {
         if !common.contains(&key.as_str()) && !fields.contains(&key.as_str()) {

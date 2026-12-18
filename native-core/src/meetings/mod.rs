@@ -2,6 +2,7 @@
 
 mod agenda;
 pub(crate) mod device;
+mod inbox;
 mod planner;
 pub(crate) mod resources;
 mod sessionbook;
@@ -12,7 +13,7 @@ mod views;
 mod workflow;
 
 mod records;
-mod request;
+pub(crate) mod request;
 pub(crate) mod topics;
 mod week;
 
@@ -53,7 +54,7 @@ pub(crate) fn snapshot(db: &Transaction<'_>) -> Result<Value> {
     let mut snapshot = stored(&json)?;
     if version >= 4 {
         topics::distinguish(&mut snapshot)?;
-        snapshot["workflows"] = workflow::view(db)?;
+        snapshot["workflows"] = workflow::view(db, version)?;
     }
     Ok(snapshot)
 }
@@ -106,8 +107,8 @@ fn advance(db: &Transaction<'_>, kind: &str, target: &str, base: i64) -> Result<
 /// Changes and no-ops both receive a durable receipt, inside the same transaction.
 fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
     let mut input = serde_json::to_value(&request).map_err(|_| "storage_error")?;
-    if input["kind"] == "workflow" && input["feature"] == "resources" {
-        input["edit"] = resources::receipt(&input["edit"])?;
+    if input["kind"] == "workflow" {
+        workflow::prepare(db, &mut input)?;
     }
     if input["kind"] == "week" {
         input["edit"] = week::receipt(&input["edit"])?;

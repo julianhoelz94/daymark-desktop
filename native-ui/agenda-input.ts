@@ -44,7 +44,9 @@ function beforeAction(field: Line, ready: () => boolean, leave: (resume: () => v
       if (
         !target?.id ||
         !ready() ||
-        target.closest("dialog,form,.draft-conflict,#tabs,#preview,#search-panel") ||
+        target.closest(
+          "dialog,form,.draft-conflict,#tabs,#preview,#search-panel,#layout-pane,[data-preserve-draft],#inbox-slot,#search-shortcut,.mention-picker",
+        ) ||
         target.id.startsWith("remove-reply-")
       )
         return;
@@ -125,7 +127,7 @@ export function autosave(editor: Editor, field: Line, owner: string, back: strin
     window.clearTimeout(timer);
     if (composing) return;
     timer = window.setTimeout(() => {
-      if (ready() && !busy()) {
+      if (ready() && !busy() && !field.hasAttribute("aria-activedescendant")) {
         const dialog = document.querySelector("dialog[open]");
         if (dialog) {
           dialog.addEventListener("close", schedule, { once: true });
@@ -138,6 +140,7 @@ export function autosave(editor: Editor, field: Line, owner: string, back: strin
   };
   if (editor.rearm === field.id) schedule();
   form.addEventListener("input", schedule);
+  field.addEventListener("mentions-closed", schedule);
   field.addEventListener("compositionstart", () => {
     field.dataset.composing = "true";
     composing = true;

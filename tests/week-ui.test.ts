@@ -152,7 +152,7 @@ it("navigates with keyboard and workday filter without writing, retaining weeken
   expect(find(".week-card").querySelector("b")).toBeNull();
   expect(find(".week-flags").textContent).toContain("In progress · High · In focus · Recurring");
   expect(find("[data-role=both]").textContent).toContain("PlannedDue");
-  expect(find(".week-counts").textContent).toContain("Cards 3 · Planned 3 · Due 1");
+  expect(find(".week-counts").textContent).toContain("This week · 3 total · 3 planned · 1 due");
   await click("#week-workdays");
   expect(document.querySelectorAll(".week-column")).toHaveLength(5);
   expect(find(".week-counts").textContent).toContain("Hidden on weekends · 1");

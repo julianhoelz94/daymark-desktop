@@ -23,6 +23,7 @@ const styles = [
   "tabs",
   "schedule",
   "folio",
+  "topic-colors",
   "month",
   "features",
   "views",
@@ -39,6 +40,10 @@ const styles = [
   "health",
   "migrate",
   "connect",
+  "commands",
+  "mention",
+  "layout",
+  "inbox",
 ];
 
 /**

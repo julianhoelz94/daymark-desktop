@@ -1,0 +1,93 @@
+/* The menu stays inside the active window or dialog. No focus leaves the text field. */
+.mention-picker {
+  position: fixed;
+  z-index: 20;
+  width: min(370px, calc(100vw - 16px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 8px 26px #15395b24;
+  padding: 4px;
+  border: 1px solid #aac4d7;
+  border-radius: 10px;
+  background: #fff;
+  color: #152f43;
+  font: 500 0.9rem/1.35 var(--sans);
+}
+.mention-picker [role="option"] {
+  display: grid;
+  width: 100%;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 2px;
+  background: transparent;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mention-picker [role="option"]:hover {
+  background: #ecf8f2;
+}
+.mention-picker [role="option"][aria-selected="true"] {
+  background: #dcedfb;
+  box-shadow: inset 3px 0 #3473a0;
+}
+.mention-picker small {
+  color: #435d70;
+  font: 450 0.78rem/1.35 var(--sans);
+}
+.mention-picker > small {
+  display: block;
+  padding: 6px 10px;
+  border-top: 1px solid #e1e9ee;
+}
+main .mention-link,
+main .mention-missing {
+  display: inline;
+  box-decoration-break: clone;
+  padding: 0.04em 0.24em;
+  border: 0;
+  border-radius: 0.3em;
+  background: #e2effa;
+  color: #164e79;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+main .mention-link:hover {
+  text-decoration: underline;
+}
+main .mention-missing {
+  color: #604351;
+  background: #f9e9ee;
+  cursor: text;
+}
+main .mention-restore {
+  color: #115446;
+  background: #d9f4e9;
+}
+main .mention-backlinks {
+  grid-column: 2;
+  margin: 8px 0;
+  color: #24577d;
+  font: 550 0.82rem/1.4 var(--sans);
+}
+main .mention-backlinks summary {
+  cursor: pointer;
+}
+main .mention-backlinks button {
+  display: block;
+  margin-top: 4px;
+  text-align: left;
+  color: inherit;
+  background: #ecf5fc;
+  border: 0;
+  padding: 4px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

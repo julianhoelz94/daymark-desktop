@@ -76,7 +76,8 @@ function conflict(field: HTMLInputElement, current: string, draft: Pending): voi
 }
 
 /**
- * Rebase untouched fields only. An explicit source day or destination may never silently change.
+ * Rebase untouched fields only. Preserve an unacknowledged request exactly, including defaults
+ * such as yesterday's meeting date. The host checks both its identity and its contents on replay.
  * @param form - Fresh form containing the latest saved values.
  * @param draft - Tab-local edits.
  * @param latest - Current values from this binding.
@@ -86,7 +87,7 @@ function restore(form: HTMLFormElement, draft: Pending, latest: Fields): void {
     const input = element<HTMLInputElement>(id);
     const local = draft.fields[id];
     const original = draft.base[id];
-    const pinned = id === "move-from" || id.endsWith("-destination");
+    const pinned = !!draft.retry || id === "move-from" || id.endsWith("-destination");
     if (pinned || (local !== original && local !== current)) {
       input.value = local;
       if (!pinned && original !== current) conflict(input, current, draft);
@@ -103,6 +104,7 @@ export class Drafts {
   private images = new Map<string, string>();
   private fields = new Map<string, Pending>();
   changed?: () => void;
+  checkpoint?: () => Promise<void>;
 
   /** Current host snapshot. @param data - Validated workspace bound by the host. */
   constructor(public data: Workspace) {}
@@ -207,11 +209,11 @@ export class Drafts {
   private async save(draft: Pending, request: Change, repaint: () => void): Promise<Workspace> {
     const retry = draft.retry;
     draft.retry ??= { mutationId: mutationId(), expectedRevision: this.data.revision };
+    // Keep this command independent of subsequent typing during a background save.
+    const command = { version: 1, ...request, ...draft.retry };
     try {
-      const result = await send({
-        kind: "execute",
-        command: { version: 1, ...request, ...draft.retry },
-      });
+      await this.checkpoint?.();
+      const result = await send({ kind: "execute", command });
       if (retry) await this.refresh();
       else this.data = result;
       return result;
@@ -249,7 +251,9 @@ export class Drafts {
     const draft = this.fields.get(key) ?? { base: { ...initial }, fields: { ...initial } };
     if (this.fields.has(key)) restore(form, draft, initial);
     form.oninput = () => {
-      draft.fields = values(form);
+      const next = values(form);
+      if (draft.retry && Object.keys(next).every((id) => next[id] === draft.fields[id])) return;
+      draft.fields = next;
       delete draft.retry;
       if (JSON.stringify(draft.fields) === JSON.stringify(initial)) this.fields.delete(key);
       else this.fields.set(key, draft);

@@ -7,6 +7,7 @@ use serde_json::Value;
 
 /// Exclusive set of reversible application tables. No identities, receipts, history or blob bytes.
 const TABLES: &[&str] = &[
+    "inbox",
     "topic",
     "meeting",
     "point",
@@ -37,6 +38,11 @@ const TABLES: &[&str] = &[
     "recycle",
     "recycle_policy",
 ];
+
+/// Legacy packets contain the v4 journal with normalized plan sets only.
+pub(crate) fn legacy_table(name: &str) -> bool {
+    name == "plans" || TABLES.contains(&name) && !matches!(name, "inbox" | "planned_day")
+}
 
 /// Only known, validated schema columns may become SQL identifiers.
 pub(crate) struct Table {
@@ -115,21 +121,30 @@ impl Table {
     }
 }
 
-/// Install once per connection. Rolled back changes never escape the calling transaction.
+/// Install once per connection. A v4 connection upgraded in place already has the staging
+/// table and all the original triggers, but needs the new Inbox triggers before its next edit.
 pub(super) fn capture(db: &Transaction<'_>) -> Result<()> {
-    let ready: bool = db
+    let (ready, needs_inbox): (bool, bool) = db
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_temp_schema WHERE name='timeline_stage')",
+            "SELECT EXISTS(SELECT 1 FROM sqlite_temp_schema WHERE name='timeline_stage'),
+                NOT EXISTS(SELECT 1 FROM sqlite_temp_schema WHERE name='track_inbox_INSERT')
+                AND EXISTS(SELECT 1 FROM main.sqlite_schema WHERE name='inbox')",
             [],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .db()?;
     if ready {
+        if needs_inbox {
+            Table::load(db, "inbox")?.watch(db)?;
+        }
         return db.execute_batch("DELETE FROM temp.timeline_stage").db();
     }
     db.execute_batch("CREATE TEMP TABLE timeline_stage(entity TEXT,previous TEXT,latest TEXT)")
         .db()?;
     for name in TABLES {
+        if *name == "inbox" && !needs_inbox {
+            continue;
+        }
         Table::load(db, name)?.watch(db)?;
     }
     Ok(())

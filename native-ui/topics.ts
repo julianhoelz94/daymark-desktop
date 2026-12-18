@@ -1,8 +1,10 @@
 /** @file Show one topic or the combined view without changing record ownership. */
+import { mentionText } from "./mention-data";
 import type { Workspace } from "./bridge";
 import type { Editor } from "./editor";
 import { click, element, run } from "./elements";
 import { glyph } from "./symbol";
+import { topicColors } from "./topic-colors";
 import { label, text } from "./labels";
 
 /** Current name and visual cue for an immutable identity. */
@@ -29,18 +31,25 @@ function settings(editor: Editor, topic: Topic, index: number): void {
   const area = element<HTMLDetailsElement>("topic-settings");
   area.hidden = false;
   const color = element<HTMLInputElement>("topic-color");
-  color.value = topic.color ?? "#376f9b";
+  color.value = topic.color ?? "#007AFF";
+  element("topic-color-value").textContent = color.value.toUpperCase();
   const topicId = topic.id;
-  /** Reopen the disclosure without changing which record is selected. */
-  function redraw(): void {
+  /** Reopen the selected topic. @param focus - Control to restore after a successful change. */
+  function redraw(focus = "topic-name"): void {
     editor.paint();
     element<HTMLDetailsElement>("topic-settings").open = true;
-    element("topic-name").focus();
+    const selected = element("topic-swatches").querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (focus === "topic-swatches" && selected) selected.focus();
+    else element(focus).focus();
   }
-  /** Update one attribute on the bound topic. @param field - Changed attribute. @param value - Replacement value. */
-  async function change(field: string, value: unknown): Promise<void> {
+  /** Update one attribute on the bound topic.
+   * @param field - Changed attribute.
+   * @param value - Replacement value.
+   * @param focus - Control to resume after a redraw.
+   */
+  async function change(field: string, value: unknown, focus?: string): Promise<void> {
     await editor.drafts.commit({ kind: "manageTopic", edit: { topicId, field, value } });
-    redraw();
+    redraw(focus);
   }
   element<HTMLInputElement>("topic-name").value = topic.originalTitle ?? topic.title;
   editor.drafts.bind(
@@ -57,7 +66,17 @@ function settings(editor: Editor, topic: Topic, index: number): void {
   element<HTMLButtonElement>("topic-down").disabled = index === editor.drafts.data.topics.length - 1;
   click("topic-up", () => change("position", index - 1));
   click("topic-down", () => change("position", index + 1));
-  color.onchange = () => run(() => change("color", color.value));
+  topicColors(element("topic-swatches"), color.value, (value) =>
+    change("color", value, "topic-swatches"),
+  );
+  color.onchange = () =>
+    run(async () => {
+      try {
+        await change("color", color.value, "topic-color");
+      } finally {
+        color.value = topic.color ?? "#007AFF";
+      }
+    });
   label(element("topic-archive"), topic.archived ? "topicUnarchive" : "topicArchive");
   click("topic-archive", () => change("archived", !topic.archived));
 }
@@ -149,12 +168,12 @@ function entry(
 ): void {
   const button = document.createElement("button");
   button.dataset.id = row.id;
-  button.textContent = row.title;
+  button.textContent = mentionText(editor.drafts.data, row.title);
   if (view === "meeting") button.prepend(glyph("M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6m-6 4h4"));
   if (row.id === editor.selected) button.setAttribute("aria-current", "true");
   if (editor.topic === "*") {
     button.className = "owned";
-    button.style.borderInlineStartColor = owner.color ?? "#376f9b";
+    button.style.borderInlineStartColor = owner.color ?? "#007AFF";
     const badge = document.createElement("span");
     badge.textContent = title(owner);
     button.append(badge);

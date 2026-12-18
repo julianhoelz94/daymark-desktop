@@ -26,8 +26,9 @@ const TABLES: &[(&str, usize)] = &[
     ("mutation_receipt", 1),
 ];
 
-/// Tables introduced with the workflow migration.
+/// Domains introduced in schema 4 and later. Earlier snapshots contribute an empty set.
 const WORKFLOW: &[(&str, usize)] = &[
+    ("inbox", 1),
     ("agenda_template", 1),
     ("point_template", 1),
     ("point_origin", 1),
@@ -91,6 +92,7 @@ fn fingerprint(row: &Row<'_>, columns: usize) -> rusqlite::Result<Hash> {
 fn records(db: &Connection, table: &str, keys: usize, version: i64) -> Result<Records> {
     // Match exactly the v3 defaults and positional backfill without touching the old file.
     let projection = match table {
+        "inbox" if version < 5 => return Ok(Records::new()),
         "trial_batch" if version < 3 => return Ok(Records::new()),
         "topic" if version < 3 => "*, '#24766C', 0, rowid",
         "meeting" if version < 3 => "*, NULL, '', ''",

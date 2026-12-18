@@ -206,7 +206,9 @@ test("dated references preserve the exact reply and only unlink the reviewed sec
     await page.locator('[id^="discuss-"]').click();
     await page.locator("#week-show").click();
     const links = page.locator(".week-card .planner-link");
-    await expect(links).toHaveText(["Action item · 18.12.2026", "Agenda · 16.12.2026"]);
+    await expect(links).toHaveText(["Meeting · Dec 18", "Agenda · Dec 16"]);
+    await expect(links.first()).toHaveAccessibleName(/^Action item · 18\.12\.2026 · /);
+    await expect(links.last()).toHaveAccessibleName(/^Agenda · 16\.12\.2026 · /);
     await links.last().click();
     await expect(page.locator("#" + point)).toBeFocused();
     await page.locator("#week-open").click();
@@ -232,7 +234,10 @@ test("dated references preserve the exact reply and only unlink the reviewed sec
     await opened.locator("#week-open").click();
     await enter(opened, "#week-jump", "18.12.2026");
     await expect(opened.locator(".week-card")).toHaveAttribute("data-id", task);
-    await expect(opened.locator(".week-card .planner-link")).toHaveText("Action item · 18.12.2026");
+    await expect(opened.locator(".week-card .planner-link")).toHaveText("Meeting · Dec 18");
+    await expect(opened.locator(".week-card .planner-link")).toHaveAccessibleName(
+      /^Action item · 18\.12\.2026 · /,
+    );
     await opened.locator(".week-card .planner-link").click();
     await expect(opened.locator("#" + reply)).toBeFocused();
     await expect(opened.locator(".agenda-answer")).toHaveCount(2);

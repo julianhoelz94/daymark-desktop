@@ -192,7 +192,7 @@ function manage(editor: Editor): void {
  */
 export function mount(editor: Editor): void {
   const data = editor.drafts.data;
-  if (!data.writable || data.schemaVersion !== 4 || data.protected === undefined) return;
+  if (!data.writable || data.schemaVersion !== 5 || data.protected === undefined) return;
   const button = command(text("protectedManage"), () => manage(editor));
   button.id = "protection-manage";
   element("file-commands").append(button);

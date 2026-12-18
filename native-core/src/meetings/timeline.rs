@@ -87,6 +87,9 @@ enum Edit {
     },
     /// Check every affected row and reverse the entire action.
     Undo {
+        /// Optional Inbox destination checked by the workflow guard before receipt lookup.
+        #[serde(rename = "repositoryId")]
+        _repository_id: Option<String>,
         /// Existing action, including a possible group of changes.
         revision: i64,
     },
@@ -126,7 +129,7 @@ pub(super) fn apply(db: &Transaction<'_>, edit: &Value) -> Result<Option<String>
             Ok(Some(id.to_string()))
         }
         Edit::Retention { days } => bin::configure(db, days),
-        Edit::Undo { revision } => patch::undo(db, revision),
+        Edit::Undo { revision, .. } => patch::undo(db, revision),
         Edit::Restore {
             revision,
             reviewed_at,

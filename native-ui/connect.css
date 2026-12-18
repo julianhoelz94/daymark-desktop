@@ -55,10 +55,10 @@
   display: none;
 }
 #sidebar #sync-state[data-state="syncConfirmed"] {
-  color: #9edfd3;
+  color: #11604f;
 }
 #sidebar #sync-state:is([data-state="syncReview"], [data-state="syncCheck"]) {
-  color: #ffbec7;
+  color: #9c2542;
 }
 #picker .picker-extra {
   display: flex;

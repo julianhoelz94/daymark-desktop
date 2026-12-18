@@ -78,7 +78,9 @@ impl Owner {
         let plain = Zeroizing::new(keys.decrypt(&bytes)?);
         let (db, metadata) = image::memory(Some(&plain))?;
         file.check()?;
-        let writable = file.allows_write();
+        let allowed = file.allows_write();
+        let writable = allowed && metadata.version == super::LATEST;
+        let upgradeable = allowed && metadata.version < super::LATEST;
         if !writable {
             db.pragma_update(None, "query_only", true).db()?;
         }
@@ -87,7 +89,7 @@ impl Owner {
             file,
             metadata,
             writable,
-            upgradeable: false,
+            upgradeable,
             keys: Some(keys),
             sealed: Some(Committed {
                 bytes,
@@ -149,11 +151,81 @@ impl Owner {
             return Err("protected_operation");
         }
         let bytes = image::checked(&keys, &self.bytes()?)?;
-        let file = stage(self.path(), &bytes)?;
+        self.commit_image(keys, bytes, None, confirm)
+    }
+
+    /// Keep a byte-identical encrypted recovery point under a separate lease until publication.
+    pub(crate) fn pin_protected(&mut self, path: &Path) -> Result<LockedFile> {
+        self.connection(false)?;
+        let original = &self.sealed.as_ref().ok_or("protected_operation")?.bytes;
+        if image::read(self.path())? != *original {
+            return Err("identity_changed");
+        }
+        let pin = LockedFile::publish(path, stage(path, original)?)?;
+        self.verify_pin(&pin)?;
+        self.keys()?.verify_copy(original)?;
+        Ok(pin)
+    }
+
+    /// Reopen the protected backup and require the exact leased generation.
+    fn verify_pin(&self, pin: &LockedFile) -> Result<()> {
+        pin.check()?;
+        let bytes = image::read(pin.path())?;
+        if bytes != self.sealed.as_ref().ok_or("protected_operation")?.bytes {
+            return Err("backup_failed");
+        }
+        pin.check()
+    }
+
+    /// Adopt the validated in-memory migration only after replacing the encrypted on-disk image.
+    pub(crate) fn install_upgrade(
+        &mut self,
+        mut db: rusqlite::Connection,
+        pin: &LockedFile,
+    ) -> Result<()> {
+        if !self.can_upgrade() || !self.protected() {
+            return Err("upgrade_unavailable");
+        }
+        let metadata = super::inspect::inspect(&db)?;
+        if metadata.version != super::LATEST
+            || !metadata.supports_writer()
+            || metadata.repository != self.metadata.repository
+            || metadata.history != self.metadata.history
+        {
+            return Err("identity_changed");
+        }
+        let keys = self.keys()?.clone();
+        let bytes = image::checked(&keys, &image::serialize(&mut db)?)?;
+        self.commit_image(keys, bytes, Some(pin), LockedFile::confirm)?;
+        self.db = db;
+        self.metadata = metadata;
+        self.writable = true;
+        self.upgradeable = false;
+        Ok(())
+    }
+
+    /// Advisory leases cannot prevent a noncooperating application from changing the backup
+    /// during staging. Check its name and bytes again immediately before the atomic rename.
+    fn replace_staged(&self, file: NamedTempFile, pin: Option<&LockedFile>) -> Result<LockedFile> {
         if self.sealed.as_ref().ok_or("protected_operation")?.bytes != image::read(self.path())? {
             return Err("identity_changed");
         }
-        self.file = self.file.replace(file)?;
+        if let Some(pin) = pin {
+            self.verify_pin(pin)?;
+        }
+        self.file.replace(file)
+    }
+
+    /// Recheck the leased generation and replace only with verified ciphertext.
+    fn commit_image(
+        &mut self,
+        keys: Keys,
+        bytes: Vec<u8>,
+        pin: Option<&LockedFile>,
+        confirm: impl FnOnce(&LockedFile) -> Result<()>,
+    ) -> Result<()> {
+        let file = stage(self.path(), &bytes)?;
+        self.file = self.replace_staged(file, pin)?;
         self.keys = Some(keys);
         let state = self.sealed.insert(Committed {
             bytes,
@@ -161,6 +233,7 @@ impl Owner {
         });
         if confirm(&self.file).is_err() {
             self.writable = false;
+            self.upgradeable = false;
             return Err("protection_unconfirmed");
         }
         state.failed = false;

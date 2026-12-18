@@ -116,16 +116,34 @@ async function checkSidebar(page: Page, width: number) {
     expect(week.width - grid.width).toBe(24);
     const column = page.locator(".week-column").first();
     await expect(column).toHaveCSS("border-left-width", "0px");
+    const adjacent = page.locator(".week-column").nth(1);
+    expect(
+      await adjacent.evaluate((day) => getComputedStyle(day, "::before").borderInlineStartWidth),
+    ).toBe("1px");
+    await expect(adjacent.locator(".week-dayhead")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     const day = (await column.locator(".week-dayname").boundingBox())!;
     expect(day.x - grid.x).toBeLessThan(12);
     await expect(page.locator(".week-column[aria-current] .week-numeral")).toHaveCSS(
       "border-radius",
       "50%",
     );
+    await expect(page.locator("#search-shortcut")).toBeVisible();
+    await expect(page.locator(".week-counts")).toContainText("This week · 9 total");
     const card = page.locator(".week-card").first();
-    await expect(card).toHaveCSS("border-radius", "0px");
-    await expect(card).toHaveCSS("background-image", /radial-gradient/);
-    await expect(card).toHaveCSS("border-top-width", "0px");
+    await expect(page.locator("#sidebar")).toHaveCSS("background-color", "rgb(243, 244, 246)");
+    for (const event of [card, page.locator(".week-stack button").first()]) {
+      await expect(event).toHaveCSS("border-radius", "7px");
+      await expect(event).toHaveCSS("background-image", "none");
+      await expect(event).toHaveCSS("border-inline-start", "3px solid rgb(0, 122, 255)");
+      await expect(event).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
+    const link = card.locator(".planner-link").first();
+    const lines = await link.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
     const first = (await card.boundingBox())!;
     const second = (await page
       .locator(".week-column")
@@ -135,7 +153,11 @@ async function checkSidebar(page: Page, width: number) {
       .boundingBox())!;
     expect(second.x - first.x - first.width).toBeCloseTo(4, 1);
     const following = page.locator(".week-card + .week-card").first();
-    await expect(following).toHaveCSS("border-top", "4px solid rgb(255, 255, 255)");
+    const gap = await following.evaluate(
+      (row) =>
+        row.getBoundingClientRect().top - row.previousElementSibling!.getBoundingClientRect().bottom,
+    );
+    expect(gap).toBeCloseTo(4, 1);
     const last = await page
       .locator(".week-card")
       .evaluateAll((items) => Math.max(...items.map((item) => item.getBoundingClientRect().bottom)));
@@ -183,6 +205,38 @@ async function checkLayout(page: Page, info: TestInfo, name: string, width: numb
     }
   }
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+}
+
+/** Recolor a topic in the combined week while preserving task identity and dates.
+ * @param page - Combined Week with the original synthetic records.
+ * @param info - Private local output directory for opt-in captures.
+ */
+async function recolor(page: Page, info: TestInfo) {
+  const dot = page.getByRole("button", { name: "Change color for Coastlines" });
+  const cards = page.locator(".week-card, .week-stack button").filter({ hasText: "Coastlines" });
+  /** Read the visible schedule. @returns The occurrence and day of every matching event. */
+  const values = () =>
+    cards.evaluateAll((items) =>
+      items.map((node) => [node.getAttribute("data-occurrence"), node.getAttribute("data-day")]),
+    );
+  const locations = await values();
+  expect(locations).toHaveLength(4);
+  await dot.click();
+  const palette = page.locator(".color-dialog");
+  await expect(palette.locator("button[data-color]")).toHaveCount(7);
+  await expect(palette.locator('[data-color="#007AFF"]')).toBeFocused();
+  if (process.env.DAYMARK_CAPTURE_PILOT === "1")
+    await page.screenshot({ path: info.outputPath("studio-colors.png") });
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(dot).toBeFocused();
+  await expect(page.locator(".week-counts")).toContainText("All topics");
+  expect(await values()).toEqual(locations);
+  for (const card of await cards.all()) await expect(card).toHaveCSS("--topic", "#00A99D");
+  await expect(page.locator(".week-card").filter({ hasText: "Sable Press" }).first()).toHaveCSS(
+    "--topic",
+    "#FF3B30",
+  );
 }
 
 test("studio meetings and combined week fit at desktop widths and double text size", async ({
@@ -234,6 +288,7 @@ test("studio meetings and combined week fit at desktop widths and double text si
     await expect(page.locator(".week-column").first()).toBeInViewport();
     expect((await page.locator("#week-grid").boundingBox())!.y).toBeLessThan(220);
     expect((await page.locator(".week-card").first().boundingBox())!.width).toBeGreaterThan(145);
+    await recolor(page, info);
     await changeMonth(page);
   } finally {
     await host.stop();
@@ -264,7 +319,10 @@ async function changeMonth(page: Page) {
   await expect(page.locator("#sidebar")).toBeHidden();
   expect((await grid.boundingBox())!.width).toBeGreaterThan(width + 190);
   await page.keyboard.press("Control+k");
-  await expect(page.locator("#search-query")).toBeFocused();
+  await expect(page.locator("#command-query")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#sidebar")).toBeHidden();
+  await expect(page.locator("#toggle-sidebar")).toBeFocused();
   await page.locator("#tabs .tab-title").first().click();
   await expect(page.locator("#meeting-name")).toHaveText(meetingTitle);
   await expect(page.locator("#decision-body")).toHaveText(decision);

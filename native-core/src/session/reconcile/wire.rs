@@ -155,6 +155,15 @@ pub(super) fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+/// Never reinterpret an Inbox action or an unknown table as a legacy mutation.
+fn legacy_change(change: &Change) -> bool {
+    !change.action.starts_with("inbox.")
+        && change
+            .rows
+            .iter()
+            .all(|row| crate::meetings::timeline::journal::legacy_table(&row.table))
+}
+
 impl Packet {
     /// Collect all portable changes and referenced immutable attachments.
     pub fn from_owner(owner: &mut Owner) -> Result<Self> {
@@ -170,7 +179,7 @@ impl Packet {
             changes: vec![],
             blobs: BTreeMap::new(),
         };
-        if packet.schema != 4 {
+        if packet.schema != storage::LATEST as u32 {
             return Err(IDENTITY);
         }
         let db = owner.connection(false)?;
@@ -188,7 +197,7 @@ impl Packet {
             return Err(BAD);
         }
         let packet: Self = serde_json::from_slice(bytes).map_err(|_| BAD)?;
-        if packet.protocol != 1 || packet.schema != 4 {
+        if packet.protocol != 1 || !matches!(packet.schema, 4 | 5) {
             return Err(IDENTITY);
         }
         let index = packet.positions();
@@ -197,6 +206,9 @@ impl Packet {
             return Err(BAD);
         }
         for c in &packet.changes {
+            if packet.schema == 4 && !legacy_change(c) {
+                return Err(IDENTITY);
+            }
             if !index.contains_key(&c.id) || !sent.insert(&c.id) || !c.valid() {
                 return Err(BAD);
             }
@@ -233,7 +245,7 @@ impl Packet {
 
     /// Bind identity, common history and every omitted change to the selected repository.
     pub fn check(&self, owner: &mut Owner) -> Result<()> {
-        if owner.schema_version() != self.schema
+        if owner.schema_version() != storage::LATEST as u32
             || owner.identity() != (&self.repository, &self.history)
             || self.prefix != prefix(owner.connection(false)?)?
         {
