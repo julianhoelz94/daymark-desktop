@@ -454,6 +454,37 @@ it("uses the suspended date, projection and topic rather than the live selection
   expect(host.childElementCount).toBe(0);
 });
 
+it.each([true, false])(
+  "awaits a delayed first window check before acknowledging a draft (primary %s)",
+  async (primary) => {
+    disposeTabs(editor);
+    initial = primary ? { layoutEnabled: true } : {};
+    editor = new Editor(structuredClone(fixture), paint);
+    paint();
+    // A write or modal can defer the startup check until the next one-second poll.
+    const screen = document.querySelector("main")!;
+    screen.dataset.saving = "true";
+    await pause();
+    delete screen.dataset.saving;
+    draft();
+    await pause(450);
+    expect(drafts).toHaveLength(1);
+    layoutCommand(editor, "pin");
+    openBeside(editor, "task", "a");
+    expect(writes).toHaveLength(0);
+    expect(element("draft-state").textContent).not.toContain("Draft saved");
+    await pause(550);
+    if (primary) {
+      expect(element("draft-state").textContent).not.toContain("Draft saved");
+      await pause(30);
+      const layout = writes.at(-1)!;
+      expect(layout.pinned).toEqual([layout.active]);
+      expect(layout.tabs.find((tab) => tab.id === layout.split)?.selected).toBe("a");
+    } else expect(writes).toHaveLength(0);
+    expect(element("draft-state").textContent).toContain("Draft saved");
+  },
+);
+
 it("withholds the draft acknowledgement until a last-minute split is durable after repaint", async () => {
   draft();
   await pause(450);

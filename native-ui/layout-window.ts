@@ -278,10 +278,7 @@ export class WindowTabs {
    * @returns Whether restoring the active view already painted this revision.
    */
   private resume(update: Update): boolean {
-    if (update.layoutEnabled) {
-      this.store.enabled = true;
-      this.store.schedule();
-    }
+    this.store.initialize(update.layoutEnabled);
     if (update.layoutDamaged) status(text("layoutDamaged"), true);
     if (!update.layout) {
       this.others.push(...update.recovered, ...update.incoming);

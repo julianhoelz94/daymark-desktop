@@ -59,7 +59,9 @@ export function arrange(preset: SavedLayout, live: TabView[]): SavedLayout {
 /** Coalesce rapid selection changes, and serialize a final write before a deliberate close. */
 export class LayoutStore {
   enabled = false;
-  pending = false;
+  // Until the first tab check returns, a saved draft may still need a primary window layout.
+  pending = true;
+  private initialized = false;
   private generation = 0;
   private writing = 0;
   private urgent = false;
@@ -88,6 +90,20 @@ export class LayoutStore {
       window.clearTimeout(this.timer);
       this.enabled = false;
     });
+  }
+
+  /** Resolve layout ownership once, including changes made while the host check was deferred.
+   * @param primary - The host grants only the first window permission to persist this layout.
+   */
+  initialize(primary = false): void {
+    if (this.initialized) return;
+    this.initialized = true;
+    this.enabled = primary;
+    if (primary) this.schedule(true);
+    else {
+      this.pending = false;
+      this.changed();
+    }
   }
 
   /** Delay reads until selection restoration. @param structural - Flush tab and pane changes promptly. */
