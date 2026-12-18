@@ -9,7 +9,7 @@ import { text } from "./labels";
  * @returns Standard base64 without a data URL prefix.
  * @throws When the selected clipboard item fails the size or PNG checks.
  */
-async function encode(file: File): Promise<string> {
+export async function encode(file: File): Promise<string> {
   if (file.type !== "image/png" || file.size < 57 || file.size > 1024 * 1024) throw Error("invalidPng");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const signature = [137, 80, 78, 71, 13, 10, 26, 10];

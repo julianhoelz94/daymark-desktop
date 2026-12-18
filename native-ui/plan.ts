@@ -1,11 +1,13 @@
 /** @file Move a saved plan to next Monday by drag or button, with one revision-checked undo. */
 import type { Occurrence } from "../src/entities/commands";
 import { isoDay } from "./date-field";
-import { element } from "./elements";
+import { shortcut } from "./week-controls";
+import { element, run } from "./elements";
 import { calendarDay, text } from "./labels";
 
 /** A reversible change is valid for just one occurrence and committed revision. */
 interface Reversal {
+  merged: boolean;
   id: string;
   revision: number;
   from: string;
@@ -70,24 +72,26 @@ export class Plan {
   private reverse?: Reversal;
 
   /**
-   * Offer undo for a single move only when it did not combine existing assignments.
+   * Remember whether the destination already had its own assignment.
    * @param previous - Original set of planned days.
    * @param revision - Result revision from the committed receipt.
    */
   remember(previous: Occurrence, revision: number): void {
     const from = element<HTMLSelectElement>("move-from").value;
     const to = isoDay(element<HTMLInputElement>("move-to").value);
-    this.reverse = previous.planned.includes(to)
-      ? undefined
-      : { id: previous.id, revision, from: to, to: from };
+    this.reverse =
+      from === to
+        ? undefined
+        : { id: previous.id, revision, from: to, to: from, merged: previous.planned.includes(to) };
   }
 
   /**
    * Bind the shortcuts on an editable, scheduled occurrence only.
    * @param occurrence - Visible occurrence.
    * @param revision - Currently displayed repository revision.
+   * @param restore - Re-add the original day after a move onto an existing plan.
    */
-  mount(occurrence: Occurrence, revision: number): void {
+  mount(occurrence: Occurrence, revision: number, restore?: (day: string) => Promise<void>): void {
     const select = element<HTMLSelectElement>("move-from");
     // Another window may have moved the draft's source. Never substitute a different day.
     if (!select.value) {
@@ -110,29 +114,29 @@ export class Plan {
     update();
     bindDrop(chip, target);
     const undo = this.reverse;
-    if (undo?.id === occurrence.id && undo.revision === revision) this.bindUndo(undo, select);
+    if (undo?.id === occurrence.id && undo.revision === revision && (!undo.merged || restore))
+      this.bindUndo(undo, select, restore);
   }
 
   /**
    * Leave native text editing shortcuts intact and scope undo to the active task.
    * @param change - Checked inverse of the prior move.
    * @param select - Editable assignment selector.
+   * @param restore - Optional callback when a destination was already planned.
    */
-  private bindUndo(change: Reversal, select: HTMLSelectElement): void {
+  private bindUndo(
+    change: Reversal,
+    select: HTMLSelectElement,
+    restore?: (day: string) => Promise<void>,
+  ): void {
     const button = element<HTMLButtonElement>("undo-move");
     button.hidden = false;
     button.onclick = () => {
+      if (change.merged) return run(() => restore!(change.to));
       select.value = change.from;
       this.reverse = undefined;
       submit(change.to);
     };
-    element("action-view").onkeydown = (event) => {
-      if ((event.target as Element).closest("input,textarea,select") || event.shiftKey || event.altKey)
-        return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        button.click();
-      }
-    };
+    shortcut(element("action-view"), button);
   }
 }
