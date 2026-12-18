@@ -194,7 +194,7 @@ fn protected_upgrade() {
     let before = file(&mut host, "A", "open", &path).unwrap();
     assert_eq!(before["canUpgrade"], true);
     let after = install(&mut host, "A", "upgrade").unwrap();
-    assert_eq!(after["schemaVersion"], 3);
+    assert_eq!(after["schemaVersion"], 4);
     assert_eq!(before["repositoryId"], after["repositoryId"]);
     assert_eq!(after["writable"], true);
     assert_eq!(

@@ -406,7 +406,17 @@ fn moving_an_assignment_preserves_all_other_occurrences_and_earlier_receipts() {
         let mut request = move_request(&expected, day);
         expected["revision"] = json!(revision);
         expected["occurrences"][0]["planned"] = planned;
-        assert_eq!(send(&mut owner, request.clone()), expected);
+        let moved = send(&mut owner, request.clone());
+        if revision == 3 {
+            let event = &moved["workflows"]["timeline"]["events"][0];
+            assert_eq!(event["action"], "move");
+            assert_eq!(event["target"], expected["occurrences"][0]["id"]);
+            expected["workflows"]["timeline"]["events"]
+                .as_array_mut()
+                .unwrap()
+                .insert(0, event.clone());
+        }
+        assert_eq!(moved, expected);
         assert_eq!(
             send(
                 &mut owner,

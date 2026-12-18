@@ -1,5 +1,7 @@
 //! Window-bound routing. The desktop serializes calls on a worker outside the WebView event loop.
 
+mod attachments;
+mod installation;
 mod restore;
 pub mod schedule;
 mod tabs;
@@ -32,7 +34,8 @@ pub fn operation(request: &Value) -> Result<&str> {
     let names: Vec<&str> =
         serde_json::from_str(include_str!("../../operations.json")).map_err(|_| bad)?;
     let payload = match kind {
-        "execute" | "schedule" | "trialPreview" | "trialConfirm" => Some("command"),
+        "resource" | "openBookmark" | "saveResource" | "execute" | "schedule" | "trialPreview"
+        | "trialConfirm" => Some("command"),
         "tabs" => Some("edit"),
         _ => None,
     };
@@ -48,6 +51,8 @@ pub fn operation(request: &Value) -> Result<&str> {
 /// Bound windows have no authority over another window's file, review or command stream.
 #[derive(Default)]
 pub struct Sessions {
+    /// Installation key loaded lazily at the first editable open.
+    device: Option<String>,
     /// Window transfers and local draft checkpoints.
     tabs: tabs::Tabs,
     /// Isolated opt-in test copies belong to this session.
@@ -74,8 +79,15 @@ fn name(path: &Path) -> String {
 
 /// Read a complete workspace or perform one checked edit.
 fn execute(owner: &mut Owner, command: Value, duplicate: bool) -> Result<Value> {
-    let write = command["kind"] != "read";
+    let write = !matches!(command["kind"].as_str(), Some("read" | "timelineReview"));
     let mut snapshot = meetings::execute(owner.connection(write)?, command)?;
+    if owner.writable() && snapshot["workflows"]["timeline"].is_object() {
+        let id: String = owner
+            .connection(false)?
+            .query_row("SELECT id FROM temp.device_identity", [], |row| row.get(0))
+            .map_err(|_| "storage_error")?;
+        snapshot["workflows"]["timeline"]["device"] = json!(id);
+    }
     snapshot["tabsEnabled"] = json!(true);
     let trial = trial::describe(owner)?;
     if !trial.is_null() {
@@ -163,6 +175,7 @@ impl Sessions {
         if duplicate {
             owner.restrict()?;
         }
+        self.identify(&mut owner)?;
         let state = execute(&mut owner, json!({"kind":"read","version":1}), duplicate)?;
         self.close(label);
         let path = owner.path().to_owned();
@@ -220,6 +233,9 @@ impl Sessions {
             ("schedule", _) => self.schedule(label, request["command"].take()),
             ("trialPreview" | "trialConfirm" | "trialCancel" | "trialReturn", _) => {
                 self.trial(label, &request)
+            }
+            ("resource" | "openBookmark" | "saveResource", choice) => {
+                self.attachment(label, kind, &request["command"], choice)
             }
             ("execute", _) => self.command(label, request["command"].take()),
             ("close", _) => {

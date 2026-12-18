@@ -4,6 +4,8 @@ import { isoDay } from "./date-field";
 import { element, run, status } from "./elements";
 import { calendarDay, text } from "./labels";
 import { button, change, commit, dateForm, node, shortcut } from "./week-controls";
+import { groupDrag } from "./planner-drag";
+import { moveIntent, movedPlan } from "./planner";
 import type { Card } from "./week-days";
 
 /** Exact source, destination and revision for one undo per window. */
@@ -62,7 +64,15 @@ export function undo(editor: Editor, host: HTMLElement): void {
  * @param revision - Acknowledged repository revision.
  */
 function moved(editor: Editor, source: Card, destination: string, revision: number): void {
-  if (source.planned && source.day !== destination) moves.set(editor, { source, destination, revision });
+  if (source.planned && source.day !== destination) {
+    if (editor.drafts.data.workflows?.planner) {
+      queueMicrotask(() =>
+        status(text(source.occurrence.planned.includes(destination) ? "weekMerged" : "weekMoved")),
+      );
+      return movedPlan(editor, revision, destination);
+    }
+    moves.set(editor, { source, destination, revision });
+  }
   editor.calendar.anchor = destination;
   editor.calendar.card = undefined;
 }
@@ -103,6 +113,7 @@ function inlineDate(editor: Editor, source: Card, panel: HTMLElement): void {
     key,
     (v) => {
       target = isoDay(v["week-card-date"]);
+      if (source.planned && editor.drafts.data.workflows?.planner) return moveIntent([source], target);
       return command(source, target);
     },
     (saved) => moved(editor, source, target, saved.revision),
@@ -158,6 +169,7 @@ export function cardEditor(editor: Editor, cards: Card[], panel: HTMLElement): v
  * @returns Per-grid drag and drop handlers.
  */
 export function drag(editor: Editor) {
+  if (editor.drafts.data.writable && editor.drafts.data.workflows?.planner) return groupDrag(editor);
   let source: Card | undefined;
   /** Clear a local drag even when cancelled outside its source day. */
   function reset(): void {

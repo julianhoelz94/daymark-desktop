@@ -1,6 +1,7 @@
 /** @file Project calendar days and occurrence identities without converting them to local instants. */
 import type { Occurrence } from "../src/entities/commands";
 import type { Workspace } from "./bridge";
+import { isClosed, visibleChild } from "./taskflow-state";
 
 /** Display topic and task labels separately from the independently scheduled occurrence. */
 export interface WeekItem {
@@ -71,17 +72,19 @@ function columns(anchor: string): Column[] {
  * @param board - Visible columns and aggregate counters.
  * @param item - One scheduled or unscheduled instance.
  * @param weekend - ISO days omitted by the workday preference.
+ * @param closed - Exclude terminal work from workload counts.
  */
-function assign(board: Board, item: WeekItem, weekend: Set<string>): void {
+function assign(board: Board, item: WeekItem, weekend: Set<string>, closed: boolean): void {
   const { planned, due } = item.occurrence;
-  if (!planned.length && !due) board.unscheduled.push(item);
+  if (!closed && !planned.length && !due) board.unscheduled.push(item);
   const dates = new Set(planned);
-  for (const day of weekend) if (dates.has(day) || due === day) board.hidden++;
+  if (!closed) board.hidden += Array.from(weekend).filter((day) => dates.has(day) || due === day).length;
   for (const column of board.days) {
     const day = column.iso;
     const plan = dates.has(day);
     if (!plan && day !== due) continue;
     column.cards.push({ ...item, day, planned: plan, due: day === due });
+    if (closed) continue;
     board.cards++;
     if (plan) board.planned++;
     if (day === due) board.deadlines++;
@@ -94,9 +97,18 @@ function assign(board: Board, item: WeekItem, weekend: Set<string>): void {
  * @param filter - Stable topic ID or "*" for the combined view.
  * @param anchor - ISO day within the selected week.
  * @param workdays - Hide weekend columns without changing the model.
- * @returns Visible cards and distinct role counts.
+ * @param showClosed - Keep closed cards for inspection and reopening.
+ * @param showHidden - Temporarily reveal collapsed subtasks in this tab.
+ * @returns Visible cards and distinct open role counts.
  */
-export function project(data: Workspace, filter: string, anchor: string, workdays: boolean): Board {
+export function project(
+  data: Workspace,
+  filter: string,
+  anchor: string,
+  workdays: boolean,
+  showClosed = true,
+  showHidden = false,
+): Board {
   const topics = new Map(
     data.topics.filter((t) => (filter === "*" ? !t.archived : t.id === filter)).map((t) => [t.id, t]),
   );
@@ -108,7 +120,9 @@ export function project(data: Workspace, filter: string, anchor: string, workday
     const task = tasks.get(occurrence.taskId);
     if (!task) continue;
     const topic = topics.get(task.topicId);
-    if (topic) assign(board, { task, topic, occurrence }, weekend);
+    const closed = !!data.workflows?.taskflow && isClosed(occurrence.status ?? task.status);
+    if (topic && (!closed || showClosed) && (showHidden || visibleChild(data, task.id)))
+      assign(board, { task, topic, occurrence }, weekend, closed);
   }
   return board;
 }

@@ -1,4 +1,12 @@
 /** @file Navigate by stable IDs and send meeting and planning changes through the local host. */
+import { renderViews } from "./views";
+import { mount as views } from "./views";
+import { mount as timebook } from "./timebook";
+import { mount as sessionbook } from "./sessionbook";
+import { mount as taskflow } from "./taskflow";
+import { mount as resources } from "./resources";
+import { mount as timeline } from "./timeline";
+import { mount as planner } from "./planner";
 import { bindAttachment } from "./attachment";
 import { type Workspace } from "./bridge";
 import { dateField, isoDay } from "./date-field";
@@ -12,8 +20,10 @@ import { destinationField } from "./topics";
 import { meetingForm, meeting, focusReply } from "./agenda";
 import { week, editWeek, restorePlan, type CalendarState } from "./week";
 import { Sidebar } from "./sidebar";
+/** Alternative projections share the same calendar selection. */
+type Projection = "board" | "today" | "month" | "goals" | "review";
 /** The selected tab remembers its view independently of its topic filter. */
-type View = "meeting" | "action" | "new-meeting" | "new-task" | "week";
+type View = Projection | "meeting" | "action" | "new-meeting" | "new-task" | "week";
 
 /**
  * Store the stable record identity with its displayed text.
@@ -88,7 +98,7 @@ export class Editor {
 
   /** Change a filter without losing the open week. @param id - Topic ID or all active topics. */
   filterTopic(id: string): void {
-    if (this.view !== "week") return this.chooseTopic(id);
+    if (this.view !== "week" && !this.projected()) return this.chooseTopic(id);
     this.topic = id;
     this.calendar.card = undefined;
     this.paint();
@@ -133,21 +143,41 @@ export class Editor {
   /** Repair obsolete selections after a refresh, never erasing the corresponding draft. */
   private reconcile(): void {
     const data = this.drafts.data;
-    if (!this.topic && data.topics.length) {
-      this.topic = data.topics[0].id;
+    if (this.topic !== "*" && !data.topics.some((t) => t.id === this.topic)) {
+      this.topic = data.topics[0]?.id ?? "";
       this.first();
     }
     if (this.view === "action" && !data.tasks.some((t) => t.id === this.selected)) this.first();
+    if (this.view === "meeting" && !data.meetings.some((m) => m.id === this.selected)) this.first();
   }
 
   /** Render the current topic and records. @returns Default keyboard destination. */
   render(): string {
+    const focus = this.page();
+    if (this.drafts.data.workflows) {
+      for (const mount of [views, timebook, sessionbook, taskflow, resources, timeline, planner])
+        mount(this);
+    }
+    return focus;
+  }
+
+  /** Is a shared projection active? @returns Whether to keep the current date and layout. */
+  private projected(): boolean {
+    return ["board", "today", "month", "goals", "review"].includes(this.view);
+  }
+
+  /** Mount a fresh page before adding workflow controls. @returns Default focus target. */
+  private page(): string {
     const data = this.drafts.data;
     this.saveBeforeNavigation = undefined;
     this.reconcile();
     orphan(this);
     this.sidebar.render(this);
-    element("detail").hidden = this.view === "week";
+    element("detail").hidden = this.view === "week" || this.projected();
+    if (this.projected()) {
+      element("views").hidden = false;
+      return renderViews(this);
+    }
     if (this.view === "week") return week(this);
     if (!this.topic) return this.empty(data.writable ? "getStarted" : "noTopics");
     if (this.view === "meeting") return meeting(this);
@@ -221,10 +251,20 @@ export class Editor {
     const data = this.drafts.data;
     const task = data.tasks.find((item) => item.id === this.selected)!;
     const occurrences = data.occurrences.filter((o) => o.taskId === task.id);
-    const occurrence = occurrences.find((o) => o.id === this.calendar.occurrence) ?? occurrences[0];
-    const link = data.links.find((item) => item.kind === "action" && item.taskId === task.id);
+    const occurrence =
+      occurrences.find((o) => o.id === this.calendar.occurrence) ??
+      occurrences.find((o) => !["completed", "not_relevant"].includes(o.status ?? "todo")) ??
+      occurrences[0];
+    const link = data.links.find(
+      (item) =>
+        item.kind === "action" &&
+        item.taskId === task.id &&
+        data.meetings.some((m) => m.id === item.meetingId) &&
+        (!item.replyId || data.replies.some((r) => r.id === item.replyId)),
+    );
     element("action-view").hidden = false;
     record("action-name", task.id, task.title);
+    if (!occurrence) return "action-name";
     record(
       "planned-days",
       occurrence.id,

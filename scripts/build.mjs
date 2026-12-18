@@ -14,7 +14,25 @@ const assets = [
   "serif-OFL.txt",
   "coast.svg",
 ];
-const styles = ["fonts", "agenda", "week", "trial", "search", "tabs", "schedule", "folio", "month"];
+const styles = [
+  "fonts",
+  "agenda",
+  "week",
+  "trial",
+  "search",
+  "tabs",
+  "schedule",
+  "folio",
+  "month",
+  "features",
+  "views",
+  "timebook",
+  "sessionbook",
+  "taskflow",
+  "resources",
+  "timeline",
+  "planner",
+];
 
 /**
  * Build a self-contained picker. Reject stale or unexpected files before Tauri embeds the folder.

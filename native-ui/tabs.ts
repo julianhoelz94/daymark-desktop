@@ -298,6 +298,7 @@ class WindowTabs {
   private idle(): boolean {
     return (
       this.bar.isConnected &&
+      !document.querySelector("dialog[open]") &&
       !this.composing &&
       !this.closing &&
       !this.listeners.signal.aborted &&

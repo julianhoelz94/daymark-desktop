@@ -1,5 +1,12 @@
 /** @file Local English resources for the desktop shell, including all host errors. */
 
+import { viewsLabels } from "./views-labels";
+import { timebookLabels } from "./timebook-labels";
+import { sessionbookLabels } from "./sessionbook-labels";
+import { taskflowLabels } from "./taskflow-labels";
+import { resourcesLabels } from "./resources-labels";
+import { timelineLabels } from "./timeline-labels";
+import { plannerLabels } from "./planner-labels";
 import { agendaLabels } from "./agenda-labels";
 import { monthLabels } from "./month-labels";
 import { weekLabels } from "./week-labels";
@@ -9,6 +16,44 @@ import { searchLabels } from "./search-labels";
 import { scheduleLabels } from "./schedule-labels";
 /** English is the required baseline. Never use localized labels as stored field values. */
 export const english = {
+  ...viewsLabels,
+  table_agenda_template: "Agenda templates",
+  table_point_template: "Template sources",
+  table_point_origin: "Postponed points",
+  table_meeting_series: "Recurring meetings",
+  table_task_edge: "Related tasks",
+  table_task_series: "Recurring tasks",
+  table_occurrence_skip: "Skipped occurrences",
+  table_timeline_event: "History entries",
+  table_timeline_delta: "Change details",
+  table_meeting_done: "Completed meetings",
+  table_recycle: "Recycle bin",
+  table_recycle_policy: "Retention settings",
+  table_resource_format: "Attachment formats",
+  table_meeting_resource: "Meeting attachments",
+  table_note_resource: "Note attachments",
+  table_goal: "Goals",
+  table_goal_task: "Goal links",
+  table_task_estimate: "Estimates",
+  table_daily_hours: "Daily totals",
+  table_hours_reminder: "Hours reminders",
+  table_focus_session: "Focus sessions",
+  table_hours_notice: "Delivered reminders",
+
+  ...timebookLabels,
+  ...sessionbookLabels,
+  ...taskflowLabels,
+  ...resourcesLabels,
+  ...timelineLabels,
+  ...plannerLabels,
+  tabBoard: "Board",
+  tabToday: "Today",
+  tabMonth: "Month",
+  tabReview: "Review",
+  tabGoals: "Goals",
+  dismissPanel: "Close panel",
+  outdatedView: "This file changed in another window. Review the updated records and try again.",
+  workflowData: "Workflow records",
   ...agendaLabels,
   ...monthLabels,
   ...weekLabels,

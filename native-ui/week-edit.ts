@@ -1,5 +1,5 @@
 /** @file Edit a saved task without replacing the plans or status of its other occurrences. */
-import type { Occurrence } from "../src/entities/commands";
+import type { Occurrence, TaskStatus } from "../src/entities/commands";
 import { focusReply } from "./agenda-rows";
 import { encode } from "./attachment";
 import { isoDay } from "./date-field";
@@ -8,6 +8,9 @@ import { element, run, status } from "./elements";
 import { text, calendarDay, type Label } from "./labels";
 import { button, change, commit, dateForm, node, priorities, save, statuses } from "./week-controls";
 import { today } from "./week-days";
+import { commands, setStatus } from "./taskflow-control";
+import { review } from "./taskflow-scope";
+import { meetingLinks } from "./planner-links";
 
 /**
  * Restore the original day after merging two plans. The surviving destination is never removed.
@@ -42,7 +45,11 @@ function setting(
   select.id = id;
   for (const [key, title] of Object.entries(choices)) select.add(new Option(text(title), key));
   select.value = current;
-  select.onchange = () => update(select.value);
+  select.onchange = () => {
+    const value = select.value;
+    select.value = current;
+    update(value);
+  };
   label.append(select);
   return label;
 }
@@ -64,7 +71,7 @@ function settings(editor: Editor, occurrence: Occurrence, host: HTMLElement): vo
   focus.setAttribute("aria-pressed", String(Boolean(task.focus)));
   group.append(
     setting("week-status", "weekStatus", statuses, occurrence.status ?? task.status, (value) =>
-      save(editor, occurrence, "status", value, "week-status"),
+      setStatus(editor, occurrence, value as TaskStatus, "week-status"),
     ),
     setting(
       "week-priority",
@@ -195,6 +202,12 @@ function attachment(editor: Editor, occurrence: Occurrence, host: HTMLElement): 
  * @param host - Task detail footer.
  */
 function deletion(editor: Editor, occurrence: Occurrence, host: HTMLElement): void {
+  if (editor.drafts.data.workflows?.taskflow) {
+    const remove = button(text("weekDelete"), () => review(editor, occurrence, "delete"), "week-delete");
+    remove.className = "danger";
+    host.append(remove);
+    return;
+  }
   const warning = node("div", "", "week-tools");
   const cancel = button(text("cancel"), () => {
     warning.hidden = true;
@@ -240,7 +253,13 @@ export function editWeek(editor: Editor, occurrence: Occurrence): void {
   host.append(show);
   if (occurrence.originalKey)
     host.append(node("span", text("weekRepeat", { key: occurrence.originalKey })));
-  links(editor, occurrence.taskId, host);
+  const data = editor.drafts.data;
+  if (data.workflows?.planner) {
+    const task = data.tasks.find((item) => item.id === occurrence.taskId)!;
+    const topic = data.topics.find((item) => item.id === task.topicId)!;
+    meetingLinks(editor, { task, topic, occurrence }, host);
+  } else links(editor, occurrence.taskId, host);
+  commands(editor, host, occurrence);
   if (!editor.drafts.data.writable) return;
   dates(editor, occurrence, host);
   settings(editor, occurrence, host);

@@ -35,6 +35,8 @@ export function status(message: string, error = false): void {
   const node = element("status");
   node.textContent = message;
   node.classList.toggle("error", error);
+  const alert = document.querySelector<HTMLElement>("dialog[open]:last-of-type .dialog-error");
+  if (alert) alert.textContent = error ? message : "";
   if (error) node.scrollIntoView?.({ block: "nearest" });
 }
 

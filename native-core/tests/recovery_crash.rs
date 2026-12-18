@@ -23,7 +23,9 @@ fn terminate_after(candidate: &Path, marker: String) {
         Some(move |event: TraceEvent<'_>| {
             if let TraceEvent::Profile(statement, _) = event {
                 let sql = statement.sql().replace([' ', '"'], "").to_uppercase();
-                if sql.contains(&marker) {
+                if (marker == "COMMIT" && sql.trim().trim_end_matches(';') == "COMMIT")
+                    || (marker != "COMMIT" && sql.contains(&marker))
+                {
                     process::exit(73);
                 }
             }
@@ -82,6 +84,8 @@ fn interrupt_each_migration_write() {
         "ALTERTABLEMEETING",
         "UPDATETOPIC",
         "CREATETABLETRIAL_BATCH",
+        "CREATETABLEDAILY_HOURS",
+        "CREATETABLETIMELINE_EVENT",
         "UPDATEREPOSITORYSETMIN_WRITER",
         "INSERTINTOSCHEMA_HISTORY",
         "PRAGMAUSER_VERSION=",

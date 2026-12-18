@@ -15,6 +15,8 @@ const INVALID: &str = "invalid_request";
 pub(super) enum Command<'a> {
     /// A snapshot with an optional freshness requirement.
     Read(Option<i64>),
+    /// Inspect one stored version without advancing the current head.
+    Timeline(i64, &'a Value),
     /// A complete, normalized mutation.
     Write(Write<'a>),
 }
@@ -42,6 +44,13 @@ pub(super) struct Write<'a> {
     rename_all_fields = "camelCase"
 )]
 pub(super) enum Operation<'a> {
+    /// A closed set of transaction-scoped workflow edits.
+    Workflow {
+        /// Domain owning the validated edit.
+        feature: &'a str,
+        /// Operation details checked by its domain.
+        edit: &'a Value,
+    },
     /// Edit one topic by stable identity.
     ManageTopic {
         /// Closed, typed fields for the requested change.
@@ -265,7 +274,7 @@ fn point(value: &Value) -> Result<Point<'_>> {
 }
 
 /// Canonicalize omission, duplicates and input order for later receipt comparison.
-fn action(value: &Value) -> Result<Action<'_>> {
+pub(super) fn action(value: &Value) -> Result<Action<'_>> {
     only(value, &[], &["title", "planned", "due"])?;
     let mut planned = BTreeSet::new();
     if let Some(days) = value.get("planned") {
@@ -293,6 +302,13 @@ fn operation<'a>(kind: &str, input: &'a Value) -> Result<Operation<'a>> {
         )
     };
     Ok(match kind {
+        "workflow" => {
+            fields(&["feature", "edit"])?;
+            Operation::Workflow {
+                feature: input["feature"].as_str().ok_or(INVALID)?,
+                edit: &input["edit"],
+            }
+        }
         "manageTopic" => {
             fields(&["edit"])?;
             Operation::ManageTopic {
@@ -368,6 +384,13 @@ pub(super) fn decode(input: &Value) -> Result<Command<'_>> {
         return Err("unsupported_version");
     }
     let kind = input["kind"].as_str().ok_or(INVALID)?;
+    if kind == "timelineReview" {
+        only(input, &["query", "expectedRevision"], &["kind", "version"])?;
+        return Ok(Command::Timeline(
+            revision(&input["expectedRevision"])?,
+            &input["query"],
+        ));
+    }
     if kind == "read" {
         only(input, &[], &["version", "kind", "expectedRevision"])?;
         return Ok(Command::Read(

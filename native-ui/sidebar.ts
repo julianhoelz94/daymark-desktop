@@ -15,7 +15,10 @@ function shortcuts(editor: Editor): void {
   const { data } = editor.drafts;
   const list = element("topic-list");
   const totals = new Map<string, number>();
-  for (const { topicId } of data.tasks) totals.set(topicId, (totals.get(topicId) ?? 0) + 1);
+  for (const { topicId } of data.tasks.filter(
+    (t) => !data.workflows || !["completed", "not_relevant"].includes(t.status),
+  ))
+    totals.set(topicId, (totals.get(topicId) ?? 0) + 1);
   for (const topic of data.topics) {
     if (topic.archived && topic.id !== editor.topic) continue;
     const button = document.createElement("button");
@@ -65,7 +68,20 @@ export class Sidebar {
       sidebar.hidden = hide;
       toggle.setAttribute("aria-expanded", String(!hide));
     };
-    const overlay = getComputedStyle(sidebar).position === "fixed";
+    let overlay = getComputedStyle(sidebar).position === "fixed";
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => {
+        if (!sidebar.isConnected) {
+          observer.disconnect();
+          return;
+        }
+        const next = getComputedStyle(sidebar).position === "fixed";
+        if (next === overlay) return;
+        overlay = next;
+        collapse(!empty && (overlay || this.collapsed));
+      });
+      observer.observe(sidebar.closest("main")!);
+    }
     collapse(!empty && (this.collapsed || overlay));
     toggle.onclick = () => collapse(!sidebar.hidden);
     sidebar.closest("main")!.onkeydown = (event) => {

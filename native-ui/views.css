@@ -1,0 +1,322 @@
+/* Each date keeps its own column. Only the month and board scroll horizontally. */
+.workspace #views {
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+  align-self: start;
+  padding: clamp(0.75rem, 2.4vw, 2.6rem);
+  color: var(--ink);
+  font-family: var(--sans);
+  overflow-wrap: anywhere;
+}
+#views :focus {
+  scroll-margin-block: calc(var(--bar) + 0.75rem);
+}
+#views h2 {
+  font: 600 1.8rem/1.25 var(--serif);
+  letter-spacing: -0.03em;
+  margin-right: auto;
+}
+#views h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 1.12rem/1.3 var(--serif);
+}
+#views :is(button, input, select, summary),
+#views-estimate-form :is(button, input) {
+  font: 500 0.8rem/1.35 var(--sans);
+  color: var(--ink);
+  border-radius: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+#views :is(button, summary) {
+  border: 0;
+  background: transparent;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.35rem 0.5rem;
+}
+#views :is(button, summary):hover,
+#views [aria-current="page"],
+#views [aria-pressed="true"] {
+  background: var(--ice);
+  color: var(--blue);
+}
+#views button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#views :is(input, select),
+#views-estimate-form input {
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+#views svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#views button.symbol {
+  display: inline-flex;
+  align-items: center;
+}
+#views .views-tools,
+#views-estimate-form,
+#views .views-census {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+  font-size: 0.84rem;
+  min-width: 0;
+}
+#views .views-bar {
+  margin-top: 0;
+  padding-bottom: 0.65rem;
+  border-bottom: 3px double color-mix(in srgb, var(--ink) 26%, var(--paper));
+}
+#views .views-bar button {
+  padding: 0.35rem 0.7rem;
+  font-weight: 600;
+}
+#views .views-tools label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+#views .views-tools .week-date {
+  flex-wrap: wrap;
+  margin: 0;
+  max-width: 100%;
+}
+#views .week-date .date-field {
+  flex: auto;
+  min-width: 0;
+}
+#views .week-date .date-field label {
+  display: none;
+}
+#views #views-jump {
+  width: 9rem;
+  padding-right: 2rem;
+}
+#views .date-entry .calendar {
+  border: 0;
+}
+#views .views-census {
+  gap: 0.75rem 1.25rem;
+  padding: 0.8rem 0;
+  border-block: 1px solid var(--line);
+}
+#views .views-hint,
+#views-estimate-form small {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 0.83rem;
+  margin: 0.65rem 0;
+}
+#views-estimate-form input {
+  width: 6.25rem;
+}
+#views-estimate-form {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+#views .views-board,
+#views .views-scroll {
+  max-width: 100%;
+  overflow: auto;
+  padding-bottom: 0.55rem;
+}
+#views .views-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(12.5rem, 1fr);
+  gap: 0.85rem;
+}
+#views .views-lane {
+  min-width: 0;
+  border-top: 2px solid var(--blue);
+}
+#views .views-lane h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0;
+}
+#views .views-count {
+  background: var(--frame);
+  font: 600 0.75rem var(--sans);
+  border-radius: 0.6rem;
+  padding: 0.1rem 0.5rem;
+}
+#views .views-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 0.7rem;
+  align-items: start;
+}
+#views .views-card {
+  --topic: var(--blue);
+  padding: 0.72rem;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.78rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--topic);
+  background: color-mix(in srgb, var(--paper), white 47%);
+  border-radius: 0.38rem;
+}
+#views .views-card + .views-card {
+  margin-top: 0.65rem;
+}
+#views .views-grid .views-card {
+  margin-top: 0;
+}
+#views .views-card small {
+  padding-right: 0.5rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+#views .views-name {
+  display: block;
+  padding: 0.2rem 0;
+  margin: 0.12rem 0;
+  font: 600 1rem/1.36 var(--serif);
+  overflow-wrap: anywhere;
+}
+#views :is(.views-owner, .views-roles) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.22rem 0.5rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+#views .views-owner {
+  justify-content: space-between;
+}
+#views .views-controls {
+  margin: 0.45rem 0 0.2rem;
+  gap: 0.25rem;
+}
+#views .views-status {
+  flex: 1 1 7rem;
+  max-width: 13rem;
+}
+#views .views-controls button {
+  color: var(--blue);
+  padding: 0.4rem;
+}
+#views .views-due {
+  color: #953d46;
+  font-weight: 650;
+}
+#views .views-options summary {
+  padding: 0.25rem 0;
+  color: var(--blue);
+}
+#views .views-options button {
+  display: block;
+}
+#views .views-month {
+  display: grid;
+  min-width: 39.5rem;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  --row: 7.5rem;
+}
+#views .views-month[data-zoom="1"] {
+  --row: 4.5rem;
+}
+#views .views-month[data-zoom="3"] {
+  --row: 12rem;
+}
+#views .views-weekday {
+  display: block;
+  padding: 0.45rem;
+  font-size: 0.74rem;
+  background: var(--frame);
+}
+#views .views-cell {
+  background: var(--paper);
+  padding: 0.32rem;
+  min-height: calc(var(--row) + 2.5rem);
+}
+#views .views-cell:empty {
+  background: var(--frame);
+}
+#views .views-cell:has(> [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+#views .views-day-list {
+  overflow: auto;
+  max-height: var(--row);
+}
+#views .views-month-item {
+  display: block;
+  width: 100%;
+  margin-top: 0.16rem;
+  background: color-mix(in srgb, var(--blue) 6%, var(--paper));
+  padding: 0.25rem 0.35rem;
+  overflow-wrap: anywhere;
+}
+#views .views-month-item strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 550;
+}
+#views .views-month-item[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+#views .views-month-item:has(.views-due) {
+  border-left: 2px solid #a34a55;
+}
+#views-selection {
+  margin-bottom: 0.75rem;
+}
+#views .views-goal {
+  border-top: 1px solid var(--line);
+  padding: 0.8rem 0;
+}
+#views .views-goal summary strong {
+  font: 600 1.05rem var(--serif);
+}
+#views .views-goal progress {
+  max-width: 100%;
+  accent-color: var(--blue);
+}
+#views .views-goal > button {
+  display: block;
+  margin-top: 0.3rem;
+}
+#views .views-goal .views-tools {
+  margin: 0.45rem 0;
+}
+#views #views-create button,
+#views .views-goal button:not(:disabled) {
+  background: var(--ice);
+  color: var(--blue);
+}
+#views #views-create button:hover,
+#views .views-goal button:hover {
+  text-decoration: underline;
+}

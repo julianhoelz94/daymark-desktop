@@ -1,4 +1,4 @@
-//! Three immutable schema steps, with exclusive initialization and candidate-only upgrades.
+//! Four immutable schema steps, with exclusive initialization and candidate-only upgrades.
 
 use super::inspect::{digest, inspect};
 use crate::{DbResult, Result};
@@ -9,10 +9,25 @@ use uuid::Uuid;
 pub(super) const MARKER: i64 = 0x444d524b;
 
 /// SQL bytes define both the expected inventory and the recorded checksum.
-pub(super) const STEPS: [&str; 3] = [
+pub(super) const STEPS: [&str; 4] = [
     include_str!("v1.sql"),
     include_str!("v2.sql"),
     include_str!("v3.sql"),
+    concat!(
+        include_str!("../meetings/taskflow.sql"),
+        "\n",
+        include_str!("../meetings/sessionbook.sql"),
+        "\n",
+        include_str!("../meetings/resources.sql"),
+        "\n",
+        include_str!("../meetings/views.sql"),
+        "\n",
+        include_str!("../meetings/timebook.sql"),
+        "\n",
+        include_str!("../meetings/timeline.sql"),
+        "\n",
+        "UPDATE repository SET min_writer=4,min_reader=4;"
+    ),
 ];
 
 /// Latest supported schema, reader and writer capability.
@@ -56,7 +71,7 @@ pub(super) fn initialize(db: &mut Connection, version: i64) -> Result<()> {
     }
     tx.execute("INSERT INTO revision(revision) VALUES (0)", [])
         .db()?;
-    tx.execute("INSERT INTO repository(repository_id,history_id,head_revision,schema_version,min_writer) VALUES (?1,?2,0,?3,CASE WHEN ?3>=3 THEN 3 ELSE 1 END)",
+    tx.execute("INSERT INTO repository(repository_id,history_id,head_revision,schema_version,min_writer,min_reader) VALUES (?1,?2,0,?3,CASE WHEN ?3>=3 THEN ?3 ELSE 1 END,CASE WHEN ?3>=4 THEN 4 ELSE 1 END)",
         (Uuid::new_v4().to_string(), Uuid::new_v4().to_string(), version)).db()?;
     tx.commit().db()
 }
@@ -78,4 +93,12 @@ pub fn upgrade(db: &mut Connection) -> Result<()> {
     }
     inspect(&tx)?;
     tx.commit().db()
+}
+
+/// Create a pre-workflow repository to exercise immutable v3 reads and upgrades.
+///
+/// # Errors
+/// Returns an error if the empty database cannot be initialized atomically.
+pub fn initialize_v3(db: &mut Connection) -> Result<()> {
+    initialize(db, 3)
 }

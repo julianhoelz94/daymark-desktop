@@ -90,6 +90,12 @@ fn route(window: WebviewWindow, request: Value) -> Result<Value> {
         return Err("host_unavailable");
     }
     let result = sessions(app)?.dispatch(window.label(), request.clone(), choice);
+    if kind == "openBookmark" {
+        if let Some(url) = result?["url"].as_str() {
+            dialogs::open_link(url)?;
+        }
+        return Ok(Value::Null);
+    }
     #[cfg(not(feature = "smoke"))]
     if let (Err(_), "backup", Some(path)) = (&result, kind, selected.as_deref()) {
         dialogs::backup_failure(path);

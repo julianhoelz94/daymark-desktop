@@ -14,7 +14,7 @@ const INVALID: &str = "invalid_request";
 const SCOPE: &str = "out_of_scope";
 
 /// Check an exact set of allowed field names before applying each edit.
-fn only(value: &Value, fields: &[&str]) -> Result<()> {
+pub(super) fn only(value: &Value, fields: &[&str]) -> Result<()> {
     let mut keys = value.as_object().ok_or(INVALID)?.keys();
     if keys.any(|key| !fields.contains(&key.as_str())) {
         return Err(INVALID);
@@ -30,7 +30,7 @@ fn content(value: &Value) -> Result<&str> {
 
 /// Create a meeting without looking up any suggested content. The date supplies a
 /// display title for quick keyboard capture when the caller supplied no title.
-fn create(db: &Transaction<'_>, edit: &Value) -> Result<String> {
+pub(super) fn create(db: &Transaction<'_>, edit: &Value) -> Result<String> {
     only(edit, &["kind", "topicId", "title", "day", "point"])?;
     let topic = id(&edit["topicId"])?;
     let date = day(&edit["day"])?;
@@ -86,7 +86,12 @@ fn writing(db: &Transaction<'_>, edit: &Value, decision: bool) -> Result<Option<
 }
 
 /// Append in visible order and optionally reference existing work from any topic.
-fn append(db: &Transaction<'_>, meeting: &str, body: &str, target: Option<&str>) -> Result<String> {
+pub(super) fn append(
+    db: &Transaction<'_>,
+    meeting: &str,
+    body: &str,
+    target: Option<&str>,
+) -> Result<String> {
     let point = new_id();
     let inserted = db
         .execute(
