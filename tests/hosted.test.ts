@@ -150,7 +150,9 @@ it.each([true, false])(
     await settle();
     expect(field("#sync-state")).toBe(badge);
     expect(badge.textContent).toBe(active ? "Sync pending" : "Saved locally");
-    /** Inspect service requests without depending on the order of local tab checks. */
+    /** Inspect service requests without depending on the order of local tab checks.
+     * @returns Observed pairs of operation and command names.
+     */
     const operations = () =>
       invoke.mock.calls.map(([, { request }]) => [request.kind, request.command?.kind]);
     expect(operations()).toContainEqual(["reconcile", "status"]);
