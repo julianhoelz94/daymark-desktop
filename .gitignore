@@ -1,6 +1,7 @@
 node_modules/
 coverage/
 dist/
+/tools/rust-quality/target/
 playwright-report/
 test-results/
 *.log

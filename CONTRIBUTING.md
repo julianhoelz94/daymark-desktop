@@ -27,6 +27,18 @@ Run `npm run preview` after setup. A disposable browser session starts with an e
 4. Run `npm run format`, `npm run check` and the relevant E2E scenario with a second seed. Check `git diff --cached` for unexpected content. Push only after local tests pass.
 5. Open a draft PR linked to the issue. Report coverage, the hardest function and file, E2E evidence and limitations. Inspect all Actions jobs. Fix failures before merging. Confirm acceptance criteria and update the backlog.
 
+## Calibrate the Rust checks
+
+Use an isolated checkout with Node.js 24, rustup and a C/C++ toolchain. The [Rust trial](docs/technical/rust-quality.md) checks synthetic examples independently of the app. Its CI reference platform is Ubuntu 24.04 with GCC. Run the following in a fresh Bash session.
+
+~~~sh
+rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt,llvm-tools-preview
+export RUSTUP_TOOLCHAIN=1.100.1
+npm run rust:trial
+~~~
+
+Each deliberate rejection should be followed by a matching expectation for that group. [Read the results](docs/user/read-rust-trial.md) and rerun any failed group before pushing changes to the trial. Continue running the full `npm run check` for every push.
+
 ## Reproduce a failure
 
 Run `npm test` for coverage or `npm run e2e` for the offline UI. Copy the reported number into `DAYMARK_SEED` to reproduce a generated case. For example, in PowerShell, run `$env:DAYMARK_SEED = "42"` before the command. Clear the override after debugging. The next run chooses a fresh random seed.
