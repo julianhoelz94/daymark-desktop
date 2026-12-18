@@ -30,7 +30,7 @@ fn incompatible_copies_are_unchanged() {
     let path = folder.path().join("copy.daymark");
     drop(Owner::create(&original).unwrap());
     for (sql, code) in [
-        ("UPDATE repository SET min_reader=3", "incompatible_reader"),
+        ("UPDATE repository SET min_reader=4", "incompatible_reader"),
         (
             "UPDATE repository SET reader_features=4",
             "incompatible_reader",
@@ -39,7 +39,10 @@ fn incompatible_copies_are_unchanged() {
         ("UPDATE repository SET repository_id='invalid'", "corrupt"),
         ("UPDATE schema_history SET checksum='edited'", "corrupt"),
         ("ALTER TABLE meeting RENAME TO invalid", "corrupt"),
-        ("INSERT INTO topic VALUES ('bad','Untrusted')", "corrupt"),
+        (
+            "INSERT INTO topic(id,title) VALUES ('bad','Untrusted')",
+            "corrupt",
+        ),
         ("PRAGMA user_version=1", "corrupt"),
         ("DELETE FROM schema_history WHERE version=2", "corrupt"),
         (
@@ -51,7 +54,7 @@ fn incompatible_copies_are_unchanged() {
             "corrupt",
         ),
         (
-            "PRAGMA foreign_keys=OFF; INSERT INTO point VALUES ('x','missing','text')",
+            "PRAGMA foreign_keys=OFF; INSERT INTO point(id,meeting_id,text) VALUES ('x','missing','text')",
             "corrupt",
         ),
         (
@@ -70,11 +73,11 @@ fn incompatible_copies_are_unchanged() {
 fn read_only_open_is_non_mutating() {
     let folder = tempdir().unwrap();
     for (name, sql) in [
-        ("writer", "UPDATE repository SET min_writer=3"),
+        ("writer", "UPDATE repository SET min_writer=4"),
         ("feature", "UPDATE repository SET writer_features=1"),
         (
             "future",
-            "PRAGMA user_version=3; UPDATE repository SET schema_version=3; INSERT INTO schema_history(version, checksum) VALUES (3, lower(hex(randomblob(32))))",
+            "PRAGMA user_version=4; UPDATE repository SET schema_version=4; INSERT INTO schema_history(version, checksum) VALUES (4, lower(hex(randomblob(32))))",
         ),
         ("old", ""),
     ] {
@@ -160,7 +163,7 @@ fn separate_files_and_renamed_paths_keep_their_own_records() {
     assert_ne!(owner.identity(), other.identity());
     assert_eq!(owner.path(), path.canonicalize().unwrap());
     assert!(owner.writable());
-    assert_eq!(owner.schema_version(), 2);
+    assert_eq!(owner.schema_version(), 3);
     insert_topic(owner.connection(true).unwrap(), "Unique");
     assert_eq!(topics(&mut other), 0);
     drop(owner);
@@ -305,9 +308,9 @@ fn only_a_writable_legacy_source_can_be_upgraded_separately() {
         db.query_row("SELECT count(*) FROM schema_history", [], |row| row
             .get::<_, i64>(0))
             .unwrap(),
-        2
+        3
     );
-    db.execute_batch("UPDATE repository SET min_writer=3")
+    db.execute_batch("UPDATE repository SET min_writer=4")
         .unwrap();
     assert_eq!(upgrade(&mut db), Err("read_only"));
     assert_eq!(Owner::open(&path).unwrap().schema_version(), 1);

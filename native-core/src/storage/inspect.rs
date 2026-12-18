@@ -211,7 +211,39 @@ pub(super) fn inspect(db: &Connection) -> Result<Header> {
     let metadata = header(db)?;
     metadata.validate(user_version)?;
     check_relations(db)?;
+    if user_version >= 3 {
+        check_details(db)?;
+    }
     check_ids(db)?;
     check_resources(db)?;
     Ok(metadata)
+}
+
+/// Check calendar values and local trial provenance before any device-state lookup.
+fn check_details(db: &Connection) -> Result<()> {
+    let bad: bool = db
+        .query_row(
+            "SELECT
+        EXISTS(SELECT 1 FROM meeting WHERE day IS NOT NULL AND
+                (date(day,'+0 days') IS NOT day OR substr(day,1,4)='0000'))
+        OR EXISTS(SELECT 1 FROM task WHERE priority NOT BETWEEN 0 AND 3)
+        OR (SELECT count(*) FROM trial_batch)>1
+        OR EXISTS(SELECT 1 FROM trial_batch WHERE batch_id='' OR generator<>1 OR initial_revision<1
+            OR length(seed)<>32 OR seed GLOB '*[^0-9a-f]*'
+            OR date(anchor,'+0 days') IS NOT anchor OR substr(anchor,1,4)='0000')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(failure)?;
+    let id: String = db
+        .query_row(
+            "SELECT coalesce((SELECT batch_id FROM trial_batch),'')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(failure)?;
+    if bad || (!id.is_empty() && !valid_id(&id)) {
+        return Err("corrupt");
+    }
+    Ok(())
 }
