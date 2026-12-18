@@ -1,0 +1,56 @@
+name: Daymark checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "31 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.os }} with ${{ matrix.browser }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            browser: chromium
+          - os: macos-latest
+            browser: webkit
+          - os: ubuntu-latest
+            browser: chromium
+    runs-on: ${{ matrix.os }}
+    env:
+      DAYMARK_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.17.0"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install isolated test browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Check readability, documentation, coverage and offline E2E
+        run: npm run check
+      - name: Repeat with fresh random data overnight
+        if: github.event_name == 'schedule'
+        run: npm run e2e -- --repeat-each=10
+      - name: Report coverage
+        if: always()
+        shell: bash
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e "for (const [k,v] of Object.entries(require('./coverage/coverage-summary.json').total)) console.log('- '+k+' '+v.pct+'%')" >> "$GITHUB_STEP_SUMMARY"
+          fi

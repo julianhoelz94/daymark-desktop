@@ -1,0 +1,13 @@
+node_modules/
+coverage/
+dist/
+playwright-report/
+test-results/
+*.log
+*.db*
+*.daymark*
+*.sqlite*
+*.zip
+.obsidian/
+.env*
+.DS_Store

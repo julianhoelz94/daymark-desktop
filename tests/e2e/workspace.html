@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daymark · Offline workflow</title>
+    <style>
+      :root {
+        font: 16px/1.5 system-ui;
+        color: #193630;
+        background: #f3f5f2;
+      }
+      body {
+        max-width: 48rem;
+        margin: 5vh auto;
+        padding: 1rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.6rem;
+      }
+      header,
+      footer,
+      article,
+      label {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+      }
+      output,
+      summary {
+        color: #176757;
+      }
+      form,
+      article {
+        background: white;
+        border-radius: 1rem;
+        margin: 1rem 0;
+        padding: 1.3rem;
+      }
+      form {
+        display: grid;
+        gap: 1rem;
+      }
+      input,
+      textarea,
+      button {
+        padding: 0.5rem;
+        border-radius: 0.5rem;
+        font: inherit;
+        border: 1px solid #aebeba;
+      }
+      input,
+      textarea {
+        flex: auto;
+        min-width: 0;
+      }
+      textarea,
+      p {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      button {
+        color: white;
+        background: #176757;
+        border: 0;
+        padding: 0.6rem 1rem;
+        margin-left: auto;
+      }
+      article {
+        border-left: 4px solid #176757;
+      }
+      details,
+      h3 {
+        width: 100%;
+      }
+      summary,
+      button {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Daymark</h1>
+      <output aria-live="polite"></output>
+    </header>
+    <form>
+      <h2>Meeting action</h2>
+      <label>Meeting <input name="meeting" required /></label>
+      <label>Reply <textarea name="reply" required></textarea></label>
+      <label>Task <input name="task" required /></label>
+      <footer>
+        <label>Plan <input type="date" name="planned" required /></label>
+        <label>Due <input type="date" name="due" required /></label><button disabled>Save action</button>
+      </footer>
+    </form>
+    <section aria-label="Planned tasks"></section>
+    <script src="../../dist/board.js"></script>
+  </body>
+</html>
