@@ -5,7 +5,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
-    io::{BufRead, BufReader, Read, Write},
+    io::Write,
     net::TcpListener,
     thread,
     time::{Duration, Instant},
@@ -164,13 +164,8 @@ impl Login {
         while start.elapsed() < Duration::from_secs(180) {
             net.check()?;
             if let Ok((mut stream, _)) = self.socket.accept() {
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(2)))
-                    .map_err(|_| "remote_denied")?;
-                let mut line = String::new();
-                BufReader::new((&stream).take(8192))
-                    .read_line(&mut line)
-                    .map_err(|_| "remote_denied")?;
+                let line =
+                    super::super::callback::request(&mut stream).map_err(|_| "remote_denied")?;
                 let result = self.callback(&line);
                 let _=stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to Daymark to check the connection.");
                 return result;

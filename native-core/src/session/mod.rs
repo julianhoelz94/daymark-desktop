@@ -1,6 +1,7 @@
 //! Window-bound routing. The desktop serializes calls on a worker outside the WebView event loop.
 
 mod attachments;
+mod callback;
 mod connect;
 mod health;
 mod hosted;

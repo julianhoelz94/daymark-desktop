@@ -372,3 +372,113 @@ fn missing_object_after_first_verified_read_pauses_the_retry() {
     assert_eq!(state["upload"], 1);
     assert_eq!(state["error"], "sync_missing_base");
 }
+
+/// Apply a planner edit through the same revision and mutation checks as the desktop.
+fn commit(host: &mut Sessions, mut command: Value) -> Value {
+    command["version"] = json!(1);
+    command["mutationId"] = json!(Uuid::new_v4().to_string());
+    command["expectedRevision"] = host.read("main").unwrap()["revision"].clone();
+    host.command("main", command).unwrap()
+}
+
+/// Open a closed copy with its own installation identity and connection catalog.
+fn profile(root: &Path, keys: &Keys) -> Sessions {
+    let mut host = Sessions::default();
+    host.set_backup_folder(root.into());
+    host.set_draft_folder(root.join("tabs"));
+    host.dispatch(
+        "main",
+        json!({"kind":"open"}),
+        Choice::File(&root.join("sample.daymark")),
+    )
+    .unwrap();
+    host.owner("main").unwrap().set_keys(keys.clone()).unwrap();
+    host
+}
+
+/// Exercise the conditional encrypted object in both upload orders, including a stale write.
+/// Check the saved records after reopening each file independently of its transport status.
+#[test]
+fn offline_plan_and_deadline_converge_in_either_upload_order() {
+    for move_first in [true, false] {
+        let (left, mut seed, repo) = setup();
+        let right = tempdir().unwrap();
+        edit(&mut seed, 0);
+        let topic = seed.read("main").unwrap()["topicIds"][0].clone();
+        let saved = commit(
+            &mut seed,
+            json!({"kind":"task","topicId":topic,
+            "action":{"title":"Bind the folio","planned":["2028-01-31"],"due":"2028-02-02"}}),
+        );
+        let task = &saved["tasks"][0]["id"];
+        let occurrence = &saved["occurrences"][0]["id"];
+        let keys = seed.owner("main").unwrap().keys().unwrap().clone();
+        drop(seed);
+        std::fs::copy(
+            left.path().join("sample.daymark"),
+            right.path().join("sample.daymark"),
+        )
+        .unwrap();
+        let mut mover = profile(left.path(), &keys);
+        let mut editor = profile(right.path(), &keys);
+        assert_ne!(mover.device, editor.device);
+        let store = Arc::default();
+        for (host, root) in [(&mut mover, left.path()), (&mut editor, right.path())] {
+            remote::mock_target(root, &repo, true);
+            pair(host);
+            start(host, &store);
+            finish(host).unwrap();
+        }
+        assert_eq!(store.lock().unwrap().generation, 1);
+
+        commit(
+            &mut mover,
+            json!({"kind":"move","occurrenceId":occurrence,"taskId":task,
+            "from":"2028-01-31","to":"2028-02-10"}),
+        );
+        commit(
+            &mut editor,
+            json!({"kind":"week","edit":{"field":"deadline",
+            "occurrenceId":occurrence,"taskId":task,"value":"2028-02-12"}}),
+        );
+        let (first, second) = if move_first {
+            (&mut mover, &mut editor)
+        } else {
+            (&mut editor, &mut mover)
+        };
+        start(first, &store);
+        finish(first).unwrap();
+        store.lock().unwrap().races = 1;
+        start(second, &store);
+        finish(second).unwrap();
+        start(first, &store);
+        finish(first).unwrap();
+        assert_eq!(store.lock().unwrap().generation, 3);
+        drop((mover, editor));
+
+        for root in [left.path(), right.path()] {
+            let mut reopened = profile(root, &keys);
+            let records = reopened.read("main").unwrap();
+            assert_eq!(records["revision"], 4);
+            assert_eq!(records["tasks"], saved["tasks"]);
+            assert_eq!(records["occurrences"].as_array().unwrap().len(), 1);
+            let actual = &records["occurrences"][0];
+            assert_eq!(&actual["id"], occurrence);
+            assert_eq!(actual["planned"], json!(["2028-02-10"]));
+            assert_eq!(actual["due"], "2028-02-12");
+            let status = reconcile::status(reopened.owner("main").unwrap(), root).unwrap();
+            assert_eq!(status["conflicts"], json!([]));
+            assert_eq!(status["upload"], 0);
+
+            remote::mock_target(root, &repo, false);
+            reopened.sync.1 = Some(wire(&store));
+            edit(&mut reopened, 4);
+            assert_eq!(
+                call(&mut reopened, json!({"kind":"sync"})),
+                Err("remote_weak")
+            );
+            assert_eq!(reopened.exposure("main").unwrap().0, 1);
+            assert_eq!(store.lock().unwrap().generation, 3);
+        }
+    }
+}

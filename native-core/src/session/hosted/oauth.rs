@@ -8,8 +8,8 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
-    io::{Read, Write},
-    net::{TcpListener, TcpStream},
+    io::Write,
+    net::TcpListener,
     time::{Duration, Instant},
 };
 use ureq::http::Request;
@@ -70,29 +70,6 @@ fn callback(request: &str, state: &str) -> Result<String> {
     code.filter(|_| seen).ok_or(LOGIN)
 }
 
-/// Read the first request line only, allowing packet fragmentation.
-fn consume(stream: &mut TcpStream, state: &str) -> Result<String> {
-    stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .map_err(|_| LOGIN)?;
-    let mut bytes = [0u8; 8192];
-    let mut used = 0;
-    loop {
-        let count = stream.read(&mut bytes[used..]).map_err(|_| LOGIN)?;
-        if count == 0 {
-            return Err(LOGIN);
-        }
-        used += count;
-        if bytes[..used].contains(&b'\n') {
-            break;
-        }
-    }
-    callback(
-        std::str::from_utf8(&bytes[..used]).map_err(|_| LOGIN)?,
-        state,
-    )
-}
-
 /// Wait only on a worker thread. Ignore stray local requests until the state matches.
 fn wait(net: &Net, listener: TcpListener, state: &str) -> Result<String> {
     listener.set_nonblocking(true).map_err(|_| OFFLINE)?;
@@ -100,7 +77,10 @@ fn wait(net: &Net, listener: TcpListener, state: &str) -> Result<String> {
     while start.elapsed() < Duration::from_secs(180) {
         net.check()?;
         if let Ok((mut stream, _)) = listener.accept() {
-            let code = consume(&mut stream, state);
+            let Ok(line) = super::super::callback::request(&mut stream) else {
+                continue;
+            };
+            let code = callback(&line, state);
             let _=stream.write_all(b"HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nReturn to Daymark.");
             if code.is_ok() {
                 return code;

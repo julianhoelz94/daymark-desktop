@@ -57,3 +57,7 @@ Run `DAYMARK_DAV_MEASURE=1 cargo test --locked --manifest-path native-core/Cargo
 | 500 MB            |                             1,000 MB | 13,347 ms |
 
 These figures exclude encryption, TLS, internet latency and local reconciliation. They characterize the HTTP path only. Real provider performance, hardware limits and user-facing repository capacity require independent measurement.
+
+The [loopback reader](../../native-core/src/session/callback.rs) keeps the listener cancellable. Each accepted browser socket explicitly returns to blocking mode, even when the OS inherits the listener flags. It allows up to two seconds and 8 KiB for complete headers. Only the request line reaches provider-specific state and code validation. Truncated and oversized requests never authorize a transfer.
+
+The [two-profile drill](../../native-core/src/session/connect/tests.rs) forks a generated file, moves one planned occurrence and changes its deadline offline. It reverses the order of the uploads against a conditional store, forces a retry and reopens both files. The expected occurrence and deadline must survive together. An unsafe connection must leave the new local change queued and the remote version untouched.

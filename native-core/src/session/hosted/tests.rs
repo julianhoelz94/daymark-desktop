@@ -138,6 +138,35 @@ fn resource(first: &mut Sessions) {
     );
 }
 
+/// Include durable local writes, encryption, server acknowledgement and the second owner's read.
+/// A routine smoke test uses one sample. The opt-in rehearsal reports a nearest-rank warm p95.
+fn warm_edits(first: &mut Sessions, second: &mut Sessions) -> usize {
+    let count = if std::env::var("DAYMARK_HOSTED_MEASURE").as_deref() == Ok("1") {
+        20
+    } else {
+        1
+    };
+    let mut elapsed = Vec::new();
+    for index in 0..count {
+        let title = format!("Generated change {index}");
+        let start = Instant::now();
+        edit(first, json!({"kind":"topic","title":title}));
+        sync(first).unwrap();
+        sync(second).unwrap();
+        let state = second.read("main").unwrap();
+        let topics = state["topics"].as_array().unwrap();
+        assert_eq!(topics.len(), 3 + index);
+        assert!(topics.iter().any(|topic| topic["title"] == title));
+        elapsed.push(start.elapsed().as_millis());
+    }
+    elapsed.sort_unstable();
+    println!(
+        "Warm native edits {count}, p95 {} ms",
+        elapsed[(count * 95).div_ceil(100) - 1]
+    );
+    count
+}
+
 #[test]
 fn two_personal_profiles_reconcile() {
     let dir = tempdir().unwrap();
@@ -165,6 +194,7 @@ fn two_personal_profiles_reconcile() {
         assert_eq!(records.len(), 2);
         assert_eq!(records[0]["hash"], records[1]["hash"]);
     }
+    let delivered = warm_edits(&mut first, &mut second);
     edit(&mut first, json!({"kind":"topic","title":"Queued"}));
     run(&mut first, json!({"kind":"disconnect"})).unwrap();
     assert_eq!(sync(&mut first), Err(LOGIN));
@@ -177,7 +207,7 @@ fn two_personal_profiles_reconcile() {
             .as_array()
             .unwrap()
             .len(),
-        2
+        2 + delivered
     );
 }
 

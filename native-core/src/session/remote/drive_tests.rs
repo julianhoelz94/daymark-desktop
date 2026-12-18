@@ -168,12 +168,10 @@ fn callback(url: &str, outcome: &str) {
     assert!(!params.contains_key("code_verifier"));
     let redirect = Url::parse(&params["redirect_uri"]).unwrap();
     let mut socket = TcpStream::connect(("127.0.0.1", redirect.port().unwrap())).unwrap();
-    write!(
-        socket,
-        "GET /?state={}&{outcome} HTTP/1.1\r\n\r\n",
-        params["state"]
-    )
-    .unwrap();
+    write!(socket, "GET /?state={}&", params["state"]).unwrap();
+    // Cross a listener poll while the callback is only partially written.
+    thread::sleep(Duration::from_millis(125));
+    write!(socket, "{outcome} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
     let mut ignored = [0; 512];
     let _ = socket.read(&mut ignored);
 }
