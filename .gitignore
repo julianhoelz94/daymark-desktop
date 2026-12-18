@@ -1,6 +1,10 @@
+src-tauri/target/
+src-tauri/gen/
+* [Tt]est [Vv]ault/
 node_modules/
 coverage/
 dist/
+/tools/rust-quality/target/
 playwright-report/
 test-results/
 *.log
@@ -11,3 +15,4 @@ test-results/
 .obsidian/
 .env*
 .DS_Store
+/native-core/target/

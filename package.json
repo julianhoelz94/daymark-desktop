@@ -7,16 +7,19 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "format": "prettier --write src scripts tests *.config.ts package.json tsconfig.json",
-    "format:check": "prettier --check src scripts tests *.config.ts package.json tsconfig.json",
+    "format": "prettier --write src native-ui scripts tests *.config.ts package.json tsconfig.json",
+    "format:check": "prettier --check src native-ui scripts tests *.config.ts package.json tsconfig.json",
     "preview": "npm run build && node scripts/preview.ts",
     "types": "tsc --noEmit",
     "docs:check": "node scripts/check-jsdoc.mjs && node scripts/check-guides.mjs",
     "complexity": "node scripts/complexity.mjs",
+    "rust:trial": "node scripts/rust-trial/index.mjs",
     "test": "vitest run --coverage",
-    "build": "esbuild src/ui/index.ts --bundle --outfile=dist/board.js",
-    "e2e": "npm run build && playwright test tests/e2e",
-    "check": "npm run format:check && npm run types && npm run complexity && npm run docs:check && npm test && npm run e2e && node scripts/preview.ts --verify"
+    "build": "node scripts/build.mjs",
+    "e2e": "npm run build -- --fixtures && playwright test tests/e2e",
+    "check": "npm run format:check && npm run types && npm run complexity && npm run docs:check && npm test && node --test scripts/*.test.mjs && npm run e2e && node scripts/preview.ts --verify",
+    "check:all": "npm run check && node scripts/native-quality.mjs && npm run test:workflow",
+    "test:workflow": "npm run build && cargo build --locked --manifest-path native-core/Cargo.toml --example workflow && playwright test --config workflow.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.0",

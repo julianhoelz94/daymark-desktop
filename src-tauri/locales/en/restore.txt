@@ -1,0 +1,1 @@
+Replace the open repository with the reviewed version? Daymark will first save and verify a new safety backup in the same folder. Any changes since the review will stop the replacement.

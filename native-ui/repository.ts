@@ -1,0 +1,191 @@
+/** @file Bind the local repository toolbar and isolate verified previews from writable views. */
+import { send, type Preview, type Workspace } from "./bridge";
+import { Editor } from "./editor";
+import { click, element, run, status, workspace } from "./elements";
+import { count, dateTime, label, text, type Label } from "./labels";
+
+/**
+ * Render one repository's committed identity, revision and active topic.
+ * @param editor - Selection and drafts for this view.
+ * @returns Default keyboard destination.
+ */
+function draw(editor: Editor): string {
+  workspace();
+  const data = editor.drafts.data;
+  element("file-name").textContent = data.fileName;
+  element("file-name").dataset.id = data.repositoryId;
+  label(element("mode"), data.writable ? "mode" : "readOnly");
+  element("revision").textContent = text("revision", { number: data.revision });
+  element("summary").textContent = text("summary", {
+    meetings: count("meetings", data.meetings.length),
+    actions: count("actions", data.tasks.length),
+  });
+  return editor.render();
+}
+
+/**
+ * Require a deliberate second activation for a destructive action. Keep the original data until success.
+ * @param action - Specific risk to describe.
+ * @param accept - Host operation to perform after confirmation.
+ */
+function confirm(action: "close" | "copy" | "replace", accept: () => Promise<void>): void {
+  const area = element("confirmation");
+  area.hidden = false;
+  label(element("warning"), `${action}Warning`);
+  label(
+    element("confirm-replace"),
+    action === "replace" ? "confirmReplace" : action === "close" ? "confirmClose" : "confirmCopy",
+  );
+  element("cancel").focus();
+  click("confirm-replace", accept);
+  element("cancel").onclick = () => {
+    area.hidden = true;
+  };
+}
+
+/**
+ * Bind local file operations and preserve drafts across refresh and preview.
+ * @param data - Validated snapshot chosen by this window.
+ * @param home - Return to the startup picker after a successful close.
+ */
+export function openRepository(data: Workspace, home: () => void): void {
+  const editor = new Editor(data, paint);
+  /** Close the host handle before returning to the picker. */
+  async function close(): Promise<void> {
+    await send({ kind: "close" });
+    home();
+  }
+  /**
+   * Rebuild the editor from committed data and the window's current drafts.
+   * @param focus - Override the default focus after following a link.
+   */
+  function paint(focus?: string): void {
+    const first = draw(editor);
+    click("refresh", async () => {
+      await editor.drafts.refresh();
+      paint();
+      status(text("refreshed"));
+    });
+    click("new-window", async () => {
+      await send({ kind: "newWindow" });
+    });
+    click("backup", async () => {
+      const backup = await send({ kind: "backup" });
+      if (backup)
+        status(
+          text("verifiedAt", {
+            number: backup.revision,
+            time: dateTime(backup.time),
+            location: backup.location,
+          }),
+        );
+    });
+    click("preview", () => preview(home, editor));
+    element("upgrade").hidden = !editor.drafts.data.canUpgrade;
+    click("upgrade", async () => {
+      const result = await send({ kind: "upgrade" });
+      if (result) openRepository(result, home);
+    });
+    element("close").onclick = () => {
+      if (editor.drafts.dirty) confirm("close", close);
+      else void run(close);
+    };
+    element(focus ?? first).focus();
+  }
+  paint();
+  if (data.safetyBackup) status(text("safety", { location: data.safetyBackup }));
+}
+
+const tableNames: Record<string, Label> = {
+  topic: "topicTable",
+  meeting: "meetings",
+  point: "pointTable",
+  reply: "replyTable",
+  task: "actions",
+  occurrence: "occurrenceTable",
+  planned_day: "planned_day",
+  meeting_task: "meeting_task",
+  resource_blob: "resource_blob",
+  resource: "resource",
+  task_resource: "task_resource",
+  change_record: "change_record",
+  revision: "revisionTable",
+  mutation_receipt: "mutation_receipt",
+};
+
+/**
+ * Describe the validated file and differences without inheriting any active services.
+ * @param review - Verified candidate in its own read-only session.
+ * @param current - Bound workspace, absent at startup.
+ */
+function report(review: Preview, current?: Editor): void {
+  element("tools").hidden = true;
+  element("review").hidden = false;
+  element("repository").textContent = review.snapshot.repositoryId;
+  element("location").textContent = review.location;
+  element("created").textContent = dateTime(review.time);
+  element("draft-warning").hidden = !current?.drafts.dirty;
+  element("records").textContent = Object.entries(review.counts)
+    .map(([key, value]) => text(tableNames[key] ?? "records") + " " + value)
+    .join(" · ");
+  const { differences, targetRevision } = review;
+  const canReplace = current && differences && targetRevision !== undefined;
+  for (const node of document.querySelectorAll<HTMLElement>(".replacement")) node.hidden = !canReplace;
+  if (canReplace) {
+    const target = current.drafts.data;
+    element("target").textContent =
+      (review.target ?? target.fileName) + " · " + text("revision", { number: targetRevision });
+    element("differences").hidden = false;
+    for (const delta of differences) {
+      const item = document.createElement("li");
+      item.textContent = text("changeSummary", {
+        ...delta,
+        name: text(tableNames[delta.table] ?? "records"),
+      });
+      element("changes").append(item);
+    }
+  }
+}
+
+/**
+ * Open an isolated read-only candidate. Keep the original form nodes intact for cancellation.
+ * @param home - Picker callback used if a copy is opened.
+ * @param current - Active session to compare against and restore on cancellation.
+ */
+export async function preview(home: () => void, current?: Editor): Promise<void> {
+  const review = await send({ kind: "preview" });
+  if (!review) return;
+  const previous = document.querySelector("main")!;
+  const editor = new Editor({ ...review.snapshot, writable: false }, paint);
+  /**
+   * Replace the active view only after the host verifies and publishes the requested file.
+   * @param kind - Save under a new identity, or replace a reviewed target with backup protection.
+   */
+  async function restore(kind: "copy" | "replace"): Promise<void> {
+    const result = await send({ kind });
+    if (result) {
+      openRepository(result, home);
+      if (kind === "copy") status(text("restored"));
+    }
+  }
+  /**
+   * Show the review and let the user follow record links without leaving preview mode.
+   * @param focus - Explicit keyboard target for a linked record.
+   */
+  function paint(focus?: string): void {
+    const first = draw(editor);
+    report(review!, current);
+    click("cancel-preview", async () => {
+      await send({ kind: "cancelPreview" });
+      document.querySelector("main")!.replaceWith(previous);
+      element(current ? "preview" : "restore").focus();
+    });
+    element("save-copy").onclick = () => {
+      if (current?.drafts.dirty) confirm("copy", () => restore("copy"));
+      else void run(() => restore("copy"));
+    };
+    element("replace").onclick = () => confirm("replace", () => restore("replace"));
+    element(focus ?? first).focus();
+  }
+  paint("preview-title");
+}

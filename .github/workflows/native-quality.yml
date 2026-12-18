@@ -1,0 +1,49 @@
+name: Native quality
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-quality-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Rust quality on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            toolchain: 1.100.1-x86_64-pc-windows-gnu
+          - os: macos-latest
+            toolchain: "1.100.1"
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.17.0"
+      - name: Install compiler components and locked build tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy,llvm-tools-preview
+          if [[ "$RUNNER_OS" == Windows ]]; then gcc --version && g++ --version && windres --version; fi
+          npm ci --ignore-scripts
+          npm run build -- --fixtures
+      - name: Check boundaries, documentation, readability, tests and coverage
+        run: node scripts/native-quality.mjs
+      - name: Exercise the offline Chromium workflow against the Rust service
+        run: |
+          npx playwright install chromium
+          DAYMARK_BROWSER=chromium npm run test:workflow

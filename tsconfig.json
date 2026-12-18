@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "tests", "scripts/*.ts", "*.config.ts"]
+  "include": ["src", "native-ui", "tests", "scripts/*.ts", "*.config.ts"]
 }
