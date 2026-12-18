@@ -1,0 +1,31 @@
+# Local checks and reversible test data
+
+The [health commands](../../native-core/src/session/health/mod.rs) operate under the session lock shared with incoming changes. The renderer can select revisions, opaque IDs and host-generated reviews. It cannot provide filenames, row values or SQL. Each approval consumes the previous review for that window. Cancelling a backup chooser preserves the diagnostic on display. Closing the window invalidates its review.
+
+## Inspect and recover
+
+[Inspection](../../native-core/src/session/health/inspect.rs) checks the format, schema, SQLite consistency, foreign keys, occurrence uniqueness, meeting links, attachment lengths and SHA-256 digests. A closed file uses an exclusive lease and read-only SQLite access. An encrypted file requires an unlocked owner. A missing display cache has no bearing on the source checks. The [diagnostic export](../user/health-diagnostics.md) serializes only the previously displayed flags and measurements. It publishes locally without replacing an existing file.
+
+For [point recovery](../user/health.md), a verified schema 4 head supplies the baseline. Missing events, empty groups and holes in sequence numbers bound the selectable interval. The review shows up to 100 recent timestamps and 100 gap boundaries. A complete local snapshot can supply an independent point on either side of a gap. The picker also accepts a separately stored backup. Backups must match both repository and history. The local schedule catalog uses device records and verifies the selected image again.
+
+New [journal groups](../../native-core/src/meetings/timeline/integrity.rs) record the number of ordered row changes and a SHA-256 digest in the same commit. The digest covers the revision and each length-prefixed row, including old and new values and link identifiers. Ordinary commands, generated batches and locally applied peer changes use the same check. Inspection and replay both verify it. A missing last change can otherwise leave apparently continuous sequence numbers. This check detects accidental damage. A writer who changes both the receipt and journal can defeat it.
+
+[Replay](../../native-core/src/recovery/point.rs) reverses complete transactions in descending order on a private candidate. Guards check row values against their recorded state. Missing required rows, inconsistent groups or a mismatch with an available historical read receipt stop reconstruction. The current head remains the last verified source. For older schema 4 commands without a digest, replay checks each preceding saved projection, including task and meeting series, templates, goals, daily hours, retention and resources. Device reminders and the time-dependent recycle bin are excluded. Earlier groups without an independent receipt, including those cleared from a disconnected copy, limit the available range. A later complete snapshot remains usable.
+
+A comparison reports per-table additions, changes and removals. Approval requires clean drafts and a single active window. The host rechecks the source, protects the current file with a safety backup and rebuilds the proposed candidate. It compares the complete inventory digest, detaches both identities, clears ordinary command retries while retaining conflict proposals and decisions, rebuilds indexes and verifies the result before publishing to an unused name. A protected owner keeps candidate plaintext in memory and uses its keys for both outputs. Recovery never switches the active owner or replaces a peer.
+
+## Test batches
+
+An [isolated trial](trial-copy.md) remains the first option. The [current-file warning](../user/health-fixtures.md) covers potential deliveries and requires separate acknowledgement. A [batch proposal](../../native-core/src/session/health/fixture.rs) binds a fresh generated graph, batch ID, repository inventory and delivery state. An approval fails if any of these inputs changed. In-place generation requires a writable, unencrypted, ordinary repository.
+
+The device pins a verified pre-batch image outside scheduled retention. It reopens that image and checks the original inventory before inserting the approved graph, recording its ordinary change and verifying the read projection within one transaction. A local marker binds the backup and digest of the inserted rows to the revision. A crash before commit can leave a pin without a committed change. Only committed changes are listed. Repeating an approval cannot insert a second batch.
+
+[Selective removal](../user/health-cleanup.md) uses the [same savepoint checks](../../native-core/src/session/health/prune.rs) for preview and approval. Rehearsal rolls back. Each meeting, task, resource and topic is a group with its dependent rows. An edit, a missing member, a recycle entry, a foreign-key restriction or an extra cascade preserves the group. For example, changing a task status retains its task and dates. A user link to the generated resource preserves that resource. Shared bytes remain available to history. An approved cleanup creates another safety backup and one ordinary change. Generic undo excludes these operations.
+
+[Full pre-batch recovery](../user/health-rollback.md) uses the same comparison and disconnected publication as point recovery. The creating device holds the pin and receipt. Later work and previously delivered copies remain accessible in their existing locations.
+
+## Verification
+
+The [native tests](../../native-core/tests/health.rs) inject damage, stale approvals and interrupted operations using generated files. The [renderer tests](../../tests/health.test.ts) exercise review and cancellation. The [offline workflow](../../tests/workflow/health.spec.ts) changes one task on a second profile, removes unchanged records after restart and opens the pre-removal version separately.
+
+The [asset test](../../scripts/native-assets.test.mjs) compares the names and hashes of a clean picker build with an upgrade over stale assets. It rejects a sample repository added to the bundle directory. The [production launch check](../../scripts/verify-release.mjs) separately inspects the package inputs and the executable for leaked test content. A staged asset upgrade does not exercise a signed installer.

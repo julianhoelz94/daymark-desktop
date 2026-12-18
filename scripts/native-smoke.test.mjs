@@ -77,6 +77,7 @@ test("the protocol accepts a WebKit bundle version and a WebView2 channel suffix
  */
 async function pickerTitle(fault) {
   const control = {
+    id: "create",
     getBoundingClientRect: () => ({ top: 0, bottom: 20, height: 20, width: 40 }),
   };
   const nodes = {
@@ -87,9 +88,13 @@ async function pickerTitle(fault) {
     "#create-label": { textContent: "Create repository" },
     "#restore-label": { textContent: "Restore backup" },
   };
+  const actions = [
+    control,
+    ...["open", "restore", "protected-create", "protected-open", "health-inspect"].map((id) => ({ id })),
+  ];
   const document = {
     querySelector: (selector) => nodes[selector],
-    querySelectorAll: () => (fault === "controls" ? [] : [control, {}, {}]),
+    querySelectorAll: () => (fault === "controls" ? actions.slice(0, -1) : actions),
     activeElement: fault === "focus" ? null : control,
     documentElement: { lang: "en" },
     fonts: { load: () => (fault === "fonts" ? new Promise(() => {}) : [{}]) },

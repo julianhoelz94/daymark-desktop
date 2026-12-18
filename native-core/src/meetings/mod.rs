@@ -7,7 +7,7 @@ pub(crate) mod resources;
 mod sessionbook;
 mod taskflow;
 mod timebook;
-mod timeline;
+pub(crate) mod timeline;
 mod views;
 mod workflow;
 
@@ -38,7 +38,7 @@ fn stored(json: &str) -> Result<Value> {
 }
 
 /// Project ordered records and relationships in a single consistent read.
-fn snapshot(db: &Transaction<'_>) -> Result<Value> {
+pub(crate) fn snapshot(db: &Transaction<'_>) -> Result<Value> {
     let version: i64 = db
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .db()?;
@@ -52,6 +52,7 @@ fn snapshot(db: &Transaction<'_>) -> Result<Value> {
     let json: String = db.query_row(projection, [], |row| row.get(0)).db()?;
     let mut snapshot = stored(&json)?;
     if version >= 4 {
+        topics::distinguish(&mut snapshot)?;
         snapshot["workflows"] = workflow::view(db)?;
     }
     Ok(snapshot)
@@ -71,7 +72,12 @@ fn replay(db: &Transaction<'_>, mutation_id: &str, input: &Value) -> Result<Opti
     let Some((request, result)) = receipt else {
         return Ok(None);
     };
-    if stored(&request)? != *input {
+    let mut original = stored(&request)?;
+    // A native integrity witness is not part of the caller's idempotency key.
+    if let Some(fields) = original.as_object_mut() {
+        fields.remove("timelineGroupV1");
+    }
+    if original != *input {
         return Err("mutation_conflict");
     }
     stored(&result).map(Some)
@@ -121,6 +127,9 @@ fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
             base,
         )?;
         timeline::record(db, &input, &target)?;
+        if let Some(marker) = timeline::integrity::current(db)? {
+            input["timelineGroupV1"] = marker;
+        }
     }
     let result = snapshot(db)?;
     db.execute(

@@ -1,17 +1,16 @@
 /* A single tab strip and a persistent sidebar share the edge of the paper. */
 .workspace {
   --sans: "DM Sans", system-ui, sans-serif;
-  --serif: "Source Serif", Georgia, serif;
-  --ink: #192a3d;
-  --muted: #607082;
-  --blue: #346989;
-  --line: #d8d9d4;
-  --paper: #fdfbf6;
-  --frame: #edece7;
+  --ink: #142238;
+  --muted: #52647a;
+  --blue: #355e8a;
+  --line: #dce3ec;
+  --paper: #fff;
+  --frame: #ebeff5;
   --accent: var(--blue);
   --quiet: var(--muted);
-  --ice: #e8f1f5;
-  --bar: 2.25rem;
+  --ice: #ebf3ff;
+  --bar: 1.875rem;
   --rail: 248px;
   --gutter: 14px;
   min-height: 100%;
@@ -160,7 +159,7 @@
   height: 100vh;
   min-width: 0;
   padding-inline: var(--gutter);
-  background: linear-gradient(160deg, #1c2c41, #152234 56%, #121e2e);
+  background: #101b2d;
   box-shadow: inset -1px 0 #091523;
   color: #e1e9f1;
   font: 430 0.875rem/1.35 var(--sans);
@@ -174,10 +173,10 @@
   display: flex;
   gap: 11px;
   align-items: center;
-  font: 600 1.6875rem/1.14 var(--serif);
+  font: 700 1.3rem/1.18 var(--sans);
   color: white;
   letter-spacing: -0.5px;
-  padding: 21px 10px 22px;
+  padding: 16px 10px;
 }
 .brand svg {
   stroke: none;
@@ -330,6 +329,7 @@
   inset: 16px 2.125rem auto auto;
 }
 #topic-settings[open],
+#topic-collision,
 #topic-archived {
   padding: 0.5rem;
   border-radius: 6px;
@@ -338,6 +338,7 @@
 #topic-settings label span {
   font-size: 0.8rem;
 }
+#topic-collision,
 #topic-archived {
   color: #c5e0f3;
 }
@@ -361,8 +362,8 @@
 #sidebar #topic-list button::before {
   content: "";
   flex: none;
-  width: 0.56rem;
-  height: 0.56rem;
+  width: 0.63rem;
+  height: 0.63rem;
   margin-inline-start: 3px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--color, #376f9b) 52%, white);
@@ -420,7 +421,6 @@
   .workspace {
     --rail: 202px;
     --gutter: 11px;
-    --bar: 2.125rem;
   }
   .brand {
     padding: 15px 8px;
@@ -455,7 +455,14 @@
   }
   .rail-footer {
     min-height: 39px;
-    padding-inline: 4px;
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  #sidebar .rail-footer:has(#sync-state) > svg {
+    display: none;
+  }
+  #sidebar .rail-footer #sync-state {
+    min-height: 1.6rem;
   }
 }
 @container (height < 36em) {
@@ -477,7 +484,7 @@
     top: var(--bar);
     height: calc(100vh - var(--bar));
     width: min(88vw, 18rem);
-    box-shadow: 8px 0 22px #192a3d25;
+    box-shadow: 8px 0 22px #14223825;
   }
   .toolbar {
     padding-inline: 3px;

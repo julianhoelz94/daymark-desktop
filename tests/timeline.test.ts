@@ -87,6 +87,8 @@ it("leaves old schemas, previews and editor-local keystrokes alone", async () =>
         { ...event, device: "other" },
         { ...event, undone: true },
         { ...event, action: "timeline.undo" },
+        { ...event, revision: 5, action: "fixture.add" },
+        { ...event, revision: 6, action: "fixture.remove" },
         event,
       ],
       device: "one",

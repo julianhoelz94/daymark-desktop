@@ -1,4 +1,5 @@
 /** @file Device-local File → Backups controls. Never send a displayed path back to the host. */
+import { batchRecovery } from "./health-batch";
 
 import { send } from "./bridge";
 import type { Editor } from "./editor";
@@ -206,6 +207,7 @@ export function schedule(editor: Editor): void {
     const restore = add(controls, "button", text("schedulePreview"));
     restore.type = "button";
     restore.onclick = () => element("preview").click();
+    batchRecovery(controls, editor);
   }
   /** Refresh only on successful responses. @param command - Local operation without a path. */
   async function submit(command: object): Promise<void> {

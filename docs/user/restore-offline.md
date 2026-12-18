@@ -12,7 +12,7 @@ Inspect a backup without signing in. Save an independent copy to keep both versi
 
 ## Result
 
-An independent copy has new repository and history IDs. Links and planned days stay intact. Nothing uploads or schedules reminders.
+An independent copy has new repository and history IDs. Links, planned days and unresolved sync conflicts stay intact. Nothing uploads or schedules reminders.
 
 Drafts saved on this device can reappear under **Recovered draft** after replacement or when you reopen the original. Unsaved input may be lost.
 

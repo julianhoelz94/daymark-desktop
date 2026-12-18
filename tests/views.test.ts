@@ -152,6 +152,7 @@ it("targets the exact instance from dense controls including status, due date, e
   expect(editor.openRecord).toHaveBeenCalledWith("action", "p", "week-due");
   named("Attachments").click();
   expect(openResources).toHaveBeenCalledWith(editor, { kind: "task", id: "p" });
+  expect(record.querySelector(".views-move")!.firstChild!.textContent).toBe("Move");
   const state = record.querySelector("select")!;
   state.value = "waiting";
   state.dispatchEvent(new Event("change"));
@@ -161,6 +162,7 @@ it("targets the exact instance from dense controls including status, due date, e
 
 it("deduplicates plans and due days through day navigation and keeps a failed date editable", async () => {
   element("views-today").click();
+  expect(element("views-heading").textContent).toBe("Sunday");
   expect(document.querySelector(".views-census")!.textContent).toContain("1 open · 1 planned · 1 due");
   expect(document.querySelectorAll(".views-card")).toHaveLength(1);
   element("views-prev").click();
@@ -290,4 +292,42 @@ it("withholds writes in previews, defers navigation for live edits and skips old
   editor.view = "action";
   paint();
   expect(document.getElementById("views-open")).toBeNull();
+});
+
+it("opens details beneath the chosen week and dismisses to the same calendar item", () => {
+  element("views-month").click();
+  expect(element("views-heading").textContent).toBe("March 2026");
+  const item = document.querySelector<HTMLButtonElement>(".views-month-item")!;
+  expect(item.getAttribute("aria-expanded")).toBe("false");
+  item.click();
+  const panel = element("views-selection");
+  expect(panel.previousElementSibling?.getAttribute("data-day")).toBe(date);
+  expect(element(item.id).getAttribute("aria-expanded")).toBe("true");
+  panel.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  expect(element("views-selection")).toBe(panel);
+  panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  expect(editor.paint).toHaveBeenLastCalledWith(item.id);
+  expect(element("views-selection")).toBeNull();
+  expect(editor.calendar.occurrence).toBe("p1");
+  expect(element(item.id).getAttribute("aria-pressed")).toBe("true");
+  element(item.id).click();
+  element("views-dismiss").click();
+  expect(element("views-selection")).toBeNull();
+  element(item.id).click();
+  element(item.id).click();
+  expect(element("views-selection")).toBeNull();
+});
+
+it("keeps counting rules accessible while reducing repeated card labels", () => {
+  editor.topic = "paper";
+  paint();
+  const help = element("views-help");
+  expect(element("views-help-note").hidden).toBe(true);
+  help.click();
+  expect(help.getAttribute("aria-expanded")).toBe("true");
+  expect(element("views-help-note").textContent).toContain("Earliest deadline");
+  help.click();
+  expect(element("views-help-note").hidden).toBe(true);
+  expect(document.querySelector(".views-card")!.textContent).not.toContain("Paper");
+  expect(element("views").textContent).not.toContain("No priority");
 });

@@ -7,7 +7,7 @@ export interface Workflows {}
 /** Saved content plus the file metadata needed to enable safe actions. */
 export interface Workspace extends Snapshot {
   workflows?: Workflows;
-  topics: { id: string; title: string; archived?: boolean; color?: string }[];
+  topics: { id: string; title: string; originalTitle?: string; archived?: boolean; color?: string }[];
   tabsEnabled?: boolean;
   trial?: { seed: string; anchor: string; version: number; initialRevision: number; batchId: string };
   images?: { taskId: string; hash: string; size: number }[];
@@ -40,6 +40,7 @@ export interface Backup {
 type Operation = (typeof operations)[number];
 /** These operations accept structured data, never a renderer-provided file path. */
 type WithCommand =
+  | TransferName
   | "resource"
   | "saveResource"
   | "openBookmark"
@@ -53,29 +54,31 @@ type Request =
   | { kind: WithCommand; command: object }
   | { kind: "tabs"; edit: Record<string, unknown> };
 /** A cancelled native dialog leaves the current view intact. */
-type Reply<K extends Operation> = K extends "resource"
-  ? { payload: string }
-  : K extends "saveResource"
-    ? boolean
-    : K extends "openBookmark"
-      ? null
-      : K extends "tabs"
-        ? unknown
-        : K extends "addDestination" | "schedule"
-          ? import("./schedule").BackupPlan | null
-          : K extends "trialPreview"
-            ? import("./trial").TrialPreview | null
-            : K extends "trialCancel"
-              ? null
-              : K extends "execute"
-                ? Workspace
-                : K extends "preview"
-                  ? Preview | null
-                  : K extends "backup"
-                    ? Backup | null
-                    : K extends "close" | "cancelPreview" | "newWindow"
-                      ? null
-                      : Workspace | null;
+type Reply<K extends Operation> = K extends TransferName
+  ? unknown
+  : K extends "resource"
+    ? { payload: string }
+    : K extends "saveResource"
+      ? boolean
+      : K extends "openBookmark"
+        ? null
+        : K extends "tabs"
+          ? unknown
+          : K extends "addDestination" | "schedule"
+            ? import("./schedule").BackupPlan | null
+            : K extends "trialPreview"
+              ? import("./trial").TrialPreview | null
+              : K extends "trialCancel"
+                ? null
+                : K extends "execute"
+                  ? Workspace
+                  : K extends "preview"
+                    ? Preview | null
+                    : K extends "backup"
+                      ? Backup | null
+                      : K extends "close" | "cancelPreview" | "newWindow"
+                        ? null
+                        : Workspace | null;
 /** Tauri's private local transport, absent in a normal browser. */
 type Host = Window & {
   __TAURI_INTERNALS__?: { invoke: (name: string, args: { request: Request }) => Promise<unknown> };
@@ -115,4 +118,16 @@ async function invoke<R extends Request>(request: R): Promise<Reply<R["kind"]>> 
     const safe = typeof reason === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(reason);
     throw new Error(safe ? reason : "host_unavailable");
   }
+}
+
+/** Optional host services that never accept a renderer-selected path or a raw credential. */
+type TransferName = "health" | "migrate" | "reconcile" | "remote" | "hosted" | "protection" | "connect";
+/**
+ * Serialize a provider or recovery command with all other actions for this window.
+ * @param kind - Dedicated service name.
+ * @param command - Validated by the receiving native service.
+ * @returns A redacted response or the service's cancellation result.
+ */
+export function transfer<T>(kind: TransferName, command: object): Promise<T> {
+  return send({ kind, command }) as Promise<T>;
 }

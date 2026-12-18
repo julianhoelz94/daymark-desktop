@@ -8,17 +8,62 @@ use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
+/// Synthetic file decisions only. Neither paths nor file contents come from the page.
+fn fixture(service: &str, command: &Value) -> Result<Choice<'static>> {
+    let kind = command["kind"].as_str().ok_or("invalid_request")?;
+    let rotated = command["rotation"] == true;
+    let path = match (service, kind) {
+        ("health", "inspectFile") => "./inspect.daymark",
+        ("health", "snapshot") => "./transfer.daymark-backup",
+        ("health", "recover") => "./recovered.daymark",
+        ("health", "export") => "./diagnostic.json",
+        ("migrate", "inspect") => "./legacy",
+        ("migrate", "import" | "reconcile") => {
+            std::fs::create_dir_all("./trials").map_err(|_| "storage_error")?;
+            if kind == "import" {
+                "./trials/pilot.daymark"
+            } else {
+                "./trials/final.daymark"
+            }
+        }
+        ("protection", "create" | "open" | "convert") => "./protected.daymark",
+        ("protection", "key") if rotated => "./rotated.txt",
+        ("protection", "recovery") if rotated => "./spare.txt",
+        ("protection", "unlock") if command["recovery"] == true => "./recovery.txt",
+        ("protection", "key" | "unlock") => "./normal.txt",
+        ("protection", "recovery") => "./recovery.txt",
+        ("protection", "passphrase") => "./password.txt",
+        ("remote", "webdav") if command["username"].as_str().is_some_and(|s| !s.is_empty()) => {
+            "./webdav.txt"
+        }
+        ("remote", "download") => "./download.daymark",
+        _ => return Ok(Choice::None),
+    };
+    Ok(Choice::File(Path::new(path)))
+}
+
 /// Replace only the system dialogs. Every accepted path is fixed within the disposable working directory.
 fn route(host: &mut Sessions, message: Value) -> Result<Value> {
     let bad = "invalid_request";
     let label = message["window"].as_str().ok_or(bad)?;
     let request = &message["request"];
+    if request["kind"] == "testExchange" {
+        let mut peer = daymark_core::storage::Owner::open(Path::new("./peer.daymark"))?;
+        let data = daymark_core::session::reconcile::outbound(&mut peer)?;
+        return host.receive(label, &data);
+    }
     let selected;
     let choice = match operation(request)? {
         "tabs" if request["edit"]["kind"] == "detach" => {
             return host.detach(label, "detached", &request["edit"]);
         }
+        name @ ("health" | "protection" | "migrate" | "remote") => {
+            fixture(name, &request["command"])?
+        }
+        "backup" if host.protected(label) => Choice::File(Path::new("./protected-backup.daymark")),
         "addDestination" => Choice::File(Path::new("./destination")),
+        "open" if label == "recovered" => Choice::File(Path::new("./recovered.daymark")),
+        "open" if label == "peer" => Choice::File(Path::new("./peer.daymark")),
         "open" if Path::new("open-trial").exists() => {
             let name = std::fs::read_to_string("open-trial").map_err(|_| bad)?;
             let name = name.trim();

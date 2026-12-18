@@ -54,7 +54,7 @@
   justify-content: space-between;
   align-items: center;
   margin: 0 0 1rem;
-  font: 600 1.38rem/1.3 var(--serif);
+  font: 600 1.38rem/1.3 var(--sans);
 }
 .feature-dialog :is(input, textarea, select, button) {
   max-width: 100%;

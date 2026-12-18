@@ -1,0 +1,49 @@
+/* Compact, device-only destinations. Wrap opaque folder and version names. */
+dialog.remote {
+  width: min(37rem, 95vw);
+  overflow-wrap: anywhere;
+}
+.remote section {
+  border-top: 1px solid var(--line);
+  margin-block: 1rem;
+  padding-block: 0.3rem;
+}
+.remote section h3 {
+  font-family: var(--sans);
+  font-size: 1.35rem;
+}
+.remote label,
+.remote details > div {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block: 0.45rem;
+}
+.remote input:not([type="checkbox"]) {
+  width: 55%;
+  min-width: 9rem;
+}
+.remote input[type="number"] {
+  max-width: 6rem;
+}
+.remote input[type="checkbox"] {
+  width: auto;
+}
+.remote summary {
+  color: var(--blue);
+  cursor: pointer;
+  padding-block: 0.45rem;
+}
+.remote p {
+  line-height: 1.5;
+}
+.remote details > div {
+  border-top: 1px solid var(--line);
+  padding-block: 0.5rem;
+}
+.remote .remote-hint {
+  border-left: 3px solid var(--blue);
+  padding-inline: 1rem;
+}

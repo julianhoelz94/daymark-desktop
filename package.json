@@ -7,8 +7,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "format": "prettier --write src native-ui scripts tests *.config.ts package.json tsconfig.json",
-    "format:check": "prettier --check src native-ui scripts tests *.config.ts package.json tsconfig.json",
+    "format": "prettier --write src native-ui scripts tests server/src server/tests *.config.ts package.json tsconfig.json",
+    "format:check": "prettier --check src native-ui scripts tests server/src server/tests *.config.ts package.json tsconfig.json",
     "preview": "npm run build && node scripts/preview.ts",
     "types": "tsc --noEmit",
     "docs:check": "node scripts/check-jsdoc.mjs && node scripts/check-guides.mjs",

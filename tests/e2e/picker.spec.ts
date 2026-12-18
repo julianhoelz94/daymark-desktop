@@ -42,7 +42,9 @@ test("first launch and two reopens never require a service or create user data",
     await expect(page.getByRole("heading")).toHaveText("Choose a repository");
     await expect(page.locator("#mode")).toHaveText("Local only");
     await expect(page.getByRole("status")).toHaveText("Keep your meetings and tasks in one local file.");
-    await expect(page.getByRole("button")).toHaveCount(3);
+    await expect(page.getByRole("button")).toHaveCount(6);
+    for (const choice of ["Create protected file", "Open protected file", "Check a closed file…"])
+      await expect(page.getByRole("button", { name: choice, exact: true })).toBeEnabled();
     await expect(page.locator("form,input,a,li,article,dialog")).toHaveCount(0);
     for (const name of labels) {
       const action = page.getByRole("button", { name, exact: true });
@@ -133,5 +135,31 @@ test("keyboard users can launch a calendar and retain an invalid German date for
   await expect(page.locator("#deadline")).toHaveValue("31.02.2032");
   await expect(page.locator("#task")).toHaveValue("Inspect studio");
   await page.close();
+  expect(attempts).toEqual([]);
+});
+
+test("native zoom relabels the mounted picker without opening a second session", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.addInitScript({ path: "tests/support/native-flow-network.js" });
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: async () => {
+          performance.mark("startup-invoke");
+          return null;
+        },
+      },
+    });
+  });
+  const attempts = await launch(page, "native");
+  const translation = readFileSync("dist/native-long/picker.js", "utf8");
+  const check = readFileSync("tests/support/smoke-ready.js", "utf8");
+  await page.evaluate(translation + "\n;" + check);
+  expect(await page.title()).toBe("DAYMARK_READY");
+  await expect(page.locator("#picker button:enabled")).toHaveCount(6);
+  await expect(page.locator("#restore-label")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-XA");
+  await expect(page.locator("#create")).toBeFocused();
+  expect(await page.evaluate(() => performance.getEntriesByName("startup-invoke").length)).toBe(1);
   expect(attempts).toEqual([]);
 });

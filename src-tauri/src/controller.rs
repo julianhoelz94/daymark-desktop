@@ -1,6 +1,7 @@
 //! Restrict each local document to its own host-side session. Never block the UI event loop.
 
 mod lifecycle;
+mod transfer;
 pub(crate) use lifecycle::on_run_event;
 
 use super::{dialogs, navigation};
@@ -79,7 +80,11 @@ fn route(window: WebviewWindow, request: Value) -> Result<Value> {
     if kind == "tabs" && request["edit"]["kind"] == "detach" {
         return second_window(&window, Some(&request["edit"]));
     }
-    let selected = dialogs::selection(kind);
+    let secure = sessions(window.app_handle())?.protected(window.label());
+    if secure && kind == "saveResource" && !dialogs::confirm("readable") {
+        return Ok(Value::Bool(false));
+    }
+    let selected = dialogs::selection(transfer::prompt(kind, &request["command"], secure));
     let choice = match selected.as_deref() {
         Some(path) => Choice::File(path),
         None if dialogs::confirm(kind) => Choice::Confirmed,
@@ -90,6 +95,9 @@ fn route(window: WebviewWindow, request: Value) -> Result<Value> {
         return Err("host_unavailable");
     }
     let result = sessions(app)?.dispatch(window.label(), request.clone(), choice);
+    if matches!(kind, "remote" | "hosted") {
+        return transfer::launch(&window, result?);
+    }
     if kind == "openBookmark" {
         if let Some(url) = result?["url"].as_str() {
             dialogs::open_link(url)?;

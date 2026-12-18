@@ -69,7 +69,7 @@ function find(selector: string): HTMLElement {
 }
 
 it("presents a compact range and ISO week number across month and year boundaries", () => {
-  expect(find(".week-number").textContent).toBe("Week 51/December 2026");
+  expect(find(".week-number").textContent).toBe("Week 51·2026");
   expect(find("#week-heading span").textContent).toBe("14–20 December");
   expect(find(".week-selected").dataset.day).toBe("2026-12-18");
   find(".week-select").click();
@@ -78,10 +78,10 @@ it("presents a compact range and ISO week number across month and year boundarie
   expect(element<HTMLInputElement>("week-jump").value).toBe("14.12.2026");
   editor.calendar.anchor = "2027-01-01";
   paint();
-  expect(find(".week-number").textContent).toBe("Week 53/December 2026");
+  expect(find(".week-number").textContent).toBe("Week 53·2026");
   expect(find("#week-heading span").textContent).toBe("28 Dec–3 Jan");
   element("week-next").click();
-  expect(find(".week-number").textContent).toBe("Week 1/January 2027");
+  expect(find(".week-number").textContent).toBe("Week 1·2027");
   expect(find(".week-dayname").textContent).toBe("Mon");
   expect(find(".week-numeral").textContent).toBe("4");
 });
@@ -158,4 +158,119 @@ it("changes the exact occurrence from either card and follows its original reply
   editor.openRecord = vi.fn();
   find(".week-card-controls > button[title^='Action item']").click();
   expect(editor.openRecord).toHaveBeenCalledWith("meeting", "review", "saved-reply");
+});
+
+it("shows the selected date and a live range when the grid can only fit four days", () => {
+  let resize: () => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      /** Register a controlled resize callback. @param callback - Grid remeasurement. */
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe = vi.fn();
+      disconnect = disconnect;
+    },
+  );
+  paint();
+  const grid = element("week-grid");
+  let width = 656;
+  Object.defineProperty(grid, "clientWidth", { get: () => width });
+  vi.spyOn(find(".week-column"), "getBoundingClientRect").mockReturnValue({ width: 164 } as DOMRect);
+  resize!();
+  expect(grid.scrollLeft).toBe(328);
+  expect(find("#week-range").textContent).toBe("Wed 16 – Sat 19");
+  expect(find("#week-range").title).toBe("16.12.2026 – 19.12.2026");
+  find("#week-later").click();
+  expect(find("#week-range").textContent).toBe("Thu 17 – Sun 20");
+  expect(element<HTMLButtonElement>("week-later").disabled).toBe(true);
+  grid.scrollLeft = 492;
+  find("#week-earlier").click();
+  expect(find("#week-range").textContent).toBe("Mon 14 – Thu 17");
+  grid.scrollLeft = 164;
+  grid.dispatchEvent(new Event("scroll"));
+  expect(find("#week-range").textContent).toBe("Tue 15 – Fri 18");
+  resize!();
+  expect(grid.scrollLeft).toBe(164);
+  width = 164;
+  resize!();
+  expect(find("#week-range").textContent).toBe("Fri 18");
+  width = 1148;
+  resize!();
+  expect(find(".week-scroll").hidden).toBe(true);
+  grid.remove();
+  resize!();
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("keeps Friday on screen for a weekend anchor hidden by the workday filter", () => {
+  editor.calendar.anchor = "2026-12-20";
+  editor.calendar.workdays = true;
+  paint();
+  const grid = element("week-grid");
+  Object.defineProperty(grid, "clientWidth", { value: 328 });
+  vi.spyOn(find(".week-column"), "getBoundingClientRect").mockReturnValue({ width: 164 } as DOMRect);
+  grid.dispatchEvent(new Event("scroll"));
+  expect(find("#week-range").textContent).toBe("Thu 17 – Fri 18");
+  expect(editor.calendar.anchor).toBe("2026-12-20");
+});
+
+it("exposes the Monday hint only for a valid drag and describes the unchanged deadline", () => {
+  const target = find("#week-next-monday");
+  const source = find('[data-role="plan"]');
+  const due = find('[data-role="due"]');
+  expect(target.getAttribute("aria-hidden")).toBe("true");
+  due.dispatchEvent(new Event("dragstart", { bubbles: true }));
+  expect(target.classList.contains("week-drag-active")).toBe(false);
+  source.dispatchEvent(new Event("dragstart", { bubbles: true }));
+  expect(target.classList.contains("week-drag-active")).toBe(true);
+  source.dispatchEvent(new Event("dragend", { bubbles: true }));
+  expect(target.classList.contains("week-drag-active")).toBe(false);
+  expect(find(".week-deadline").getAttribute("datetime")).toBe("2026-12-16");
+  expect(find(".week-due").title).toBe("Due 16.12.2026");
+  expect(find(".week-pick").getAttribute("aria-label")).toContain("Deadline stays 16.12.2026");
+  find(".week-pick").click();
+  expect(find(".week-panel").textContent).toContain("Deadline stays 16.12.2026");
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("keyboard scheduling sends only a plan move and preserves the deadline on a combined card", async () => {
+  editor.drafts.data.workflows = { planner: { limit: 2 } };
+  paint();
+  find('[data-role="plan"] .week-pick').click();
+  const input = element<HTMLInputElement>("week-card-date");
+  input.value = "16.12.2026";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const result = structuredClone(editor.drafts.data);
+  result.revision += 1;
+  result.occurrences[0].planned = ["2026-12-16"];
+  invoke.mockResolvedValueOnce(result);
+  element("week-card-date-save").click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(invoke.mock.lastCall![1].request.command.edit).toEqual({
+    kind: "move",
+    destinations: [{ taskId: "type", occurrenceId: "proof", from: "2026-12-14", to: "2026-12-16" }],
+  });
+  expect(find('[data-role="both"]').dataset.day).toBe("2026-12-16");
+  expect(editor.calendar.anchor).toBe("2026-12-16");
+  expect(editor.drafts.data.occurrences[0].due).toBe("2026-12-16");
+});
+
+it("keeps the date editor on demand and adds a task to the selected day", () => {
+  const range = find("#week-choose");
+  expect(find("#week-jump-form").hidden).toBe(true);
+  range.click();
+  expect(range.getAttribute("aria-expanded")).toBe("true");
+  const input = element<HTMLInputElement>("week-jump");
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  expect(find("#week-jump-form").hidden).toBe(false);
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(document.activeElement).toBe(range);
+  expect(find("#week-jump-form").hidden).toBe(true);
+  find(".week-select").click();
+  find(".week-steps .week-new").click();
+  expect(element<HTMLInputElement>("plan").value).toBe("14.12.2026");
 });

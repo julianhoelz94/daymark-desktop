@@ -1,4 +1,5 @@
 /** @file Session-only Developer reveal and one-use consent for local trial copies. */
+import { inPlace } from "./health-batch";
 import { send, type Workspace } from "./bridge";
 import { dateField, isoDay } from "./date-field";
 import type { Editor } from "./editor";
@@ -275,6 +276,7 @@ export function trial(editor: Editor, open: Open): void {
     replayFields(panel, () => {
       void propose(editor, open, true);
     });
+    inPlace(panel, editor, today);
     panel.open = true;
   }
   if (activations >= 7) reveal();

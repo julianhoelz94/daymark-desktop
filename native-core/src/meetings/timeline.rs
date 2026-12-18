@@ -1,8 +1,10 @@
 //! Revision-scoped history, meeting completion and selective local recovery.
 
 mod bin;
-mod journal;
+pub(crate) mod integrity;
+pub(crate) mod journal;
 mod patch;
+pub(crate) use patch::reverse_group;
 mod review;
 
 use super::request;
@@ -27,12 +29,12 @@ fn now(db: &Transaction<'_>) -> Result<i64> {
 }
 
 /// Install the row journal and clear the previous transaction's temporary entries.
-pub(super) fn capture(db: &Transaction<'_>) -> Result<()> {
+pub(crate) fn capture(db: &Transaction<'_>) -> Result<()> {
     journal::capture(db)
 }
 
 /// Publish the journal after the change receives its immutable revision.
-pub(super) fn record(db: &Transaction<'_>, input: &Value, target: &str) -> Result<()> {
+pub(crate) fn record(db: &Transaction<'_>, input: &Value, target: &str) -> Result<()> {
     journal::record(db, input, target)
 }
 

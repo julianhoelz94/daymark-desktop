@@ -1,7 +1,7 @@
 //! Window-bound, one-use reviews for separately identified local trial copies.
 
-mod append;
-mod generate;
+pub(super) mod append;
+pub(super) mod generate;
 mod registry;
 
 use super::Sessions;

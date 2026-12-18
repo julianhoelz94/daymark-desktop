@@ -2,6 +2,7 @@
 import type { TaskStatus } from "../src/entities/commands";
 import type { Editor } from "./editor";
 import { calendarDay, text } from "./labels";
+import { glyph } from "./symbol";
 import { openResources } from "./resources";
 import { bindTaskMenu, setStatus } from "./taskflow-control";
 import { button, node, priorities, statuses } from "./week-controls";
@@ -51,7 +52,7 @@ export function roles(record: Row, day?: string): HTMLElement {
  * @param record - Exact occurrence.
  * @returns Accessible status selector.
  */
-function statusControl(editor: Editor, record: Row): HTMLSelectElement {
+function statusControl(editor: Editor, record: Row): HTMLElement {
   const status = node("select", "", "views-status");
   status.id = "views-status-" + record.occurrence.id;
   status.setAttribute("aria-label", text("viewsState", { title: record.task.title }));
@@ -62,7 +63,12 @@ function statusControl(editor: Editor, record: Row): HTMLSelectElement {
     status.value = record.status;
     setStatus(editor, record.occurrence, value, status.id);
   };
-  return status;
+  if (editor.view !== "board") return status;
+  // The lane names the current state. Preserve native keyboard operation under the compact label.
+  const move = node("label", text("viewsMove"), "views-move");
+  move.title = text("viewsState", { title: record.task.title }) + " · " + text(statuses[record.status]);
+  move.append(glyph("M6 9l6 6 6-6"), status);
+  return move;
 }
 
 /**
@@ -73,7 +79,10 @@ function statusControl(editor: Editor, record: Row): HTMLSelectElement {
  */
 function options(editor: Editor, record: Row): HTMLElement {
   const menu = node("details", "", "views-options");
-  menu.append(node("summary", text("weekOpenActions")));
+  const toggle = node("summary", text(editor.view === "board" ? "viewsDetails" : "weekOpenActions"));
+  toggle.setAttribute("aria-label", text("weekOpenActions"));
+  toggle.title = text("weekOpenActions");
+  menu.append(toggle);
   const data = editor.drafts.data;
   if (data.writable) {
     for (const [key, field] of [
@@ -107,10 +116,12 @@ export function card(editor: Editor, record: Row): HTMLElement {
   item.dataset.status = record.status;
   tint(item, topic);
   const heading = node("div", "", "views-owner");
-  heading.append(node("span", topic.title), node("span", text(priorities[task.priority ?? 0])));
+  if (editor.topic !== topic.id) heading.append(node("span", topic.title));
+  if (task.priority) heading.append(node("span", text(priorities[task.priority]), "views-priority"));
+  if (heading.childElementCount) item.append(heading);
   const title = button(task.title, () => open(editor, record));
   title.className = "views-name";
-  item.append(heading, title, roles(record));
+  item.append(title, roles(record));
   if (occurrence.originalKey)
     item.append(node("small", text("weekRepeat", { key: calendarDay(occurrence.originalKey) })));
   if (minutes !== undefined) item.append(node("small", text("viewsMinutes", { minutes })));
@@ -121,6 +132,7 @@ export function card(editor: Editor, record: Row): HTMLElement {
     item.append(controls);
     bindTaskMenu(editor, item, occurrence);
   } else item.append(node("small", text(statuses[record.status])));
-  item.append(options(editor, record));
+  const footer = item.querySelector(".views-controls") ?? item;
+  footer.append(options(editor, record));
   return item;
 }

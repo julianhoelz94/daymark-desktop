@@ -92,6 +92,8 @@ function inlineDate(editor: Editor, source: Card, panel: HTMLElement): void {
       text("weekPick", { action: text(what), title: source.task.title, day: calendarDay(source.day) }),
     ),
   );
+  if (source.occurrence.due)
+    panel.append(node("small", text("weekKeepsDeadline", { day: calendarDay(source.occurrence.due) })));
   const form = dateForm(
     panel,
     "week-card-date",

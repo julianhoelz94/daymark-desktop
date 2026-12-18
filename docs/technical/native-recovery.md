@@ -11,9 +11,11 @@ The [recovery service](../../native-core/src/recovery/mod.rs) implements local b
 
 ## Preview and independent copies
 
+The original workspace stays detached during preview. Cancelling returns the same controls and drafts. The restored sync badge refreshes from the local queue, and hosted delivery checks consent again before restarting its timer. If another window signed out during preview, no hosted exchange starts.
+
 The picker accepts a verified envelope or a closed local repository. A plain source must pass the physical lease, file identity, header and sidecar checks before copying. The host retains its SHA-256 or the envelope checksum, rechecking it before reading records or installing anything. Preview can issue only the read projection on a temporary database. The host blocks live edits, backups and upgrades from that window until cancellation or a successful restore. Other windows may keep editing. The replacement prompt shows the target revision used for the comparison, and subsequent changes invalidate confirmation. No account, reminder or provider services are started.
 
-An independent copy changes the repository and history UUIDs in one transaction. Cascading history references preserve unsent edits, local record IDs and links. The retained revision chain forms the new baseline. Prior mutation receipts are removed. The local profile ID, authorizations, credentials, endpoints and background jobs stay outside the file. Daily reminder preferences and date claims retain the original installation IDs. A different installation must opt in separately. Unknown tables and triggers fail verification. A separate read verifies the expected new IDs and remaining records before publication to an unused, sidecar-free path. Reopening checks the new owner from scratch.
+An independent copy changes the repository and history UUIDs in one transaction. Cascading history references preserve unsent edits, local record IDs and links. The retained revision chain forms the new baseline. Ordinary command retry receipts are removed. Reconciliation receipts retain the original proposals, unresolved peer edits and subsequent decisions. The expected inventory is computed from matching change IDs and revisions before the transaction rebinds each retained result to the new repository ID. The local profile ID, authorizations, credentials, endpoints and background jobs stay outside the file. Daily reminder preferences and date claims retain the original installation IDs. A different installation must opt in separately. Unknown tables and triggers fail verification. A separate read verifies the expected new IDs and remaining records before publication to an unused, sidecar-free path. Reopening checks the new owner from scratch.
 
 ## Upgrade and explicit replacement
 
@@ -32,10 +34,10 @@ On Windows, the owner closes SQLite and keeps its physical lease open during pub
 
 Run the following from the project root using the [native toolchain](native-quality.md).
 
-~~~sh
+```sh
 cargo test --locked --manifest-path native-core/Cargo.toml --test recovery --test recovery_faults --test recovery_crash
-~~~
+```
 
-[Round trips](../../native-core/tests/recovery.rs) cover same-title tasks, reply links, planned days, deadlines, resource bytes, changed identities, protected rollback and repeated upgrade. [Failure cases](../../native-core/tests/recovery_faults.rs) cover a concurrent uncommitted edit, truncation, tampering, foreign keys, swapped files and publication failures. [Child processes](../../native-core/tests/recovery_crash.rs) terminate after each migration write and commit using SQLite's test-only trace callback. A Unix subprocess also limits writes to simulate exhaustion without filling the volume.
+[Round trips](../../native-core/tests/recovery.rs) cover same-title tasks, reply links, planned days, deadlines, resource bytes, changed identities, protected rollback and repeated upgrade. [Conflict recovery](../../native-core/tests/recovery_conflicts.rs) verifies a pending deadline choice, its resolution after restart and a second independent copy. [Failure cases](../../native-core/tests/recovery_faults.rs) cover a concurrent uncommitted edit, truncation, tampering, foreign keys, swapped files and publication failures. [Child processes](../../native-core/tests/recovery_crash.rs) terminate after each migration write and commit using SQLite's test-only trace callback. A Unix subprocess also limits writes to simulate exhaustion without filling the volume.
 
 These checks do not demonstrate power-loss durability, a real Windows-to-macOS transfer or zero network requests from a packaged desktop app. Repeat the [native handoff drill](portable-repository.md#verification-and-limits) offline on both supported platforms before accepting real data.

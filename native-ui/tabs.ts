@@ -109,15 +109,12 @@ function outline(item: Element): void {
   const scale = Math.max(1, item.clientHeight / 32);
   const w = item.clientWidth / scale;
   const h = item.clientHeight / scale;
-  const inset = Math.min(21, Math.round(w * 0.19));
-  const start = inset + 5;
-  const top = `${inset - 2} 6 Q${inset} 1.5 ${start} 1.5 H${w - start} Q${w - inset} 1.5 ${w - inset + 2} 6`;
+  const inset = Math.min(4, Math.round(w * 0.19));
+  const start = inset + 3;
+  const top = `${inset} 4 Q${inset + 0.5} 1.5 ${start} 1.5 H${w - start} Q${w - inset - 0.5} 1.5 ${w - inset} 4`;
   const face = document.createElementNS(ns, "path");
   const ridge = document.createElementNS(ns, "path");
-  face.setAttribute(
-    "d",
-    `M0 ${h} Q4 ${h} 6 ${h - 5} L${top} L${w - 6} ${h - 5} Q${w - 4} ${h} ${w} ${h}`,
-  );
+  face.setAttribute("d", `M0 ${h} L${top} L${w} ${h}`);
   ridge.classList.add("ridge");
   ridge.setAttribute("d", "M" + top);
   svg.classList.add("tab-shape");

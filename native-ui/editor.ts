@@ -1,4 +1,10 @@
 /** @file Navigate by stable IDs and send meeting and planning changes through the local host. */
+import { mount as health } from "./health";
+import { mount as migrate } from "./migrate";
+import { mount as reconcile } from "./reconcile";
+import { mount as remote } from "./remote";
+import { mount as hosted } from "./hosted";
+import { mount as protection } from "./protection";
 import { renderViews } from "./views";
 import { mount as views } from "./views";
 import { mount as timebook } from "./timebook";
@@ -157,6 +163,9 @@ export class Editor {
     if (this.drafts.data.workflows) {
       for (const mount of [views, timebook, sessionbook, taskflow, resources, timeline, planner])
         mount(this);
+      // Older hosts have no local transfer capabilities. Never probe them with new commands.
+      if (this.drafts.data.protected !== undefined)
+        for (const mount of [health, migrate, reconcile, remote, hosted, protection]) mount(this);
     }
     return focus;
   }

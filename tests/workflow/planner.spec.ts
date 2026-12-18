@@ -12,6 +12,7 @@ import { worker } from "./worker";
  * @param value - Synthetic text.
  */
 async function enter(page: Page, selector: string, value: string): Promise<void> {
+  if (selector === "#week-jump") await page.locator("#week-choose").click();
   const field = page.locator(selector);
   await field.fill(value);
   await field.press("Enter");

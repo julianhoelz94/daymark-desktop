@@ -107,7 +107,48 @@ async function populate(page: Page) {
  */
 async function checkSidebar(page: Page, width: number) {
   const strip = (await page.locator(".toolbar").boundingBox())!;
-  expect(strip.height).toBe(width === 900 ? 34 : 36);
+  expect(strip.height).toBe(30);
+  expect((await page.locator(".tab-active").boundingBox())!.height).toBe(30);
+  if (await page.locator("#week").isVisible()) {
+    const grid = (await page.locator("#week-grid").boundingBox())!;
+    const week = (await page.locator("#week").boundingBox())!;
+    expect(grid.x - week.x).toBe(12);
+    expect(week.width - grid.width).toBe(24);
+    const column = page.locator(".week-column").first();
+    await expect(column).toHaveCSS("border-left-width", "0px");
+    const day = (await column.locator(".week-dayname").boundingBox())!;
+    expect(day.x - grid.x).toBeLessThan(12);
+    await expect(page.locator(".week-column[aria-current] .week-numeral")).toHaveCSS(
+      "border-radius",
+      "50%",
+    );
+    const card = page.locator(".week-card").first();
+    await expect(card).toHaveCSS("border-radius", "0px");
+    await expect(card).toHaveCSS("background-image", /radial-gradient/);
+    await expect(card).toHaveCSS("border-top-width", "0px");
+    const first = (await card.boundingBox())!;
+    const second = (await page
+      .locator(".week-column")
+      .nth(1)
+      .locator(".week-card")
+      .first()
+      .boundingBox())!;
+    expect(second.x - first.x - first.width).toBeCloseTo(4, 1);
+    const following = page.locator(".week-card + .week-card").first();
+    await expect(following).toHaveCSS("border-top", "4px solid rgb(255, 255, 255)");
+    const last = await page
+      .locator(".week-card")
+      .evaluateAll((items) => Math.max(...items.map((item) => item.getBoundingClientRect().bottom)));
+    const section = (await page.locator(".week-loose").boundingBox())!;
+    expect(section.y - last).toBeLessThan(42);
+    expect(section.y).toBeGreaterThan(last);
+    await expect(page.locator("#week-heading")).toHaveCSS("font-size", "20px");
+    const title = (await card.locator(".week-title").boundingBox())!;
+    expect(title.width).toBeGreaterThan(width === 900 ? 127 : 115);
+    const heading = (await page.locator("#week-heading").boundingBox())!;
+    const label = (await page.locator(".week-number").boundingBox())!;
+    expect(label.y).toBeLessThan(heading.y + heading.height);
+  }
   expect((await page.locator("#tabs").boundingBox())!.height).toBe(strip.height);
   const month = (await page.locator("#month").boundingBox())!;
   const last = (await page.locator("#meetings button").last().boundingBox())!;
@@ -150,7 +191,7 @@ test("studio meetings and combined week fit at desktop widths and double text si
   const folder = mkdtempSync(join(tmpdir(), "daymark-studio-"));
   const host = worker(folder);
   try {
-    await page.clock.setFixedTime(new Date());
+    await page.clock.setFixedTime(new Date("2026-12-18T12:00:00Z"));
     await host.attach(page);
     await page.locator("#create").click();
     await populate(page);
@@ -176,13 +217,20 @@ test("studio meetings and combined week fit at desktop widths and double text si
         await expect(card.locator(".week-topic")).toHaveText(topic);
       }
     }
+    await expect(page.locator("#week-next-monday")).toBeHidden();
+    await expect(page.locator(".week-deadline")).toHaveCount(2);
+    await expect(page.locator(".week-scroll")).toBeHidden();
     await checkLayout(page, info, "studio-week.png", 1366, 850);
     await expect(page.locator(".week-column").last()).toBeInViewport({ ratio: 0.99 });
     await checkLayout(page, info, "studio-narrow.png", 900, 700);
     await expect(page.locator(".week-column").nth(3)).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator(".week-selected")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("#week-range")).toHaveText("Wed 16 – Sat 19");
     await page.locator("#week-later").click();
+    await expect(page.locator("#week-range")).toHaveText("Thu 17 – Sun 20");
     await expect(page.locator(".week-column").last()).toBeInViewport();
     await page.locator("#week-earlier").click();
+    await expect(page.locator("#week-range")).toHaveText("Mon 14 – Thu 17");
     await expect(page.locator(".week-column").first()).toBeInViewport();
     expect((await page.locator("#week-grid").boundingBox())!.y).toBeLessThan(220);
     expect((await page.locator(".week-card").first().boundingBox())!.width).toBeGreaterThan(145);

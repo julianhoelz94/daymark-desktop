@@ -118,7 +118,7 @@ function navigate(editor: Editor, host: HTMLElement): void {
     editor.calendar.card = undefined;
     editor.paint();
   }
-  const tools = node("div", "", "views-tools");
+  const tools = node("div", "", "views-navigation");
   const back = button(
     text(monthly ? "viewsPreviousMonth" : "viewsPrevious"),
     () => go(previous),
@@ -136,6 +136,7 @@ function navigate(editor: Editor, host: HTMLElement): void {
   );
   host.append(tools);
   const jump = dateForm(tools, "views-jump", "weekJump", "weekGo", calendarDay(anchor));
+  icon(jump.querySelector<HTMLButtonElement>("button[type=submit]")!, "M4 12h16M14 6l6 6-6 6");
   element("views-jump").setAttribute("aria-label", text("weekJump"));
   jump.onsubmit = (event) => {
     event.preventDefault();
@@ -160,6 +161,59 @@ export function renderViews(editor: Editor): string {
   const title = node("h2", text(pages[page]));
   title.id = "views-heading";
   title.tabIndex = -1;
+  const tools = node("div", "", "views-tools views-head");
+  tools.append(title);
+  host.append(navigationBar(editor, page), tools);
+  if (page !== "month" && page !== "goals") help(tools, host, page);
+  const goals = data.workflows!.views!.goals;
+  const all = rows(data, editor.topic || "*");
+  if (page === "goals") manage(editor, host, goals);
+  else if (page === "review") review(editor, host, goals, all);
+  else {
+    const filters = node("div", "", "views-filters");
+    const shown = visible(editor, all, filters);
+    if (page === "board") board(editor, host, shown);
+    else {
+      navigate(editor, tools);
+      if (page === "month") month(editor, host, shown, tools);
+      else dayView(editor, host, all, shown);
+    }
+    tools.append(filters);
+  }
+  return title.id;
+}
+
+/** Keep the counting and sorting rules available without pushing tasks below the fold.
+ * @param tools - Local tool strip.
+ * @param host - Current workspace page.
+ * @param page - Projection whose semantics are explained.
+ */
+function help(tools: HTMLElement, host: HTMLElement, page: "board" | "review" | "today"): void {
+  const key = { board: "viewsBoardHint", review: "viewsGoalHelp", today: "viewsCountHelp" } as const;
+  const hint = node("p", text(key[page]), "views-hint");
+  hint.id = "views-help-note";
+  hint.hidden = true;
+  const toggle = button(
+    text("viewsExplanation"),
+    () => {
+      hint.hidden = !hint.hidden;
+      toggle.setAttribute("aria-expanded", String(!hint.hidden));
+    },
+    "views-help",
+  );
+  icon(toggle, "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5m0-9v.5");
+  toggle.setAttribute("aria-controls", hint.id);
+  toggle.setAttribute("aria-expanded", "false");
+  tools.append(toggle);
+  host.append(hint);
+}
+
+/** Keep topic choice close to the page links, independent of date navigation.
+ * @param editor - Current tab.
+ * @param page - Active projection.
+ * @returns Named navigation controls and scoped topic list.
+ */
+function navigationBar(editor: Editor, page: keyof typeof pages): HTMLElement {
   const bar = node("div", "", "views-tools views-bar");
   for (const key of Object.keys(pages) as (keyof typeof pages)[]) {
     const link = button(text(pages[key]), () => editor.show(key), "views-" + key);
@@ -167,22 +221,7 @@ export function renderViews(editor: Editor): string {
     bar.append(link);
   }
   bar.append(button(text("showWeek"), () => openWeek(editor), "views-week"));
-  const tools = node("div", "", "views-tools");
-  tools.append(title);
-  if (page !== "goals") tools.append(topic(editor));
-  host.append(bar, tools);
-  const goals = data.workflows!.views!.goals;
-  const all = rows(data, editor.topic || "*");
-  if (page === "goals") manage(editor, host, goals);
-  else if (page === "review") review(editor, host, goals, all);
-  else {
-    const shown = visible(editor, all, tools);
-    if (page === "board") board(editor, host, shown);
-    else {
-      navigate(editor, host);
-      if (page === "month") month(editor, host, shown);
-      else dayView(editor, host, all, shown);
-    }
-  }
-  return title.id;
+
+  if (page !== "goals") bar.append(topic(editor));
+  return bar;
 }

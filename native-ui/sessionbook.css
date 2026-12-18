@@ -91,7 +91,7 @@
 }
 .sessionbook blockquote {
   margin: 0.3rem 0 0.3rem 1.55rem;
-  font: italic 1.05rem/1.45 var(--serif);
+  font: italic 1.05rem/1.45 var(--sans);
 }
 .sessionbook :is(.session-error, p):empty {
   display: none;
@@ -133,4 +133,49 @@
 #meeting-view #meeting-commands button:not(.symbol) + .symbol,
 #timeline-completed + .symbol {
   margin-inline-start: auto;
+}
+
+/* Keep the writing surface primary. Put scheduling next to the date and history at the end. */
+#meeting-view #meeting-commands {
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+#meeting-view #meeting-commands button {
+  min-height: 1.9rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.45rem;
+  font-size: 0.79rem;
+  text-decoration: none;
+}
+#meeting-view #meeting-commands button.symbol {
+  margin: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  color: #425f78;
+}
+#meeting-view #meeting-commands button:is(:hover, :focus-visible) {
+  color: #155889;
+  background: #e6eff6;
+}
+#meeting-view #meeting-commands button[id^="timeline-complete-"],
+#meeting-view #timeline-completed {
+  margin-inline-start: auto;
+  color: #17695f;
+  font-weight: 600;
+}
+#meeting-view #meeting-commands button[id^="timeline-complete-"] {
+  background: #e5f1ed;
+  padding-inline: 0.65rem;
+  border: 1px solid #d5e8e1;
+}
+#meeting-view #meeting-commands button[id^="timeline-complete-"]:is(:hover, :focus-visible) {
+  background: #d2e8e2;
+}
+#meeting-view #meeting-commands #postpone-unanswered {
+  font-size: 0.76rem;
+  color: #405c75;
+}
+#meeting-view #meeting-commands button[aria-label]:last-child:hover {
+  background: #fae9ed;
+  color: #93364e;
 }

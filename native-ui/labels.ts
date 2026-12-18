@@ -1,5 +1,12 @@
 /** @file Local English resources for the desktop shell, including all host errors. */
 
+import { healthLabels } from "./health-labels";
+import { migrateLabels } from "./migrate-labels";
+import { reconcileLabels } from "./reconcile-labels";
+import { remoteLabels } from "./remote-labels";
+import { hostedLabels } from "./hosted-labels";
+import { protectionLabels } from "./protection-labels";
+import { connectLabels } from "./connect-labels";
 import { viewsLabels } from "./views-labels";
 import { timebookLabels } from "./timebook-labels";
 import { sessionbookLabels } from "./sessionbook-labels";
@@ -17,6 +24,14 @@ import { scheduleLabels } from "./schedule-labels";
 /** English is the required baseline. Never use localized labels as stored field values. */
 export const english = {
   ...viewsLabels,
+  ...healthLabels,
+  ...migrateLabels,
+  ...reconcileLabels,
+  ...remoteLabels,
+  ...hostedLabels,
+  ...protectionLabels,
+  ...connectLabels,
+
   table_agenda_template: "Agenda templates",
   table_point_template: "Template sources",
   table_point_origin: "Postponed points",
@@ -77,6 +92,8 @@ export const english = {
   topicUnarchive: "Restore topic",
   topicArchived: "{title} (archived)",
   topicDestination: "Save in topic",
+  topicCollision:
+    "Two or more topics share this name. Short IDs distinguish them until you rename one in Topic settings.",
   topicUnavailable: "This topic is archived. Restore it to add work.",
   duplicate_topic: "That name is in use. Choose another or restore the existing topic.",
   showWeek: "Week",
@@ -229,7 +246,7 @@ export const english = {
   recovery_io: "Check access to the selected source and destination and retry.",
   insufficient_space: "Free disk space at the destination and try again.",
   destination_exists: "Choose an unused destination. No file was replaced.",
-  source_changed: "The source changed. Preview it again before restoring.",
+  source_changed: "The source changed. Preview it again before continuing.",
   target_changed: "The target changed. Refresh and preview the backup again.",
   different_repository: "These repositories differ. Save an independent copy.",
   incompatible_writer: "Use a compatible version of Daymark to edit this file.",

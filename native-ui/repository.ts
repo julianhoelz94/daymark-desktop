@@ -1,4 +1,5 @@
 /** @file Bind the local repository toolbar and isolate verified previews from writable views. */
+import { organizeFiles } from "./file-menu";
 import { send, type Preview, type Workspace } from "./bridge";
 import { tabs, hasDrafts, discardTabs, disposeTabs } from "./tabs";
 import { trial } from "./trial";
@@ -70,6 +71,7 @@ export function openRepository(data: Workspace, home: () => void): void {
     trial(editor, (next) => openRepository(next, home));
     const active = editor.drafts.data;
     if (active.writable && !active.trial) schedule(editor);
+    organizeFiles();
     click("refresh", async () => {
       await editor.drafts.refresh();
       paint();
@@ -213,6 +215,9 @@ export async function preview(home: () => void, current?: Editor): Promise<void>
       await send({ kind: "cancelPreview" });
       document.querySelector("main")!.replaceWith(previous);
       element(current ? "file-options" : "restore").focus();
+      // The old timers retire while detached. Resume only this workspace's existing controls.
+      for (const control of previous.querySelectorAll("#sync-state, #hosted-open"))
+        control.dispatchEvent(new Event("sync-refresh"));
     });
     element("save-copy").onclick = () => {
       if (current && hasDrafts(current)) confirm("copy", () => restore("copy"));

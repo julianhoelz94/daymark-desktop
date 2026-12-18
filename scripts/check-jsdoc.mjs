@@ -3,7 +3,7 @@
 import { readdirSync } from "node:fs";
 import ts from "typescript";
 
-const files = ["src", "native-ui", "scripts", "tests"].flatMap((dir) =>
+const files = ["src", "native-ui", "scripts", "tests", "server/src", "server/tests"].flatMap((dir) =>
   readdirSync(dir, { recursive: true })
     .filter((path) => /\.[mc]?[jt]sx?$/.test(path))
     .map((path) => dir + "/" + path.replaceAll("\\", "/")),

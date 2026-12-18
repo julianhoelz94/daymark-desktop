@@ -31,7 +31,6 @@ function tally(records: Row[]): HTMLElement {
  */
 export function review(editor: Editor, host: HTMLElement, goals: Goal[], records: Row[]): void {
   const all = rows(editor.drafts.data);
-  host.append(node("p", text("viewsGoalHelp"), "views-hint"));
   for (const goal of goals) {
     const area = node("details", "", "views-goal");
     const ids = new Set(goal.tasks);
@@ -54,7 +53,9 @@ export function review(editor: Editor, host: HTMLElement, goals: Goal[], records
     host.append(area);
   }
   const grid = node("div", "", "views-grid");
-  host.append(node("h3", text("viewsReviewWork")), tally(records), grid);
+  const heading = node("div", "", "views-review-heading");
+  heading.append(node("h3", text("viewsReviewWork")), tally(records));
+  host.append(heading, grid);
   for (const record of records) grid.append(card(editor, record));
   if (!records.length) grid.append(node("p", text("viewsNoTasks"), "views-hint"));
 }

@@ -41,6 +41,13 @@ jobs:
           git rev-parse HEAD
           npm run rust:trial
           npm run check:all
+      - name: Rehearse private pairing with disposable PostgreSQL and simulated identity
+        run: |
+          npm --prefix server ci --ignore-scripts --no-audit --no-fund
+          npm --prefix server run types
+          npm --prefix server test
+          npm --prefix server run peers
+          docker compose -f server/compose.yaml config --no-interpolate --quiet
 
   verify:
     if: github.event_name == 'workflow_dispatch'

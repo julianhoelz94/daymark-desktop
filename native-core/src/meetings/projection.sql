@@ -3,8 +3,8 @@
 SELECT json_object(
   'repositoryId', repository_id,
   'revision', head_revision,
-  'topicIds', json((SELECT json_group_array(id ORDER BY position,rowid) FROM topic)),
-  'topics', json((SELECT json_group_array(json_object('id',id,'title',title,'color',color,'archived',json(iif(archived,'true','false'))) ORDER BY position,rowid) FROM topic)),
+  'topicIds', json((SELECT json_group_array(id ORDER BY position,id) FROM topic)),
+  'topics', json((SELECT json_group_array(json_object('id',id,'title',title,'color',color,'archived',json(iif(archived,'true','false'))) ORDER BY position,id) FROM topic)),
   'meetings', json((SELECT json_group_array(json_object(
     'id', id, 'title', title, 'topicId', topic_id, 'day',day,'note',note,'decision',decision
   ) ORDER BY rowid) FROM meeting WHERE id NOT IN (SELECT id FROM recycle WHERE kind='meeting'))),

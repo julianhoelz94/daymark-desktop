@@ -1,11 +1,20 @@
 //! Window-bound routing. The desktop serializes calls on a worker outside the WebView event loop.
 
 mod attachments;
+mod callback;
+mod connect;
+mod health;
+mod hosted;
 mod installation;
+mod migrate;
+mod protection;
+pub mod reconcile;
+mod remote;
 mod restore;
 pub mod schedule;
 mod tabs;
 mod trial;
+mod vault;
 
 use crate::{Result, meetings, recovery, storage::Owner};
 use restore::Review;
@@ -35,7 +44,8 @@ pub fn operation(request: &Value) -> Result<&str> {
         serde_json::from_str(include_str!("../../operations.json")).map_err(|_| bad)?;
     let payload = match kind {
         "resource" | "openBookmark" | "saveResource" | "execute" | "schedule" | "trialPreview"
-        | "trialConfirm" => Some("command"),
+        | "trialConfirm" | "health" | "migrate" | "reconcile" | "remote" | "hosted"
+        | "protection" | "connect" => Some("command"),
         "tabs" => Some("edit"),
         _ => None,
     };
@@ -51,6 +61,18 @@ pub fn operation(request: &Value) -> Result<&str> {
 /// Bound windows have no authority over another window's file, review or command stream.
 #[derive(Default)]
 pub struct Sessions {
+    /// Local inspection state is scoped to the reviewing window.
+    health: health::Reviews,
+    /// Approved source mappings never cross window boundaries.
+    imports: HashMap<String, migrate::Review>,
+    /// Native-only encryption setup.
+    protection: protection::Pending,
+    /// Background upload and connection state.
+    remote: remote::Jobs,
+    /// Account pairing and transfer state.
+    hosted: hosted::Hosted,
+    /// Version-checked WebDAV work outside the registry lock.
+    sync: connect::Queue,
     /// Installation key loaded lazily at the first editable open.
     device: Option<String>,
     /// Window transfers and local draft checkpoints.
@@ -81,6 +103,11 @@ fn name(path: &Path) -> String {
 fn execute(owner: &mut Owner, command: Value, duplicate: bool) -> Result<Value> {
     let write = !matches!(command["kind"].as_str(), Some("read" | "timelineReview"));
     let mut snapshot = meetings::execute(owner.connection(write)?, command)?;
+    if write {
+        owner.persist()?;
+    }
+    snapshot["protected"] = json!(owner.protected());
+    snapshot["hasKeys"] = json!(owner.keys().is_ok());
     if owner.writable() && snapshot["workflows"]["timeline"].is_object() {
         let id: String = owner
             .connection(false)?
@@ -101,9 +128,23 @@ fn execute(owner: &mut Owner, command: Value, duplicate: bool) -> Result<Value> 
 }
 
 impl Sessions {
+    /// Select a protected backup destination and warn before writing readable resources.
+    pub fn protected(&self, label: &str) -> bool {
+        self.windows
+            .get(label)
+            .and_then(|path| self.owners.get(path))
+            .is_some_and(Owner::protected)
+    }
+
     /// Release a window and close its connection after the last reference.
     pub fn close(&mut self, label: &str) {
         self.close_tabs(label);
+        self.health.close(label);
+        self.imports.remove(label);
+        self.protection.clear(label);
+        self.hosted.close(label);
+        self.remote.cancel(label);
+        self.sync.cancel(label);
         self.trials.cancel(label);
         self.reviews.remove(label);
         if let Some(path) = self.windows.remove(label)
@@ -149,6 +190,9 @@ impl Sessions {
             && let Ok(canonical) = path.canonicalize()
             && let Some(owner) = self.owners.get_mut(&canonical)
         {
+            if owner.protected() {
+                return Err("protection_required");
+            }
             let state = execute(
                 owner,
                 json!({"kind":"read","version":1}),
@@ -195,7 +239,11 @@ impl Sessions {
                 self.bind(label, path, kind == "create")
             }
             "backup" => {
-                let info = recovery::snapshot(self.owner(label)?.connection(false)?, path)?;
+                let owner = self.owner(label)?;
+                if owner.protected() {
+                    return owner.encrypted_copy(path);
+                }
+                let info = recovery::snapshot(owner.connection(false)?, path)?;
                 Ok(
                     json!({"location":info["location"],"revision":info["revision"],"time":info["snapshotTime"]}),
                 )
@@ -218,6 +266,7 @@ impl Sessions {
         choice: Choice<'_>,
     ) -> Result<Value> {
         let kind = operation(&request)?;
+        self.guard_protection(label, kind)?;
         // A preview owns no editor authority, even when the underlying owner is writable.
         if self.reviews.contains_key(label)
             && !matches!(
@@ -228,6 +277,13 @@ impl Sessions {
             return Err("read_only");
         }
         match (kind, choice) {
+            ("health", choice) => self.health(label, &request["command"], choice),
+            ("migrate", choice) => self.migrate(label, &request["command"], choice),
+            ("reconcile", choice) => self.reconcile(label, &request["command"], choice),
+            ("remote", choice) => self.remote(label, &request["command"], choice),
+            ("hosted", choice) => self.hosted(label, &request["command"], choice),
+            ("protection", choice) => self.protection(label, &request["command"], choice),
+            ("connect", choice) => self.connect(label, &request["command"], choice),
             ("current", _) if self.windows.contains_key(label) => self.read(label),
             ("tabs", _) => self.tabs(label, &request["edit"]),
             ("schedule", _) => self.schedule(label, request["command"].take()),

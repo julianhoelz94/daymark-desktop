@@ -9,12 +9,14 @@ import { daily, type Row } from "./views-data";
  * Add a native, keyboard-operable display preference.
  * @param host - Filters in this tab.
  * @param name - Localized checkbox caption.
+ * @param short - Compact visible label.
  * @param checked - Current setting.
  * @param update - Callback for the next value.
  */
 function toggle(
   host: HTMLElement,
   name: string,
+  short: string,
   checked: boolean,
   update: (value: boolean) => void,
 ): void {
@@ -23,7 +25,9 @@ function toggle(
   box.type = "checkbox";
   box.checked = checked;
   box.onchange = () => update(box.checked);
-  label.append(box, name);
+  box.setAttribute("aria-label", name);
+  label.title = name;
+  label.append(box, short);
   host.append(label);
 }
 
@@ -36,17 +40,23 @@ function toggle(
  */
 export function visible(editor: Editor, records: Row[], host: HTMLElement): Row[] {
   const closed = Boolean(editor.calendar.showClosed);
-  toggle(host, text("viewsClosed"), closed, (value) => {
+  toggle(host, text("viewsClosed"), text("viewsClosedShort"), closed, (value) => {
     editor.calendar.showClosed = value;
     editor.paint();
   });
   const scope = records.filter((row) => closed || !row.closed);
   const count = scope.filter((row) => row.hidden).length;
   if (count)
-    toggle(host, text("viewsHidden", { count }), Boolean(editor.calendar.showHidden), (value) => {
-      editor.calendar.showHidden = value;
-      editor.paint();
-    });
+    toggle(
+      host,
+      text("viewsHidden", { count }),
+      text("viewsHiddenShort", { count }),
+      Boolean(editor.calendar.showHidden),
+      (value) => {
+        editor.calendar.showHidden = value;
+        editor.paint();
+      },
+    );
   return scope.filter((row) => !row.hidden || editor.calendar.showHidden);
 }
 
@@ -66,11 +76,11 @@ export function board(editor: Editor, host: HTMLElement, records: Row[]): void {
     const name = node("h3", text(statuses[state]));
     name.append(node("span", String(items.length), "views-count"));
     column.append(name);
-    if (!items.length) column.append(node("p", text("viewsNoTasks"), "views-hint"));
     for (const item of items) column.append(card(editor, item));
     lanes.append(column);
   }
-  host.append(node("p", text("viewsBoardHint"), "views-hint"), lanes);
+  host.append(lanes);
+  if (!records.length) host.append(node("p", text("viewsNoTasks"), "views-hint"));
 }
 
 /**
@@ -82,6 +92,11 @@ export function board(editor: Editor, host: HTMLElement, records: Row[]): void {
  */
 export function dayView(editor: Editor, host: HTMLElement, all: Row[], shown: Row[]): void {
   const date = editor.calendar.anchor;
+  const title = host.querySelector("h2")!;
+  title.textContent = new Intl.DateTimeFormat(document.documentElement.lang || "en", {
+    weekday: "long",
+    timeZone: "UTC",
+  }).format(Date.parse(date));
   const { open, planned, due, minutes, missing, overdue } = daily(all, date);
   const summary = node("div", "", "views-census");
   summary.append(
@@ -93,5 +108,5 @@ export function dayView(editor: Editor, host: HTMLElement, all: Row[], shown: Ro
   const list = node("div", "", "views-grid");
   for (const record of daily(shown, date).items) list.append(card(editor, record));
   if (!list.childElementCount) list.append(node("p", text("viewsNoWork"), "views-hint"));
-  host.append(summary, node("p", text("viewsCountHelp"), "views-hint"), list);
+  host.append(summary, list);
 }

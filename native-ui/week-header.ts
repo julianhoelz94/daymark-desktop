@@ -3,7 +3,7 @@ import { isoDay } from "./date-field";
 import type { Editor } from "./editor";
 import { element, run } from "./elements";
 import { calendarDay, text } from "./labels";
-import { icon } from "./symbol";
+import { glyph, icon } from "./symbol";
 import { button, dateForm, inputValue, node } from "./week-controls";
 import { offset, today, type WeekItem } from "./week-days";
 import { undo } from "./week-drag";
@@ -21,9 +21,9 @@ function heading(first: string, last: string): HTMLElement {
   const january = Date.parse(middle.slice(0, 4) + "-01-01T12:00Z");
   const number = 1 + Math.floor((thursday - january) / 604800000);
   const locale = document.documentElement.lang || "en";
-  const month = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+  const year = new Intl.DateTimeFormat(locale, { year: "numeric", timeZone: "UTC" });
   const label = node("div", text("weekNumber", { number }), "week-number");
-  label.append(node("span", "/"), month.format(thursday));
+  label.append(node("span", "·"), year.format(thursday));
   const title = node("h2");
   title.id = "week-heading";
   title.tabIndex = -1;
@@ -33,7 +33,18 @@ function heading(first: string, last: string): HTMLElement {
   const end = Number(last.slice(-2)) + " " + range.format(Date.parse(last));
   const display = node("span", start + "–" + end);
   display.setAttribute("aria-hidden", "true");
-  title.append(display, node("span", calendarDay(first) + " – " + calendarDay(last), "sr-only"));
+  const toggle = node("button");
+  toggle.id = "week-choose";
+  toggle.type = "button";
+  toggle.title = text("weekJump");
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", "week-jump-form");
+  toggle.append(
+    display,
+    glyph("M6 9l6 6 6-6"),
+    node("span", calendarDay(first) + " – " + calendarDay(last) + " · " + text("weekJump"), "sr-only"),
+  );
+  title.append(toggle);
   box.append(label, title);
   return box;
 }
@@ -110,7 +121,37 @@ function navigation(editor: Editor, first: string, row: HTMLElement): void {
     button(text("weekToday"), () => go(today()), "week-today"),
     forward,
   );
-  const jump = dateForm(row, "week-jump", "weekJump", "weekGo", calendarDay(editor.calendar.anchor));
+  offerTask(editor, row, editor.calendar.anchor);
+  dateJump(editor.calendar.anchor, go);
+}
+
+/**
+ * Open the typed date next to the range only on request. Escape returns to the range.
+ * @param anchor - Currently selected day.
+ * @param go - Navigate to a validated date.
+ */
+function dateJump(anchor: string, go: (day: string) => void): void {
+  const toggle = element<HTMLButtonElement>("week-choose");
+  const jump = dateForm(
+    element("week-heading").parentElement!,
+    "week-jump",
+    "weekJump",
+    "weekGo",
+    calendarDay(anchor),
+  );
+  jump.hidden = true;
+  toggle.onclick = () => {
+    jump.hidden = !jump.hidden;
+    toggle.setAttribute("aria-expanded", String(!jump.hidden));
+    if (!jump.hidden) element<HTMLInputElement>("week-jump").select();
+  };
+  jump.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      toggle.click();
+      toggle.focus();
+    }
+  };
   jump.querySelector("label")!.className = "sr-only";
   icon(element("week-jump-save"), "M4 12h16m-6-6 6 6-6 6");
   jump.onsubmit = (event) => {
@@ -131,7 +172,7 @@ export function header(editor: Editor, first: string, last: string): HTMLElement
   const tools = node("div", "", "week-subhead");
   const nav = node("div", "", "week-navigation");
   const steps = node("div", "", "week-steps");
-  nav.append(steps, filters(editor));
+  nav.append(filters(editor), steps);
   row.append(heading(first, last), nav);
   element("week").append(row, tools);
   navigation(editor, first, steps);
@@ -146,7 +187,9 @@ export function header(editor: Editor, first: string, last: string): HTMLElement
     editor.calendar.workdays = check.checked;
     editor.paint("week-workdays");
   };
-  label.append(check, text("weekWorkdays"));
+  check.setAttribute("aria-label", text("weekWorkdays"));
+  label.title = text("weekWorkdays");
+  label.append(check, text("weekShortWorkdays"));
   tools.append(back, label);
   undo(editor, tools);
   return tools;

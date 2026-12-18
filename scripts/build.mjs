@@ -32,6 +32,13 @@ const styles = [
   "resources",
   "timeline",
   "planner",
+  "protection",
+  "remote",
+  "reconcile",
+  "hosted",
+  "health",
+  "migrate",
+  "connect",
 ];
 
 /**

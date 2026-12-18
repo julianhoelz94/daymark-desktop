@@ -23,4 +23,11 @@ export const operations = [
   "resource",
   "saveResource",
   "openBookmark",
+  "health",
+  "migrate",
+  "reconcile",
+  "remote",
+  "hosted",
+  "protection",
+  "connect",
 ] as const;

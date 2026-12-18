@@ -119,7 +119,10 @@ export function mount(editor: Editor): void {
   );
   meeting(editor, state);
   const recent = state.events.find(
-    (e) => !e.undone && e.action !== "timeline.undo" && (!state.device || e.device === state.device),
+    (e) =>
+      !e.undone &&
+      !["timeline.undo", "fixture.add", "fixture.remove"].includes(e.action) &&
+      (!state.device || e.device === state.device),
   );
   if (!recent) return;
   control.closest("main")!.addEventListener("keydown", (event) => {

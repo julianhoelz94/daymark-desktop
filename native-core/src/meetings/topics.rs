@@ -2,6 +2,8 @@
 use crate::{DbResult, Result};
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A single reversible edit to the topic with the specified identity.
 #[derive(Serialize, Deserialize)]
@@ -30,12 +32,40 @@ enum Field {
 }
 
 /// Fold every run of whitespace to one space for comparison only.
-fn key(title: &str) -> String {
+pub(crate) fn key(title: &str) -> String {
     title
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase()
+}
+
+/// Keep both independent histories intact when separate devices use the same name.
+/// Reserve literal names first. Even a name that looks like a generated label wins.
+/// Prefix collisions are resolved in UUID order, independently of local insertion order.
+pub(super) fn distinguish(snapshot: &mut Value) -> Result<()> {
+    let topics = snapshot["topics"].as_array_mut().ok_or("corrupt")?;
+    let mut groups = BTreeMap::<String, Vec<usize>>::new();
+    for (index, topic) in topics.iter().enumerate() {
+        let title = topic["title"].as_str().ok_or("corrupt")?;
+        groups.entry(key(title)).or_default().push(index);
+    }
+    let mut reserved = groups.keys().cloned().collect::<BTreeSet<_>>();
+    for mut group in groups.into_values().filter(|group| group.len() > 1) {
+        group.sort_by_key(|index| topics[*index]["id"].as_str());
+        for index in group {
+            let topic = &mut topics[index];
+            let id = topic["id"].as_str().ok_or("corrupt")?;
+            let title = topic["title"].as_str().ok_or("corrupt")?;
+            let mut display = format!("{} · {title}", id.get(..8).ok_or("corrupt")?);
+            while !reserved.insert(key(&display)) {
+                display.insert(0, '#');
+            }
+            topic["originalTitle"] = topic["title"].take();
+            topic["title"] = Value::String(display);
+        }
+    }
+    Ok(())
 }
 
 /// Include archived names and compare Unicode lowercase across platforms.
@@ -56,7 +86,7 @@ pub(crate) fn unique(db: &Transaction<'_>, title: &str, except: &str) -> Result<
 /// Rewrite only order values. Sparse rowids in upgraded files are permitted.
 fn place(db: &Transaction<'_>, id: &str, index: usize) -> Result<bool> {
     let mut statement = db
-        .prepare("SELECT id FROM topic ORDER BY position,rowid")
+        .prepare("SELECT id FROM topic ORDER BY position,id")
         .db()?;
     let mut ids = statement
         .query_map([], |row| row.get(0))

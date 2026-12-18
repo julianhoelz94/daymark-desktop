@@ -3,6 +3,7 @@
 mod artifact;
 mod files;
 mod inventory;
+pub(crate) mod point;
 mod protect;
 mod trial;
 
@@ -82,21 +83,36 @@ fn read_candidate(candidate: &Candidate) -> Result<Value> {
 /// Change both IDs in one transaction. Cascading history references preserve unsent edits.
 fn detach(candidate: &mut Candidate) -> Result<()> {
     let mut db = open(&candidate.path, true)?;
+    rebind(&mut db, &mut candidate.inventory)
+}
+
+/// Use the same disconnected identity pair for an on-disk stage or an in-memory encrypted stage.
+fn rebind(db: &mut Connection, inventory: &mut Inventory) -> Result<()> {
     let tx = db.transaction().db()?;
     if !storage::supports_writer(&tx)? {
         return Err("incompatible_writer");
     }
     let repository = Uuid::new_v4().to_string();
     let history = Uuid::new_v4().to_string();
-    tx.execute("DELETE FROM mutation_receipt", []).db()?;
+    inventory.rebind(&tx, &repository, &history)?;
+    // A held proposal can contain the only copy of the peer's edit. Retire command retries
+    // while keeping those proposals and the later decisions that close their reviews.
+    tx.execute(
+        "DELETE FROM mutation_receipt WHERE request->>'kind' IS NOT 'reconcile.v1'",
+        [],
+    )
+    .db()?;
+    tx.execute(
+        "UPDATE mutation_receipt SET result=json_set(result,'$.repositoryId',?1)",
+        [&repository],
+    )
+    .db()?;
     tx.execute(
         "UPDATE repository SET repository_id=?1, history_id=?2",
         (&repository, &history),
     )
     .db()?;
-    tx.commit().db()?;
-    candidate.inventory.rebind(repository, history);
-    Ok(())
+    tx.commit().db()
 }
 
 /// Save an independent offline baseline at an unused path and retain every record link.

@@ -1,8 +1,8 @@
 //! Device-local, independent backup schedules. No account, provider, or portable queue.
 
 mod archive;
-mod catalog;
-mod retention;
+pub(super) mod catalog;
+pub(super) mod retention;
 
 use super::Sessions;
 use crate::{Result, storage::Owner};
@@ -76,6 +76,7 @@ impl Sessions {
 
     /// Accept a clock reading from the trusted scheduler, never from a renderer command.
     pub fn tick_schedules_at(&mut self, time: u64) {
+        self.tick_remote(time);
         if let Some(root) = &self.schedule_root {
             for owner in self.owners.values_mut() {
                 let _ = scheduled(owner, root, time);
@@ -140,6 +141,9 @@ impl Sessions {
 
 /// Opening or resuming coalesces all elapsed slots into one check for the latest changed head.
 fn scheduled(owner: &mut Owner, root: &Path, time: u64) -> Result<()> {
+    if owner.protected() {
+        return Ok(());
+    }
     let mut catalog = Catalog::open(owner, root, time)?;
     run(&mut catalog, owner, time, None)
 }
@@ -219,4 +223,32 @@ fn rotate(catalog: &mut Catalog, id: &str) -> Result<()> {
     target.rotate = false;
     target.failure = None;
     catalog.save()
+}
+
+impl Sessions {
+    /// List recent closed deliveries without exposing their paths. Revalidate one exact version
+    /// on selection, including its original destination marker, revision and complete digest.
+    pub(super) fn retained(
+        &mut self,
+        label: &str,
+        selected: Option<&str>,
+    ) -> Result<(Value, Option<PathBuf>)> {
+        if self.owner(label)?.protected() {
+            return Err("protected_operation");
+        }
+        let (catalog, _) = self.local_backups(label)?;
+        let mut versions = Vec::new();
+        for destination in &catalog.targets {
+            for item in destination.history.iter().rev().take(20) {
+                if selected == Some(item.id.as_str()) {
+                    archive::connected(destination)?;
+                    archive::verify(destination, item)?;
+                    return Ok((Value::Null, Some(archive::path(destination, item))));
+                }
+                versions.push(serde_json::json!({"id":item.id,"time":item.source.time,
+                    "revision":item.source.revision}));
+            }
+        }
+        Ok((Value::Array(versions), None))
+    }
 }

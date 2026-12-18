@@ -193,3 +193,25 @@ it("uses quick find to reveal the sidebar without replacing the open week", asyn
   expect(element("sidebar").hidden).toBe(false);
   expect(target.isConnected).toBe(true);
 });
+
+it("explains equal names without copying a display ID into the saved title", async () => {
+  const match = { ...group, title: "d3d072bf · Fern", originalTitle: "Fern" };
+  const sibling = { ...other, title: "02308eeb · fern", originalTitle: "fern" };
+  await open({ topics: [match, sibling] });
+  expect(element("topics").textContent).toContain(match.title);
+  expect(element("topic-collision").hidden).toBe(false);
+  expect(element("topic-collision").textContent).toContain("Short IDs");
+  expect(element<HTMLInputElement>("topic-name").value).toBe("Fern");
+  edit("topic-name", "Garden");
+  await activate("topic-save", [
+    { ...group, title: "Garden" },
+    { ...other, title: "fern" },
+  ]);
+  expect(invoke.mock.lastCall![1].request.command.edit).toEqual({
+    topicId: group.id,
+    field: "title",
+    value: "Garden",
+  });
+  expect(element("topic-collision").hidden).toBe(true);
+  expect(element("topics").textContent).not.toContain("02308eeb");
+});

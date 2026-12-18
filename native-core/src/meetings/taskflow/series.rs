@@ -1,12 +1,11 @@
 //! Persist an immutable cadence and bounded generation cursor on the task identity.
 use super::{INVALID, SCOPE, calendar};
-use crate::{
-    DbResult, Result,
-    meetings::{records, request},
-};
+use crate::{DbResult, Result, meetings::request};
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
+use uuid::Builder;
 
 /// At most this many missed dates in one generation transaction.
 const BATCH: usize = 128;
@@ -103,7 +102,12 @@ fn store(db: &Transaction<'_>, task: &str, series: &Series) -> Result<Option<Str
 
 /// Create one independently planned instance. The unique task/key pair also protects retries.
 fn generate(db: &Transaction<'_>, task: &str, date: &str) -> Result<()> {
-    let id = records::new_id();
+    // Two offline completions refer to the same calendar instance. Use the existing
+    // UUID layout with opaque, domain-separated bytes derived from its stable key.
+    let digest = Sha256::digest(format!("daymark/occurrence/v1/{task}/{date}"));
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    let id = Builder::from_random_bytes(bytes).into_uuid().to_string();
     db.execute(
         "INSERT INTO occurrence(id,task_id,original_key) VALUES(?,?,?)",
         [&id, task, date],

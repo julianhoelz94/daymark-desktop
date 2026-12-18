@@ -77,6 +77,10 @@ impl Sessions {
             result["targetRevision"] = report["current"]["revision"].clone();
             current = Some(token(&report["current"])?);
         }
+        // A preview refuses all transfer polling. Retire this window's jobs now
+        // so cancelling the preview cannot leave the repository permanently busy.
+        self.sync.cancel(label);
+        self.hosted.close(label);
         self.reviews.insert(
             label.into(),
             Review {

@@ -24,13 +24,17 @@ The tab strip and file commands share one row. The [layout checks](../../tests/w
 | Views and unsent edits | [Tabs and windows](tabs.md) keep independent selections and drafts. They poll for newer committed revisions and retain conflicts for review. Acknowledged draft checkpoints stay in local app data. |
 | Search | The [in-memory index](search.md) rebuilds from the current committed snapshot. Each editor and backup preview has its own search state. |
 | Protection | [Scheduled backups](scheduled-backups.md) use local preferences and the [recovery service](native-recovery.md). The host keeps review tokens private and rechecks both logical IDs after replacement or upgrade. |
-| Trial data | An optional [trial copy](trial-copy.md) has independent identities. Generated records stay in that copy. The separate [two-peer experiment](sync-trial.md) plays no part in opening or restoring files. |
+| Trial data | An optional [trial copy](trial-copy.md) has independent identities. The separate in-place rehearsal requires a verified rollback point. The separate [two-peer experiment](sync-trial.md) plays no part in opening or restoring files. |
+
+## Transfer and recovery
+
+The [transfer guide](transfer.md) distinguishes backup schedules, live connections, recovery decisions and migration. No provider is required for local work. The native host chooses paths, manages keys and validates the window and repository for each request. The renderer displays metadata and sends decisions. Remote services receive encrypted content only after opt-in. Connection metadata remains visible to the selected provider.
 
 ## Where tests belong
 
 Use [Rust integration tests](../../native-core/tests/meetings.rs) for transactions, relationships and retries. Use [editor tests](../../tests/workspace.test.ts) for field behavior and recovery. Add a Playwright case when a change crosses the command boundary.
 
-The [offline rehearsal](../../tests/workflow/pilot.spec.ts) runs the desktop UI against the Rust core through a [test pipe](../../tests/workflow/worker.ts). It checks same-title tasks across topics, a cross-topic reference, forced restart, an exact reply search and the week in another window. [Window workflows](../../tests/workflow/desktop.spec.ts) cover draft recovery and concurrent edits. Use disposable profiles and synthetic input only. These checks leave native windowing, operating system dialogs and WebView IPC to [platform verification](native-automation.md). Windows and macOS evidence remains deferred.
+The [offline rehearsal](../../tests/workflow/pilot.spec.ts) runs the desktop UI against the Rust core through a [test pipe](../../tests/workflow/worker.ts). It checks same-title tasks across topics, a cross-topic reference, forced restart, an exact reply search and the week in another window. [Window workflows](../../tests/workflow/desktop.spec.ts) cover draft recovery and concurrent edits. Use disposable profiles and synthetic input only. These checks leave native windowing, operating system dialogs and WebView IPC to [platform verification](native-automation.md). Native results apply only to the tested revision. A single-platform check does not exercise cross-device transfer.
 
 ## Limits of the browser experiment
 
