@@ -1,0 +1,250 @@
+//! Hold a kernel lock by physical file for the entire database lifetime.
+
+use crate::Result;
+use std::fs::{File, OpenOptions};
+use std::io::{ErrorKind, Read};
+use std::path::{Path, PathBuf};
+
+/// Only names selected for a real repository may become owners.
+fn check_name(path: &Path) -> Result<()> {
+    let extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default();
+    if !extension.eq_ignore_ascii_case("daymark")
+        || path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .starts_with(".daymark-stage-")
+    {
+        return Err("invalid_path");
+    }
+    Ok(())
+}
+
+/// Reject leftover journals before SQLite can perform implicit recovery on the original.
+fn reject_sidecars(path: &Path, suffixes: &[&str]) -> Result<()> {
+    for suffix in suffixes {
+        let mut sidecar = path.as_os_str().to_owned();
+        sidecar.push(suffix);
+        match std::fs::symlink_metadata(sidecar) {
+            Ok(_) => return Err("interrupted"),
+            Err(e) if e.kind() == ErrorKind::NotFound => (),
+            Err(_) => return Err("storage_error"),
+        }
+    }
+    Ok(())
+}
+
+/// Confirm that a new file would not inherit an interrupted journal or staging name.
+/// The caller still needs atomic no-clobber creation or publication.
+///
+/// # Errors
+/// Returns an error for unsafe names, unresolved access or existing SQLite sidecars.
+pub fn check_destination(path: &Path) -> Result<()> {
+    check_name(path)?;
+    reject_sidecars(path, &["-journal", "-wal", "-shm"])
+}
+
+/// Windows byte locks are mandatory. Reserve a byte beyond SQLite's largest possible file.
+#[cfg(windows)]
+type Lease = file_guard::FileGuard<Box<File>>;
+
+/// Unix flock locks follow the open file description, separately from SQLite's record locks.
+#[cfg(unix)]
+type Lease = File;
+
+/// Deny a competing holder without ever writing a lock file.
+#[cfg(windows)]
+fn claim(file: File) -> Result<Lease> {
+    file_guard::try_lock(Box::new(file), file_guard::Lock::Exclusive, 1usize << 60, 1)
+        .map_err(|_| "locked")
+}
+
+/// Wait-free, per-open-file lock released on drop or process termination.
+#[cfg(unix)]
+fn claim(file: File) -> Result<Lease> {
+    file.try_lock().map_err(|_| "locked")?;
+    Ok(file)
+}
+
+/// Compare device and inode without closing another descriptor on the SQLite file.
+#[cfg(unix)]
+fn matches(file: &File, path: &Path) -> std::io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    let original = file.metadata()?;
+    let current = path.metadata()?;
+    Ok((original.dev(), original.ino()) == (current.dev(), current.ino()))
+}
+
+/// Compare the volume and file index of two simultaneously open Windows handles.
+#[cfg(windows)]
+fn matches(file: &File, path: &Path) -> std::io::Result<bool> {
+    use same_file::Handle;
+    Ok(Handle::from_file(file.try_clone()?)? == Handle::from_path(path)?)
+}
+
+/// A rollback journal requires permission to create files in the surrounding directory.
+#[cfg(unix)]
+fn can_create(folder: &Path) -> bool {
+    use rustix::fs::{Access, access};
+    access(folder, Access::WRITE_OK | Access::EXEC_OK).is_ok()
+        && folder
+            .metadata()
+            .is_ok_and(|metadata| !metadata.permissions().readonly())
+}
+
+/// Check the actual Windows directory ACL without creating a test file.
+#[cfg(windows)]
+fn can_create(folder: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_ADD_FILE: u32 = 2;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
+    OpenOptions::new()
+        .access_mode(FILE_ADD_FILE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(folder)
+        .is_ok()
+}
+
+/// A physical lease that can outlive a closed connection during protected replacement.
+pub struct LockedFile {
+    /// Canonical path used for both SQLite access and journal checks.
+    path: PathBuf,
+    /// Releasing the last locked handle releases the OS lock.
+    lease: Lease,
+}
+
+impl LockedFile {
+    /// Atomically choose an unused filename. Never truncate a prior file or symlink.
+    pub(super) fn create(path: &Path) -> Result<Self> {
+        check_destination(path)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|e| {
+                if e.kind() == ErrorKind::AlreadyExists {
+                    "already_exists"
+                } else {
+                    "storage_error"
+                }
+            })?;
+        let lease = claim(file)?;
+        let locked = Self {
+            path: path.canonicalize().map_err(|_| "storage_error")?,
+            lease,
+        };
+        locked.check()?;
+        Ok(locked)
+    }
+
+    /// Claim an existing regular file and check its raw header without invoking SQLite.
+    ///
+    /// # Errors
+    /// Rejects missing files, competing owners, sidecars and incompatible file headers.
+    pub fn open(path: &Path) -> Result<Self> {
+        let file = Self::acquire(path)?;
+        file.check()?;
+        Ok(file)
+    }
+
+    /// Claim the original without letting SQLite see a potentially hot journal.
+    pub(super) fn acquire(path: &Path) -> Result<Self> {
+        let path = path.canonicalize().map_err(|e| {
+            if e.kind() == ErrorKind::NotFound {
+                "missing_file"
+            } else {
+                "storage_error"
+            }
+        })?;
+        check_name(&path)?;
+        if !path.is_file() {
+            return Err("invalid_path");
+        }
+        let file = File::open(&path).map_err(|_| "storage_error")?;
+        let locked = Self {
+            path,
+            lease: claim(file)?,
+        };
+        locked.check_source()?;
+        locked.check_header()?;
+        Ok(locked)
+    }
+
+    /// Check the SQLite signature and rollback journal header bytes before any page access.
+    fn check_header(&self) -> Result<()> {
+        let mut file: &File = &self.lease;
+        if file.metadata().map_err(|_| "storage_error")?.len() == 0 {
+            return Err("empty_file");
+        }
+        let mut bytes = [0u8; 100];
+        file.read_exact(&mut bytes).map_err(|_| "corrupt")?;
+        if &bytes[..16] != b"SQLite format 3\0" || bytes[18..20] != [1, 1] {
+            return Err("unsupported_format");
+        }
+        Ok(())
+    }
+
+    /// Return the resolved name, including any rename completed before acquisition.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Confirm parent and file permissions are suitable for rollback journals.
+    pub fn allows_write(&self) -> bool {
+        self.path.parent().is_some_and(can_create)
+            && self
+                .path
+                .metadata()
+                .is_ok_and(|m| !m.permissions().readonly())
+            && OpenOptions::new().write(true).open(&self.path).is_ok()
+    }
+
+    /// Confirm that replacing this path cannot leave a second hard link to an old revision.
+    ///
+    /// # Errors
+    /// Refuses replacement if the platform cannot establish the file link count.
+    pub fn unique(&self) -> Result<bool> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            Ok(self.lease.metadata().map_err(|_| "storage_error")?.nlink() == 1)
+        }
+        #[cfg(windows)]
+        {
+            let file: &File = &self.lease;
+            Ok(winapi_util::file::information(file)
+                .map_err(|_| "storage_error")?
+                .number_of_links()
+                == 1)
+        }
+    }
+
+    /// Revalidate the held handle against the selected name before use.
+    ///
+    /// # Errors
+    /// Stops on disappearance, replacement or unexplained sidecars.
+    pub fn check(&self) -> Result<()> {
+        self.check_source()?;
+        reject_sidecars(&self.path, &["-journal"])
+    }
+
+    /// Even a recovery source must be in rollback mode and match the original handle.
+    pub(super) fn check_source(&self) -> Result<()> {
+        if !matches(&self.lease, &self.path).unwrap_or(false) {
+            return Err("identity_changed");
+        }
+        reject_sidecars(&self.path, &["-wal", "-shm"])
+    }
+}
+
+/// Release flock explicitly before closing, even while another thread is forking a child.
+#[cfg(unix)]
+impl Drop for LockedFile {
+    fn drop(&mut self) {
+        let _ = self.lease.unlock();
+    }
+}
