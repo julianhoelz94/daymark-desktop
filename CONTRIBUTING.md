@@ -15,6 +15,36 @@ git config --local core.hooksPath .githooks
 
 Windows uses Edge by default. Other systems use Chromium. Set `DAYMARK_BROWSER` to `chromium` or `webkit` to choose a managed engine. The local pre-push hook repeats the full suite. On Linux, install the Playwright system dependencies as needed.
 
+## Build the desktop picker
+
+Use Node 24, Git and rustup. For Windows x64, put MinGW-w64 GCC and its binutils on PATH and use the GNU Rust host. On a Mac use the system Command Line Tools with the macOS SDK and the native Rust host. Rustup can install these compiler components once in a connected development environment.
+
+~~~sh
+# Windows x64, in PowerShell
+rustup toolchain install 1.100.1-x86_64-pc-windows-gnu --profile minimal --component rustfmt,clippy
+$env:RUSTUP_TOOLCHAIN = "1.100.1-x86_64-pc-windows-gnu"
+
+# macOS, in a shell
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+export RUSTUP_TOOLCHAIN=1.100.1
+~~~
+
+After the relevant platform setup, run the following from the project root. Nothing in this sequence opens the desktop app.
+
+~~~sh
+npm ci --ignore-scripts
+npm run build -- --fixtures
+cd src-tauri
+cargo fmt --check
+cargo clippy --locked --all-targets --features smoke -- -D warnings
+cargo test --locked
+cargo build --release --locked
+~~~
+
+For a manual check on a disposable offline test machine, launch `./target/release/daymark-desktop` on macOS or `.\target\release\daymark-desktop.exe` on Windows. Keep `WebView2Loader.dll` beside the Windows executable. If the DLL is missing, recopy both build outputs. If the WebView2 Runtime is absent, use Microsoft's [Evergreen Standalone Installer](https://developer.microsoft.com/microsoft-edge/webview2/) for the target architecture from prepared media. The small web bootstrapper requires a connection. macOS supplies WebKit with the operating system.
+
+Read the [native checks and their limits](docs/technical/native-picker.md) and follow the [picker walkthrough](docs/user/choose-a-repository.md). Keep the existing browser scenario for meeting and task tests.
+
 ## Try the preview
 
 Run `npm run preview` after setup. A disposable browser session starts with an empty in-memory SQLite database. Use [the meeting guide](docs/user/plan-an-action.md). Close the preview window to finish. Never enter private content.

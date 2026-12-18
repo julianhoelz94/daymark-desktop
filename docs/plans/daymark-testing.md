@@ -4,7 +4,7 @@
 
 Protect one workflow first. Take meeting notes, create a linked task, move it to Monday and recover everything on another computer without an account. Extend that scenario to the same person editing on Windows and macOS at once.
 
-**Current scope.** The desktop repository starts with an offline browser prototype backed by temporary SQLite files. The first end-to-end test creates a meeting and task, changes the plan and verifies the restored result in a new browser profile. The native shell, provider services, installers and their tests are future milestones.
+**Current scope.** The desktop repository starts with an offline browser prototype backed by temporary SQLite files. The first end-to-end test creates a meeting and task, changes the plan and verifies the restored result in a new browser profile. The [native picker](../technical/native-picker.md) has its own startup checks. Provider services and installers remain future work.
 
 ## When tests run
 

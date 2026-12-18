@@ -1,0 +1,1 @@
+Daymark needs Microsoft Edge WebView2. Run the Evergreen Standalone Installer for your computer from local media, then reopen Daymark.

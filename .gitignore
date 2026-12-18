@@ -1,3 +1,6 @@
+src-tauri/target/
+src-tauri/gen/
+* [Tt]est [Vv]ault/
 node_modules/
 coverage/
 dist/

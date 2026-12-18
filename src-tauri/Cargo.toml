@@ -1,0 +1,23 @@
+[package]
+name = "daymark-desktop"
+version = "0.1.0-alpha.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+smoke = []
+
+[build-dependencies]
+tauri-build = "=2.8.1"
+
+[dependencies]
+rfd = { version = "=0.18.0", default-features = false }
+tauri = { version = "=2.13.1", default-features = false, features = ["wry", "compression", "common-controls-v6"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

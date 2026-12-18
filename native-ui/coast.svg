@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 360 720">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#7ac4c3"/>
+      <stop offset=".62" stop-color="#f8efcf"/>
+      <stop offset="1" stop-color="#ffc89e"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".2" y2="1">
+      <stop stop-color="#78bfb3"/>
+      <stop offset=".56" stop-color="#2c9390"/>
+      <stop offset="1" stop-color="#115661"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffe4a3"/>
+      <stop offset="1" stop-color="#ff9957"/>
+    </linearGradient>
+  </defs>
+
+  <path fill="url(#sky)" d="M0 0h360v440H0z"/>
+  <circle fill="url(#sun)" cx="260" cy="292" r="67"/>
+  <path fill="#fff9df" opacity=".8" d="M0 168q40-20 66-6 28-3 49 12l54 5H0zm360 88-56 2q-29 1-53 11h109zM0 298h72l-28-9-44-2zm360 10h-31l-31 6h62z"/>
+  <path fill="none" stroke="#1b595a" stroke-linecap="round" stroke-width="2.2" d="M148 220q9-2 14 4 3-9 13-11m-40 29q6-2 10 2 3-5 8-6m26 17q5-2 9 2 1-5 7-6"/>
+
+  <!-- Layered headlands behind the light. -->
+  <path fill="#a5bba4" d="M0 334q30 1 77 17t78 28l37 12q45 8 77-11 38-18 65-19l26-10v84H0z"/>
+  <path fill="#669e94" d="M360 367q-24 13-58 19-30 6-54 21l-58 17h170z"/>
+  <path fill="#3e8380" d="M360 394l-26 7-15 9-28 4-10 6h79z"/>
+  <path fill="url(#water)" d="M0 420h360v300H0z"/>
+  <path fill="#fff1bc" opacity=".82" d="M226 420h73l-28 3 33 4-60 2 22-4zm22 13h58l-35 3zm6 6h43l-21 2zm-6 6h27l-6 2zm26 5h31l-16 2zm-25 7h30l-11 2zm23 10h16l-7 2zm-20 6h16l-5 1z"/>
+
+  <!-- A coastal daymark, with the sun lighting the seaward face. -->
+  <path fill="#1e5554" d="M46 373v-17l14-10h39l9 10v17z"/>
+  <path fill="#ffeac1" d="M76 373v-17l11-9 11 9v17z"/>
+  <path fill="#ba5741" d="M39 357l15-14h36l-16 14z"/>
+  <path fill="#fff4d8" d="M98 299h27l10 80H88z"/>
+  <path fill="#adc4b3" d="M98 299h14l-2 80H88z"/>
+  <path fill="#e77947" d="M96 318h31l3 22H93z"/>
+  <path fill="#a94b39" d="M96 318h16l-1 22H93z"/>
+  <path fill="#164a4a" d="M94 300l-4-7h43l-5 7zm4-11v-17h27v17zm-6-17 18-12v-6h3v6l18 12zm15 81h5v9h-5zm1-42h4v-7h-4z"/>
+  <path fill="#ffcf72" d="M102 275h5v12h-5zm8 0h5v12h-5zm8 0h5v12h-5z"/>
+  <path stroke="#164a4a" fill="none" stroke-width="1.5" d="M91 294v-6h41v6m-36 0v-6m10 6v-6m10 6v-6m11 6v-6"/>
+  <path fill="#2a6960" d="M0 358q14 1 23 10l45-4 32 4 24 6 25 3 18 10 24 2 15 15 37 18H0z"/>
+  <path fill="#87a65f" d="M8 371q75-11 130 3l12 1 21 10 22 3-8 7-72-9z"/>
+  <path fill="#144c4d" d="M0 375l71 11 40 14 18 15 37 5 41 22 25 3 11 6H0z"/>
+  <path fill="#327263" d="M0 368q50-3 106 21l28 3 34 14 15 23-63-4-65-17-55-7z"/>
+  <path fill="#115052" d="M0 437l95 17 11 13 44 14 11 16 24 9H0z"/>
+  <path fill="#fffae5" opacity=".68" d="M166 452h88l-48 3zm-69 15h79l-42 2zm38 40h67l-44 3zm-28 13h24l10 2h-49zm202-30h51v3zm-14 40h28l-11 2zm-115 29h29l8 3zm54 7h59l-31 3zm22 24h21l-11 2zm72-27h32v3zm-3 34h35v3z"/>
+
+  <!-- A single sail and its reflection in the bay. -->
+  <path fill="#fff4d6" d="M252 483v55h-29zm5 14 19 41h-19z"/>
+  <path fill="#124b4a" d="M218 542h63l-9 8h-45z"/>
+  <path fill="#d3dec9" d="M229 553h41l-32 2zm14 6h25l-13 2z"/>
+  <path fill="#0c4949" d="M0 477l47 29 28 8 34 40 22 7 11 19 27 9 19 16H0z"/>
+  <path fill="#316e5e" d="M0 467q46 37 84 44l22 24 26 6 22 22-77-16-77-19z"/>
+  <path fill="#608c58" d="M0 468q54 40 88 47l19 13 21 6 26 29-19-9-17-15-44-12-74-18z"/>
+  <path fill="#1f6359" d="M0 544l47 9 68 55 74 17 29 28 50 10 58 57H0z"/>
+  <path fill="#0e4244" d="M0 561l67 21 36 29 84 19 29 29 52 10 58 51H0z"/>
+  <path fill="#0b363a" d="M0 664l40-9 54 11 30 18 65 15 41 21H0z"/>
+  <path fill="none" stroke="#85c3aa" stroke-linecap="round" stroke-width="2" d="M218 618h52m-2 13h46m-9 23h21m-32 14h13m33 26h20"/>
+</svg>
