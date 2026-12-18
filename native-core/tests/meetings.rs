@@ -122,7 +122,7 @@ fn action_returns_to_exact_reply_after_rename_and_reopen() {
     let point = &state["points"][0]["id"];
     assert_eq!(
         state["points"],
-        json!([{"id":point,"meetingId":meeting,"text":"Light"}])
+        json!([{"id":point,"meetingId":meeting,"text":"Light","awaitingReply":false}])
     );
     assert_eq!(
         state["replies"],
@@ -137,7 +137,7 @@ fn action_returns_to_exact_reply_after_rename_and_reopen() {
     assert_eq!(
         state["occurrences"],
         json!([{
-            "id":instance,"taskId":task,"planned":["2032-01-05"],"due":"2032-01-07"
+            "id":instance,"taskId":task,"planned":["2032-01-05"],"due":"2032-01-07","status":"todo","originalKey":null
         }])
     );
 }

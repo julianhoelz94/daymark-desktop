@@ -1,0 +1,288 @@
+/* A meeting reads as one document. Only the current paragraph mounts a live editor. */
+.agenda-meta,
+#compose {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem 1rem;
+  flex-wrap: wrap;
+}
+.agenda-meta {
+  color: var(--quiet);
+  font-size: 0.84rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+#meeting-topic {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+#meeting-day:empty {
+  display: none;
+}
+#awaiting-summary {
+  margin-left: auto;
+}
+#meeting-view:has([data-waiting="true"]) #awaiting-summary {
+  color: #89410b;
+  background: #ffedd5;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.37rem;
+}
+#meeting-form .date-field {
+  flex: 0 1 10rem;
+}
+#meeting-form .date-entry input {
+  margin: 0;
+}
+#meeting-form h2 {
+  font-size: 1rem;
+}
+#meeting-form p {
+  font-size: 0.875rem;
+}
+.workspace :is(#meeting-name, .document-title) {
+  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  letter-spacing: -0.043em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#meeting-name {
+  margin: 0.44rem 0 0.6rem;
+}
+#meeting-form .document-title {
+  border: none;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+}
+#meeting-view [data-write] {
+  cursor: text;
+}
+#meeting-view [data-write]:hover {
+  background: #f7f7fd;
+  border-radius: 0.26rem;
+}
+#meeting-view [data-write]:focus-visible {
+  outline-offset: 3px;
+}
+#compose {
+  gap: 0.35rem;
+  padding-bottom: 0.72rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+}
+#compose button,
+#agenda-list button:not(.symbol) {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: #f2f0ff;
+  border: 0;
+}
+#compose #compose-point {
+  background: var(--accent);
+  color: white;
+}
+#compose #compose-point:hover {
+  background: #3d329c;
+}
+#compose button:hover,
+#agenda-list button:not(.symbol):hover {
+  background: #e2dcff;
+}
+#compose button svg {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -0.22rem;
+  margin-right: 0.32rem;
+}
+.meeting-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.meeting-title-row .composer {
+  width: 100%;
+}
+
+#meeting-view h3,
+#agenda-list h4 {
+  margin: 0 0 0.22rem;
+  color: var(--quiet);
+  font-size: 0.76rem;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+#meeting-view p {
+  margin: 0;
+  line-height: 1.58;
+  color: var(--ink);
+}
+#meeting-view :is(#note, #agenda-list, #decision, #links):not([hidden]):not(:empty) {
+  margin: 1rem 0;
+}
+#meeting-view #decision {
+  border-inline-start: 0.2rem solid #ce752e;
+  padding: 0.6rem 1rem;
+  background: #fff6e8;
+  border-radius: 0 0.55rem 0.55rem 0;
+}
+#meeting-view #decision h3 {
+  color: #8e460f;
+}
+.agenda-row {
+  position: relative;
+  margin: 1.15rem 0;
+  padding-inline-start: 1rem;
+}
+.agenda-row::before {
+  content: "";
+  width: 0.44rem;
+  height: 0.44rem;
+  background: #7361dc;
+  position: absolute;
+  inset: 0.34rem auto auto 0;
+  border-radius: 100%;
+}
+.agenda-row[data-waiting="true"]::before {
+  background: #dc863d;
+}
+#agenda-list .agenda-row > h3 {
+  color: #5649af;
+  padding-right: 4rem;
+}
+#agenda-list .agenda-row[data-waiting="true"] > h3 {
+  color: #994810;
+}
+#agenda-list .agenda-row > p:not(.pending-line) {
+  font-weight: 650;
+  font-size: 1.07rem;
+  letter-spacing: -0.018em;
+}
+.agenda-answer {
+  position: relative;
+  border-inline-start: 2px solid #b5acee;
+  margin: 0.5rem 0 0.18rem;
+  padding: 0 0.85rem;
+}
+#agenda-list h4 {
+  font-size: 0.73rem;
+}
+#agenda-list .agenda-answer p {
+  padding-right: 1rem;
+}
+#agenda-list button[id^="compose-reply-"],
+#agenda-list button[id^="link-reply-"] {
+  background: none;
+  padding: 0.2rem 0.25rem;
+  font-size: 0.81rem;
+}
+
+#agenda-list button[id^="link-reply-"]::before {
+  content: "+ ";
+}
+#agenda-list button[id^="compose-reply-"]:hover,
+#agenda-list button[id^="link-reply-"]:hover {
+  background: var(--lavender);
+}
+#agenda-list button.symbol {
+  position: absolute;
+  right: 0;
+  top: -0.32rem;
+}
+#agenda-list button[id^="move-up-"] {
+  right: 1.9rem;
+}
+#agenda-list button[id^="remove-"]:hover {
+  color: #b92838;
+  background: #fff0ef;
+}
+#links {
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+#linked-actions button {
+  width: auto;
+  color: var(--accent);
+  padding: 0.22rem 0;
+  font-weight: 550;
+}
+
+#meeting-view .composer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+  align-items: center;
+  margin: 0.45rem 0;
+  position: relative;
+}
+#meeting-view .composer textarea {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  outline: 0;
+  resize: none;
+  min-height: 1.92rem;
+  max-height: 40vh;
+  margin: 0;
+  border-radius: 0;
+  border-inline-start: 2px solid var(--accent);
+  padding: 0.16rem 2.2rem 0.16rem 0.6rem;
+}
+#meeting-view .composer textarea:focus {
+  background: #f9f8ff;
+}
+#meeting-view .composer small {
+  color: var(--quiet);
+  font-size: 0.78rem;
+}
+#meeting-view .composer select {
+  font-size: 0.8rem;
+  max-width: min(100%, 19rem);
+  margin: 0;
+}
+#meeting-view .composer button.symbol {
+  position: absolute;
+  inset: 0.1rem 0.15rem auto auto;
+}
+#meeting-view .pending-line {
+  color: #754500;
+  background: #fff4d8;
+}
+#meeting-view .pending-line::before {
+  content: attr(data-pending);
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-inline-end: 0.65rem;
+}
+#meeting-view .draft-conflict {
+  width: 100%;
+}
+@container (width < 44em) {
+  #meeting-view .agenda-answer p {
+    padding-right: 0;
+  }
+  .agenda-row {
+    padding-inline-start: 0.7rem;
+  }
+}
+
+#agenda-list button svg,
+#linked-actions button svg,
+.week-pick svg {
+  vertical-align: -0.18em;
+  width: 1.12em;
+  height: 1.12em;
+  margin-right: 0.28em;
+}
+#agenda-list button.symbol svg {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+}
+#agenda-list .agenda-row > button[id^="move-"] {
+  top: -0.32rem;
+}
