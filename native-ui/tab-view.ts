@@ -161,6 +161,15 @@ export function tabIcon(name: keyof typeof paths): SVGSVGElement {
  * @returns Short visible caption for this item or view.
  */
 export function caption(editor: Editor, tab: TabView): string {
+  const projections = {
+    board: "tabBoard",
+    today: "tabToday",
+    month: "tabMonth",
+    goals: "tabGoals",
+    review: "tabReview",
+  } as const;
+  if (Object.hasOwn(projections, tab.view))
+    return text(projections[tab.view as keyof typeof projections]);
   if (tab.view === "week") return text("showWeek");
   if (tab.view === "new-meeting") return text("newMeeting");
   if (tab.view === "new-task") return text("newTask");

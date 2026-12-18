@@ -131,10 +131,11 @@ impl Sessions {
             let owner = self.owners.remove(&path).ok_or("no_repository")?;
             recovery::replace(owner, &review.source, &review.token, current, &backup)
         };
-        let owner = reopen(&path, (&expected.0, &expected.1), &result)
+        let mut owner = reopen(&path, (&expected.0, &expected.1), &result)
             .inspect_err(|_| self.close(label))?;
         if let Err(error) = result {
             // The original tabs are still live behind the read-only preview. Retain their leases.
+            self.identify(&mut owner)?;
             self.owners.insert(path, owner);
             return Err(error);
         }

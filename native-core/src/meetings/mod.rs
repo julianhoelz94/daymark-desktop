@@ -1,6 +1,16 @@
 //! Meeting and planning commands for the repository bound by the native host.
 
 mod agenda;
+pub(crate) mod device;
+mod planner;
+pub(crate) mod resources;
+mod sessionbook;
+mod taskflow;
+mod timebook;
+mod timeline;
+mod views;
+mod workflow;
+
 mod records;
 mod request;
 pub(crate) mod topics;
@@ -34,11 +44,17 @@ fn snapshot(db: &Transaction<'_>) -> Result<Value> {
         .db()?;
     let projection = if version < 3 {
         include_str!("legacy.sql")
-    } else {
+    } else if version == 3 {
         include_str!("snapshot.sql")
+    } else {
+        include_str!("projection.sql")
     };
     let json: String = db.query_row(projection, [], |row| row.get(0)).db()?;
-    stored(&json)
+    let mut snapshot = stored(&json)?;
+    if version >= 4 {
+        snapshot["workflows"] = workflow::view(db)?;
+    }
+    Ok(snapshot)
 }
 
 /// A replay returns the original snapshot even after later edits. Comparing JSON
@@ -63,6 +79,7 @@ fn replay(db: &Transaction<'_>, mutation_id: &str, input: &Value) -> Result<Opti
 
 /// Record one activity and advance the repository exactly once per real change.
 fn advance(db: &Transaction<'_>, kind: &str, target: &str, base: i64) -> Result<()> {
+    request::id(&Value::from(target))?;
     let change = records::new_id();
     db.execute(
         "INSERT INTO change_record(change_id,history_id,operation,affected_id,base_revision)
@@ -83,6 +100,9 @@ fn advance(db: &Transaction<'_>, kind: &str, target: &str, base: i64) -> Result<
 /// Changes and no-ops both receive a durable receipt, inside the same transaction.
 fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
     let mut input = serde_json::to_value(&request).map_err(|_| "storage_error")?;
+    if input["kind"] == "workflow" && input["feature"] == "resources" {
+        input["edit"] = resources::receipt(&input["edit"])?;
+    }
     if input["kind"] == "week" {
         input["edit"] = week::receipt(&input["edit"])?;
     }
@@ -91,6 +111,8 @@ fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
     }
     let base = request.expected_revision;
     require_revision(db, base)?;
+    device::ensure(db, None)?;
+    timeline::capture(db)?;
     if let Some(target) = records::apply(db, &request.operation)? {
         advance(
             db,
@@ -98,6 +120,7 @@ fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
             &target,
             base,
         )?;
+        timeline::record(db, &input, &target)?;
     }
     let result = snapshot(db)?;
     db.execute(
@@ -119,6 +142,13 @@ fn mutate(db: &Transaction<'_>, request: Write<'_>) -> Result<Value> {
 /// code. An uncommitted transaction rolls back on drop, leaving the caller free to retry.
 pub fn execute(db: &mut Connection, request: Value) -> Result<Value> {
     match request::decode(&request)? {
+        Command::Timeline(expected, query) => {
+            let tx = db.transaction().db()?;
+            require_revision(&tx, expected)?;
+            let result = timeline::review(&tx, query)?;
+            tx.commit().db()?;
+            Ok(result)
+        }
         Command::Read(expected) => {
             let tx = db.transaction().db()?;
             if let Some(revision) = expected {

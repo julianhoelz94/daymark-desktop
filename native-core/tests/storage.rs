@@ -30,7 +30,7 @@ fn incompatible_copies_are_unchanged() {
     let path = folder.path().join("copy.daymark");
     drop(Owner::create(&original).unwrap());
     for (sql, code) in [
-        ("UPDATE repository SET min_reader=4", "incompatible_reader"),
+        ("UPDATE repository SET min_reader=5", "incompatible_reader"),
         (
             "UPDATE repository SET reader_features=4",
             "incompatible_reader",
@@ -73,11 +73,11 @@ fn incompatible_copies_are_unchanged() {
 fn read_only_open_is_non_mutating() {
     let folder = tempdir().unwrap();
     for (name, sql) in [
-        ("writer", "UPDATE repository SET min_writer=4"),
+        ("writer", "UPDATE repository SET min_writer=5"),
         ("feature", "UPDATE repository SET writer_features=1"),
         (
             "future",
-            "PRAGMA user_version=4; UPDATE repository SET schema_version=4; INSERT INTO schema_history(version, checksum) VALUES (4, lower(hex(randomblob(32))))",
+            "PRAGMA user_version=5; UPDATE repository SET schema_version=5; INSERT INTO schema_history(version, checksum) VALUES (5, lower(hex(randomblob(32))))",
         ),
         ("old", ""),
     ] {
@@ -163,7 +163,7 @@ fn separate_files_and_renamed_paths_keep_their_own_records() {
     assert_ne!(owner.identity(), other.identity());
     assert_eq!(owner.path(), path.canonicalize().unwrap());
     assert!(owner.writable());
-    assert_eq!(owner.schema_version(), 3);
+    assert_eq!(owner.schema_version(), 4);
     insert_topic(owner.connection(true).unwrap(), "Unique");
     assert_eq!(topics(&mut other), 0);
     drop(owner);
@@ -308,9 +308,9 @@ fn only_a_writable_legacy_source_can_be_upgraded_separately() {
         db.query_row("SELECT count(*) FROM schema_history", [], |row| row
             .get::<_, i64>(0))
             .unwrap(),
-        3
+        4
     );
-    db.execute_batch("UPDATE repository SET min_writer=4")
+    db.execute_batch("UPDATE repository SET min_writer=5")
         .unwrap();
     assert_eq!(upgrade(&mut db), Err("read_only"));
     assert_eq!(Owner::open(&path).unwrap().schema_version(), 1);
@@ -463,4 +463,19 @@ fn interrupted_set_with_damaged_journal_never_publishes() {
         assert!(!target.exists());
         assert_eq!(fs::read(&journal).unwrap(), bytes);
     }
+}
+
+/// Platform leases must exclude other owners without blocking SQLite on the same file.
+#[test]
+fn repository_lease_coexists_with_sqlite_locking() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("lease.daymark");
+    let mut owner = Owner::create(&path).unwrap();
+    insert_topic(owner.connection(true).unwrap(), "First");
+    assert_eq!(Owner::open(&path).err(), Some("locked"));
+    insert_topic(owner.connection(true).unwrap(), "Second");
+    drop(owner);
+    let mut reopened = Owner::open(&path).unwrap();
+    assert_eq!(topics(&mut reopened), 2);
+    assert_eq!(Owner::preview(&path).err(), Some("locked"));
 }

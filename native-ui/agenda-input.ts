@@ -44,7 +44,7 @@ function beforeAction(field: Line, ready: () => boolean, leave: (resume: () => v
       if (
         !target?.id ||
         !ready() ||
-        target.closest("form,.draft-conflict,#tabs,#preview,#search-panel") ||
+        target.closest("dialog,form,.draft-conflict,#tabs,#preview,#search-panel") ||
         target.id.startsWith("remove-reply-")
       )
         return;
@@ -126,6 +126,11 @@ export function autosave(editor: Editor, field: Line, owner: string, back: strin
     if (composing) return;
     timer = window.setTimeout(() => {
       if (ready() && !busy()) {
+        const dialog = document.querySelector("dialog[open]");
+        if (dialog) {
+          dialog.addEventListener("close", schedule, { once: true });
+          return;
+        }
         status(text("noteSaving"));
         submit(true);
       }

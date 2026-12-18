@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+// WebKit on macOS uses Option-Tab to navigate all controls under default system settings.
+const nextControl =
+  process.platform === "darwin" && process.env.DAYMARK_BROWSER === "webkit" ? "Alt+Tab" : "Tab";
 const labels = ["Create repository", "Open repository", "Restore backup"];
 const longLabels = [
   "Create a new repository on this computer",
@@ -45,10 +48,10 @@ test("first launch and two reopens never require a service or create user data",
       const action = page.getByRole("button", { name, exact: true });
       await expect(action).toBeEnabled();
       await expect(action).toBeFocused();
-      if (name !== labels[2]) await page.keyboard.press("Tab");
+      if (name !== labels[2]) await page.keyboard.press(nextControl);
     }
     for (const name of [labels[1], labels[0]]) {
-      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Shift+" + nextControl);
       await expect(page.getByRole("button", { name, exact: true })).toBeFocused();
     }
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
@@ -114,10 +117,10 @@ test("keyboard users can launch a calendar and retain an invalid German date for
   await page.locator("#open").click();
   await page.locator("#new-task").click();
   await page.keyboard.insertText("Inspect studio");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   await expect(page.locator("#plan")).toBeFocused();
   await page.keyboard.insertText("02.01.2032");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   const button = page.getByRole("button", { name: "Plan for · Open calendar" });
   await expect(button).toBeFocused();
   await page.keyboard.press("Enter");

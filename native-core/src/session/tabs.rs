@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 #[derive(Default)]
 pub(super) struct Tabs {
     /// Device-private location, set at startup by the host.
-    folder: Option<PathBuf>,
+    pub(super) folder: Option<PathBuf>,
     /// Each durable tab has at most one active editor.
     held: HashMap<PathBuf, String>,
     /// Pending transfers contain no repository snapshots.

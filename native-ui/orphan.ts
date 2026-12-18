@@ -1,4 +1,4 @@
-/** @file Keep drafts accessible when a different window removes their original reply. */
+/** @file Keep drafts accessible when a different window removes the original meeting, question or reply. */
 import type { Editor } from "./editor";
 import { element, status } from "./elements";
 import { text, type Label } from "./labels";
@@ -25,9 +25,10 @@ export function protectReply(editor: Editor, id: string): boolean {
  * @param area - Recovery notice for one draft.
  * @param name - Field label.
  * @param value - Unmodified local draft, including any line breaks.
+ * @param multiline - Keep paragraphs intact even when the clipboard is unavailable.
  */
-function offer(area: HTMLElement, name: Label, value: string): void {
-  const field = document.createElement(name === "reply" ? "textarea" : "input");
+function offer(area: HTMLElement, name: Label, value: string, multiline = false): void {
+  const field = document.createElement(multiline ? "textarea" : "input");
   field.readOnly = true;
   field.value = value;
   const label = document.createElement("label");
@@ -49,33 +50,77 @@ function offer(area: HTMLElement, name: Label, value: string): void {
   area.append(label, copy);
 }
 
+/** Fields whose owners may disappear independently in another window. */
+type Line = { label: Label; field: string; message: Label };
+
 /**
- * Keep each reply edit separate from a linked task and its attachment.
- * @param editor - Current tab.
- * @param id - Removed reply.
- * @param form - One affected draft.
+ * Resolve ownership by form and ID. Never move a draft to another meeting with a similar title.
+ * @param form - Bound form name.
+ * @param id - Stable owner in the draft checkpoint.
+ * @param meetings - Still available meeting IDs.
+ * @param points - Still available agenda point IDs.
+ * @param replies - Still available answer IDs.
+ * @returns Recovery controls only when the parent no longer exists.
  */
-function banner(editor: Editor, id: string, form: string): void {
+function missing(
+  form: string,
+  id: string,
+  meetings: Set<string>,
+  points: Set<string>,
+  replies: Set<string>,
+): Line | undefined {
+  if (!replies.has(id) && form === "agenda-reply-text-" + id)
+    return { field: "reply-text-" + id, label: "reply", message: "tabReplyGone" };
+  if (!points.has(id)) {
+    if (form === "agenda-point-text-" + id)
+      return { field: "point-text-" + id, label: "point", message: "tabPointGone" };
+    if (form === "agenda-add-reply-" + id)
+      return { field: "add-reply-" + id, label: "reply", message: "tabPointGone" };
+  }
+  if (meetings.has(id)) return;
+  switch (form) {
+    case "rename-form":
+      return { field: "rename", label: "meetingTitle", message: "tabMeetingGone" };
+    case "agenda-meeting-note":
+      return { field: "meeting-note", label: "meetingNotes", message: "tabMeetingGone" };
+    case "agenda-meeting-decision":
+      return { field: "meeting-decision", label: "meetingDecision", message: "tabMeetingGone" };
+    case "agenda-add-point":
+      return { field: "add-point", label: "point", message: "tabMeetingGone" };
+  }
+}
+
+/**
+ * Keep each paragraph separate from a linked task and its attachment.
+ * @param editor - Current tab.
+ * @param id - Removed record.
+ * @param form - One affected draft.
+ * @param line - Editable paragraph, omitted for a linked task.
+ */
+function banner(editor: Editor, id: string, form: string, line?: Line): void {
   const area = document.createElement("section");
   area.className = "draft-conflict";
-  const task = form === "action-form";
-  area.textContent = text(task ? "tabTaskGone" : "tabReplyGone");
+  area.textContent = text(line?.message ?? "tabTaskGone");
   const drafts = editor.drafts;
-  if (task) {
+  if (line) {
+    offer(area, line.label, drafts.pending(form, id, line.field)!, true);
+    const linked = drafts.pending(form, id, "agenda-task");
+    if (linked) offer(area, "tabTaskId", linked);
+  } else {
     for (const key of ["task", "plan", "deadline"] as const) {
       const value = drafts.pending(form, id, key);
       if (value !== undefined) offer(area, key, value);
     }
     const png = drafts.image(id);
     if (png) offer(area, "tabPng", png);
-  } else offer(area, "reply", drafts.pending(form, id, "reply-text-" + id)!);
+  }
   const discard = document.createElement("button");
   discard.type = "button";
   discard.className = "danger";
   discard.textContent = text("tabDiscard");
   discard.onclick = () => {
     drafts.discard(form, id);
-    if (task) drafts.stage(id);
+    if (!line) drafts.stage(id);
     area.remove();
   };
   area.append(discard);
@@ -90,13 +135,15 @@ export function orphan(editor: Editor): void {
   const { drafts } = editor;
   if (!drafts.dirty) return;
   const { forms, images } = drafts.snapshot();
+  const meetings = new Set(drafts.data.meetings.map((item) => item.id));
+  const points = new Set(drafts.data.points.map((item) => item.id));
   const live = new Set(drafts.data.replies.map((reply) => reply.id));
   const topics = new Set(["*", ...drafts.data.topicIds]);
   const actions = new Set(Object.keys(images));
   for (const key of Object.keys(forms)) {
     const [form, owner] = key.split(":");
-    if (live.has(owner)) continue;
-    if (form === "agenda-reply-text-" + owner) banner(editor, owner, form);
+    const line = missing(form, owner, meetings, points, live);
+    if (line) banner(editor, owner, form, line);
     if (form === "action-form" && !topics.has(owner)) actions.add(owner);
   }
   for (const id of actions) {

@@ -1,0 +1,47 @@
+.timeline section {
+  margin-block: 0.9rem;
+  padding-block: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+
+.timeline small,
+.timeline time,
+.timeline em {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.timeline dl {
+  display: grid;
+  grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
+  gap: 0.45rem 0.8rem;
+}
+
+.timeline dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.timeline dt,
+.timeline h4 {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.timeline h4 {
+  margin-block: 0.5rem;
+}
+
+.timeline button {
+  text-align: start;
+  margin-inline-end: 0.45rem;
+}
+
+.timeline input {
+  display: block;
+  width: 8rem;
+}

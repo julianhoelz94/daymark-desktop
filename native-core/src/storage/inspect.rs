@@ -52,7 +52,7 @@ pub(super) fn failure(error: Error) -> &'static str {
 }
 
 /// Check the variant as well as the version and canonical lowercase spelling.
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     Uuid::try_parse(id).is_ok_and(|value| {
         value.get_variant() == Variant::RFC4122
             && value.get_version() == Some(Version::Random)

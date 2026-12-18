@@ -1,0 +1,86 @@
+.flow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0.45rem 0;
+  min-width: 0;
+}
+.flow-actions > *,
+.flow-pair > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.flow-actions details {
+  flex-basis: 100%;
+}
+.flow-actions summary {
+  cursor: pointer;
+  font: 600 0.86rem var(--sans);
+  color: var(--blue);
+}
+.flow-actions details .link {
+  display: block;
+  text-align: start;
+}
+.flow-actions label select,
+.flow-editor select {
+  display: block;
+  margin-top: 0.25rem;
+}
+.flow-caption,
+#week .week-card .flow-caption {
+  font: 500 0.72rem/1.35 var(--sans);
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+.flow-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.flow-editor .date-field {
+  min-width: 0;
+}
+.flow-editor :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+}
+.flow-days {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.flow-days label {
+  display: inline-flex;
+  align-items: center;
+  margin: 0.15rem 0.65rem 0.15rem 0;
+  gap: 0.22rem;
+}
+.flow-editor .date-entry {
+  display: flex;
+  align-items: center;
+}
+.flow-editor .date-entry button {
+  flex-shrink: 0;
+}
+.flow-preview {
+  margin: 0.85rem 0;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--blue) 8%, var(--paper));
+  font-variant-numeric: tabular-nums;
+}
+.flow-preview small {
+  color: var(--muted);
+}
+.flow-scope ul {
+  padding-inline-start: 1.2rem;
+}
+.flow-scope li {
+  padding-block: 0.15rem;
+}
+.flow-editor form > button,
+.flow-editor > button {
+  margin-top: 0.65rem;
+}

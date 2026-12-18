@@ -3,11 +3,13 @@ import type { Editor } from "./editor";
 import { isoDay } from "./date-field";
 import { element } from "./elements";
 import { calendarDay, text } from "./labels";
-import { button, node, priorities, save, statuses } from "./week-controls";
+import { button, node, priorities, statuses } from "./week-controls";
 import { header, offerTask, tint } from "./week-header";
 import { offset, project, today, type Card, type WeekItem } from "./week-days";
 import { drag, cardEditor } from "./week-drag";
 import { glyph, icon } from "./symbol";
+import { bindTaskMenu, setStatus } from "./taskflow-control";
+import { meetingLinks } from "./planner-links";
 import { links } from "./week-edit";
 
 export { editWeek, restorePlan } from "./week-edit";
@@ -18,6 +20,9 @@ export interface CalendarState {
   workdays: boolean;
   occurrence?: string;
   card?: string;
+  showClosed?: boolean;
+  showHidden?: boolean;
+  monthZoom?: number;
 }
 
 const weekdays = ["weekMon", "weekTue", "weekWed", "weekThu", "weekFri", "weekSat", "weekSun"] as const;
@@ -47,6 +52,8 @@ function tile(editor: Editor, card: Card): HTMLElement {
   item.dataset.occurrence = occurrence.id;
   item.dataset.id = task.id;
   item.dataset.day = card.day;
+  if (editor.calendar.occurrence === occurrence.id && editor.calendar.anchor === card.day)
+    item.dataset.current = "true";
   item.dataset.role = card.planned ? (card.due ? "both" : "plan") : "due";
   const owner = node("small", topic.title, "week-topic");
   owner.dataset.topic = topic.id;
@@ -75,6 +82,7 @@ function tile(editor: Editor, card: Card): HTMLElement {
       ),
     );
   appendStatus(item, card);
+  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, item, card.day);
   return item;
 }
 
@@ -126,7 +134,7 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
   const summary = node("summary", text("weekOpenActions"));
   icon(summary, "M5 12h.2M12 12h.2M19 12h.2");
   details.append(summary);
-  links(editor, card.task.id, details);
+  if (!editor.drafts.data.workflows?.planner) links(editor, card.task.id, details);
   const related = details.querySelector("button");
   if (related) {
     const jump = button(related.textContent!, () => related.click());
@@ -151,6 +159,7 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
     details.append(option);
   }
   bar.append(details);
+  bindTaskMenu(editor, item, card.occurrence);
 }
 
 /**
@@ -164,11 +173,7 @@ function completion(editor: Editor, card: Card): HTMLButtonElement {
   const done = (occurrence.status ?? task.status) === "completed";
   const id = "week-complete-" + occurrence.id + "-" + card.day;
   const label = text(done ? "weekReopen" : "weekMarkDone", { title: task.title });
-  const toggle = button(
-    label,
-    () => save(editor, occurrence, "status", done ? "todo" : "completed", id),
-    id,
-  );
+  const toggle = button(label, () => setStatus(editor, occurrence, done ? "todo" : "completed", id), id);
   toggle.className = "week-complete";
   toggle.setAttribute("aria-pressed", String(done));
   icon(toggle, done ? "M5 12l5 5 9-10" : "M5 5h14v14H5z");
@@ -289,7 +294,14 @@ export function week(editor: Editor): string {
     editor.calendar.anchor = today();
   }
   const { data } = editor.drafts;
-  const board = project(data, editor.topic, editor.calendar.anchor, editor.calendar.workdays);
+  const board = project(
+    data,
+    editor.topic,
+    editor.calendar.anchor,
+    editor.calendar.workdays,
+    editor.calendar.showClosed,
+    editor.calendar.showHidden,
+  );
   const first = board.days[0].iso;
   const tools = header(editor, first, board.days.at(-1)!.iso);
   const owner = data.topics.find((topic) => topic.id === editor.topic)?.title ?? text("weekAll");

@@ -4,11 +4,13 @@ Run **`npm run check:all`** from the project root. Exit 0 means the checks avail
 
 ## Start with a clean checkout
 
-1. Install Git, Node.js 24 and rustup. CI pins Node 24.17.0. Use GCC and G++ on Linux, MinGW-w64 with GCC, G++ and windres on Windows or the system Command Line Tools on macOS. Follow [desktop setup](../../CONTRIBUTING.md#build-the-desktop-picker) to select the Windows GNU host when applicable.
-2. Select Rust 1.100.1 in the shell. In Bash on Linux or macOS run `export RUSTUP_TOOLCHAIN=1.100.1`. In PowerShell use `$env:RUSTUP_TOOLCHAIN = "1.100.1-x86_64-pc-windows-gnu"`.
-3. Install the selected compiler with `rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools-preview`. On Windows replace the version with `1.100.1-x86_64-pc-windows-gnu`.
+1. Install Git, Node.js 24 and rustup. CI pins Node 24.17.0. Use GCC and G++ on Linux, Visual Studio Build Tools with Desktop development with C++ on Windows or the system Command Line Tools on macOS. The separate Windows [desktop launch check](../../CONTRIBUTING.md#build-the-desktop-picker) uses the GNU host.
+2. Select Rust 1.100.1 in the shell. In Bash on Linux or macOS run `export RUSTUP_TOOLCHAIN=1.100.1`. In PowerShell use `$env:RUSTUP_TOOLCHAIN = "1.100.1-x86_64-pc-windows-msvc"`.
+3. Install the selected compiler with `rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools-preview`. On Windows replace the version with `1.100.1-x86_64-pc-windows-msvc`.
 4. Run `npm ci --ignore-scripts` and `npx playwright install chromium webkit`. Ensure the browser system libraries are present. Windows uses installed Edge by default. Rust resolves the committed Cargo lockfiles on first build.
 5. Run `npm run check:all`. In PowerShell use `npm.cmd` and `npx.cmd` if script wrappers are blocked. No signing material, provider credentials or personal repository is needed.
+
+On Windows, the GNU distribution lacks the profiler runtime required by coverage. The separate native launch job still exercises GNU. On macOS, WebKit uses Option-Tab and Shift-Option-Tab for keyboard navigation across buttons with default keyboard settings.
 
 ## Find and fix a failure
 
@@ -33,7 +35,7 @@ Keep the desktop checks deferred until the [qualification checkpoint](https://gi
 
 ## Interpreting the evidence
 
-[Browser checks](../../.github/workflows/check.yml) measure each runtime TypeScript file at 90% statements, lines and functions and 85% branches. [Native checks](../../.github/workflows/native-quality.yml) run the same native script on both supported platforms. They test the Tauri wrapper without launching it, then use offline Chromium against the Rust service in a separate test process. The [native launch workflow](../../.github/workflows/native.yml) reports launch evidence separately. The jobs use read-only checkout permissions and do not upload repositories, profiles or raw logs.
+[Browser checks](../../.github/workflows/check.yml) measure each runtime TypeScript file at 90% statements, lines and functions and 85% branches. [Native checks](../../.github/workflows/native-quality.yml) run the same native script on both standard platforms by default. To retest a platform-specific failure, select only that platform in the manual workflow. For example, use `gh workflow run native-quality.yml --ref BRANCH -f platform=windows` after pushing the fix. They test the Tauri wrapper without launching it, then use offline Chromium against the Rust service in a separate test process. The [native launch workflow](../../.github/workflows/native.yml) reports launch evidence separately. The jobs use read-only checkout permissions and do not upload repositories, profiles or raw logs.
 
 The [Rust gate](../../scripts/native-quality.mjs) measures **90% lines and functions per source file** in `native-core/src`. A separate instrumented build includes both unit and integration test processes. Fresh LLVM profiles are removed after the run. The desktop framework, build scripts, test harnesses and analyzer are outside the core runtime coverage denominator. Their maintained Rust sources remain in readability checks. Only generated Cargo target trees and Tauri schemas are excluded from Rust readability. The [calibration](rust-quality.md) documents the outstanding branch, statement, macro and parser limitations.
 

@@ -5,10 +5,11 @@ mod journal;
 mod lock;
 mod schema;
 
+pub(crate) use inspect::valid_id;
 pub use inspect::verify;
 pub use journal::recover_copy;
 pub use lock::{LockedFile, check_destination};
-pub use schema::{LATEST, initialize_v1, initialize_v2, upgrade};
+pub use schema::{LATEST, initialize_v1, initialize_v2, initialize_v3, upgrade};
 
 use crate::{DbResult, Result};
 use inspect::{Header, header, inspect};

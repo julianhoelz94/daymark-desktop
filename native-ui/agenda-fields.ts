@@ -3,6 +3,7 @@ import type { Editor } from "./editor";
 import type { Workspace } from "./bridge";
 import { element } from "./elements";
 import { icon } from "./symbol";
+import { openTasks } from "./sessionbook-templates";
 import { autosave } from "./agenda-input";
 import { label, text, type Label } from "./labels";
 
@@ -43,19 +44,34 @@ interface Block {
 
 /**
  * Reference another topic's task only when composing a new question.
- * @param form - Active point composer.
+ * @param field - Active point composer.
  * @param data - Current repository snapshot.
+ * @param pending - A restored draft may already contain an explicit selection.
  */
-function reference(form: HTMLFormElement, data: Workspace): void {
+function reference(field: HTMLTextAreaElement, data: Workspace, pending: boolean): void {
   if (!data.tasks.length) return;
   const select = document.createElement("select");
   select.id = "agenda-task";
   select.setAttribute("aria-label", text("agendaTask"));
   select.add(new Option(text("agendaTask"), ""));
-  const topics = new Map(data.topics.map((row) => [row.id, row.title]));
-  for (const task of data.tasks)
-    select.add(new Option(topics.get(task.topicId) + " · " + task.title, task.id));
-  form.append(select);
+  /** Defer the existing cross-topic control until a user writes or opens it. */
+  const populate = () => {
+    field.removeEventListener("input", populate);
+    select.removeEventListener("focus", populate);
+    const topics = new Map(data.topics.map((row) => [row.id, row.title]));
+    const open = data.workflows?.sessionbook ? openTasks(data) : undefined;
+    for (const task of data.tasks) {
+      if (open && !open.has(task.id)) continue;
+      const suffix = open ? " · " + task.id.slice(0, 8) : "";
+      select.add(new Option(topics.get(task.topicId) + " · " + task.title + suffix, task.id));
+    }
+  };
+  field.form!.append(select);
+  if (pending || !data.workflows?.sessionbook) populate();
+  else {
+    field.addEventListener("input", populate);
+    select.addEventListener("focus", populate);
+  }
 }
 
 /**
@@ -154,7 +170,7 @@ export function writer(editor: Editor, anchor: HTMLElement, block: Block): void 
   if (id.startsWith("add-reply-")) field.className = "agenda-response";
   if (id === "rename") field.className = "document-title";
   form.append(field);
-  if (id === "add-point") reference(form, editor.drafts.data);
+  if (id === "add-point") reference(field, editor.drafts.data, pending !== undefined);
   const hint = document.createElement("small");
   hint.textContent = text("enterHint");
   form.append(hint);

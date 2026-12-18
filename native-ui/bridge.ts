@@ -2,8 +2,11 @@
 import type { Snapshot } from "../src/entities/commands";
 import { operations } from "./operations";
 
+/** Feature-specific projections are defined alongside each workflow. */
+export interface Workflows {}
 /** Saved content plus the file metadata needed to enable safe actions. */
 export interface Workspace extends Snapshot {
+  workflows?: Workflows;
   topics: { id: string; title: string; archived?: boolean; color?: string }[];
   tabsEnabled?: boolean;
   trial?: { seed: string; anchor: string; version: number; initialRevision: number; batchId: string };
@@ -36,30 +39,43 @@ export interface Backup {
 /** No path, window label or storage handle is accepted in a request. */
 type Operation = (typeof operations)[number];
 /** These operations accept structured data, never a renderer-provided file path. */
-type WithCommand = "execute" | "schedule" | "trialPreview" | "trialConfirm";
+type WithCommand =
+  | "resource"
+  | "saveResource"
+  | "openBookmark"
+  | "execute"
+  | "schedule"
+  | "trialPreview"
+  | "trialConfirm";
 /** Every host operation has exactly the fields required by its service. */
 type Request =
   | { kind: Exclude<Operation, WithCommand | "tabs"> }
   | { kind: WithCommand; command: object }
   | { kind: "tabs"; edit: Record<string, unknown> };
 /** A cancelled native dialog leaves the current view intact. */
-type Reply<K extends Operation> = K extends "tabs"
-  ? unknown
-  : K extends "addDestination" | "schedule"
-    ? import("./schedule").BackupPlan | null
-    : K extends "trialPreview"
-      ? import("./trial").TrialPreview | null
-      : K extends "trialCancel"
-        ? null
-        : K extends "execute"
-          ? Workspace
-          : K extends "preview"
-            ? Preview | null
-            : K extends "backup"
-              ? Backup | null
-              : K extends "close" | "cancelPreview" | "newWindow"
-                ? null
-                : Workspace | null;
+type Reply<K extends Operation> = K extends "resource"
+  ? { payload: string }
+  : K extends "saveResource"
+    ? boolean
+    : K extends "openBookmark"
+      ? null
+      : K extends "tabs"
+        ? unknown
+        : K extends "addDestination" | "schedule"
+          ? import("./schedule").BackupPlan | null
+          : K extends "trialPreview"
+            ? import("./trial").TrialPreview | null
+            : K extends "trialCancel"
+              ? null
+              : K extends "execute"
+                ? Workspace
+                : K extends "preview"
+                  ? Preview | null
+                  : K extends "backup"
+                    ? Backup | null
+                    : K extends "close" | "cancelPreview" | "newWindow"
+                      ? null
+                      : Workspace | null;
 /** Tauri's private local transport, absent in a normal browser. */
 type Host = Window & {
   __TAURI_INTERNALS__?: { invoke: (name: string, args: { request: Request }) => Promise<unknown> };

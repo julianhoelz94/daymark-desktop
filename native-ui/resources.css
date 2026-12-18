@@ -1,0 +1,88 @@
+.feature-dialog.resources {
+  width: min(43rem, 94vw);
+}
+.resources-intake,
+.resources-filter,
+.resources-used,
+.resources-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.resources .resources-intake label {
+  margin: 0;
+  min-width: 9rem;
+  flex: 1;
+}
+.resources .resources-intake select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+.resources-intake {
+  align-items: flex-end;
+}
+.resources-filter {
+  margin: 0.75rem 0;
+}
+.resources-filter input {
+  flex: 1;
+  min-width: 10rem;
+}
+.resources-item {
+  border-top: 1px solid var(--line);
+  padding: 0.8rem 0 0.65rem;
+}
+.resources-item small,
+.resources-message {
+  display: block;
+  opacity: 0.8;
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}
+.resources-item input {
+  width: 100%;
+}
+.resources-actions,
+.resources-used {
+  margin-top: 0.45rem;
+}
+.resources-used {
+  font-size: 0.85rem;
+}
+.resources-used button {
+  color: var(--blue);
+  text-decoration: underline;
+  border: none;
+  background: none;
+  padding: 0 3px;
+}
+.resources-preview pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  tab-size: 5;
+  max-height: 14rem;
+  padding: 0.65rem;
+  background: #7994ae12;
+  border-left: 2px solid var(--blue);
+  user-select: text;
+  unicode-bidi: plaintext;
+}
+#meeting-view :is(#resources-meeting, #resources-note),
+#action-view #resources-task {
+  position: static;
+  opacity: 1;
+  width: auto;
+  min-width: 24px;
+  justify-content: center;
+  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--blue);
+  font: 500 0.85rem/1 var(--sans);
+}
+:is(#resources-note, #resources-meeting) {
+  margin-inline-start: 0.35rem;
+}

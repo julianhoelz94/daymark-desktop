@@ -1,0 +1,136 @@
+/* Meeting history remains part of the reading column, beneath the question it describes. */
+#meeting-commands,
+#meeting-view .session-context {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  color: var(--muted);
+  font: 500 0.8rem/1.48 var(--sans);
+}
+#meeting-commands:not(:empty) {
+  margin-top: 0.55rem;
+}
+#meeting-view .session-context {
+  margin-top: 0.32rem;
+}
+#meeting-view :is(#meeting-commands, .session-context) button,
+#meeting-view #suggest-point {
+  background: none;
+  padding: 0.12rem 0;
+  border: 0;
+  font: inherit;
+  white-space: normal;
+  text-align: left;
+  color: var(--blue);
+}
+#meeting-view #suggest-point {
+  font: 600 0.8rem/1.48 var(--sans);
+}
+#meeting-view :is(#meeting-commands, .session-context) button:hover,
+#meeting-view #suggest-point:hover {
+  text-decoration: underline;
+}
+#meeting-view .session-context strong,
+.sessionbook .session-template strong,
+.sessionbook .session-templateId {
+  color: #237361;
+}
+.session-guide,
+.sessionbook blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.session-guide {
+  width: 100%;
+  color: var(--muted);
+}
+.sessionbook .session-taskId {
+  color: var(--blue);
+}
+.sessionbook .session-field {
+  margin-block: 0.65rem;
+}
+.sessionbook .session-field :is(select, input, textarea) {
+  width: 100%;
+  margin: 0;
+}
+.sessionbook .session-field textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+.sessionbook .session-template {
+  border-top: 1px solid var(--line);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+.sessionbook :is(button, summary) {
+  margin: 0.3rem 0.3rem 0.3rem 0;
+}
+.sessionbook .session-list {
+  max-height: 35vh;
+  overflow: auto;
+  margin-block: 0.5rem;
+}
+.sessionbook .session-list button {
+  display: block;
+  text-align: left;
+}
+.sessionbook label.session-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  white-space: pre-wrap;
+}
+.sessionbook label.session-check input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.sessionbook blockquote {
+  margin: 0.3rem 0 0.3rem 1.55rem;
+  font: italic 1.05rem/1.45 var(--serif);
+}
+.sessionbook :is(.session-error, p):empty {
+  display: none;
+}
+
+/* Keep the writing column available even with many agenda points. */
+#meeting-view .agenda-row > button.postpone-point {
+  left: 0;
+  top: 2rem;
+  right: auto;
+  opacity: 0.68;
+  background: transparent;
+}
+#meeting-view #meeting-commands {
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+#meeting-view #meeting-commands button {
+  display: inline-flex;
+  gap: 0.36rem;
+  align-items: center;
+}
+#meeting-view #meeting-commands .symbol {
+  position: static;
+  opacity: 1;
+  justify-content: center;
+  border-radius: 5px;
+}
+#meeting-view #meeting-commands .symbol:last-of-type:hover {
+  color: #963646;
+  background: #f7e9e9;
+}
+#meeting-view #meeting-commands button svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+#meeting-view #meeting-commands button.symbol:first-of-type,
+#meeting-view #meeting-commands button:not(.symbol) + .symbol,
+#timeline-completed + .symbol {
+  margin-inline-start: auto;
+}

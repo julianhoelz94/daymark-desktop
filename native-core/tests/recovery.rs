@@ -31,7 +31,7 @@ fn populate(db: &mut Connection) -> (Value, Vec<u8>) {
             "point":{"text":"Sample","reply":"Reply"},"action":action
         }),
     );
-    let result = write(
+    write(
         db,
         2,
         json!({"kind":"task","topicId":topics["topicIds"][0],"action":action}),
@@ -54,7 +54,10 @@ fn populate(db: &mut Connection) -> (Value, Vec<u8>) {
         [resource],
     )
     .unwrap();
-    (result, bytes)
+    (
+        meetings::execute(db, json!({"version":1,"kind":"read"})).unwrap(),
+        bytes,
+    )
 }
 
 /// Tokens are host-held values, never derived from a title or revision number.
@@ -179,6 +182,45 @@ fn compared_revision_cannot_be_substituted_and_current_changes_are_protected() {
     );
 }
 
+/// An open reader keeps its old bytes while the approved name switches to a permanent file.
+#[test]
+fn protected_replacement_preserves_open_readers() {
+    use std::io::Read;
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("live.daymark");
+    let source = dir.path().join("before.daymark-backup");
+    let backup = dir.path().join("safety.daymark-backup");
+    let mut owner = Owner::create(&path).unwrap();
+    let db = owner.connection(true).unwrap();
+    let snapshot = recovery::snapshot(db, &source).unwrap();
+    write(db, 0, json!({"kind":"topic","title":"Later"}));
+    let comparison = recovery::compare(db, &source, token(&snapshot)).unwrap();
+    let before = fs::read(&path).unwrap();
+    // Rust read handles permit delete sharing on Windows, just like the owner's physical lease.
+    let mut reader = fs::File::open(&path).unwrap();
+    let result = recovery::replace(
+        owner,
+        &source,
+        token(&snapshot),
+        token(&comparison["current"]),
+        &backup,
+    )
+    .unwrap();
+    let mut held = Vec::new();
+    reader.read_to_end(&mut held).unwrap();
+    assert_eq!(held, before);
+    assert_ne!(fs::read(&path).unwrap(), before);
+    assert_eq!(recovery::preview(&path).unwrap()["revision"], 0);
+    assert_eq!(result["backup"]["revision"], 1);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_TEMPORARY: u32 = 0x100;
+        let flags = path.metadata().unwrap().file_attributes();
+        assert_eq!(flags & FILE_ATTRIBUTE_TEMPORARY, 0);
+    }
+}
+
 /// Build historical rows using the actual legacy definitions, without invoking a current writer.
 fn legacy_records(db: &mut Connection) -> Value {
     let [
@@ -191,19 +233,25 @@ fn legacy_records(db: &mut Connection) -> Value {
         link,
         resource,
     ] = std::array::from_fn(|_| Uuid::new_v4().to_string());
-    db.execute("INSERT INTO topic VALUES(?,'Legacy')", [&topic])
+    db.execute("INSERT INTO topic(id,title) VALUES(?,'Legacy')", [&topic])
         .unwrap();
     db.execute(
-        "INSERT INTO meeting VALUES(?,?,'Meeting')",
+        "INSERT INTO meeting(id,topic_id,title) VALUES(?,?,'Meeting')",
         (&meeting, &topic),
     )
     .unwrap();
-    db.execute("INSERT INTO point VALUES(?,?,'Point')", (&point, &meeting))
-        .unwrap();
+    db.execute(
+        "INSERT INTO point(id,meeting_id,text) VALUES(?,?,'Point')",
+        (&point, &meeting),
+    )
+    .unwrap();
     db.execute("INSERT INTO reply VALUES(?,?,'Reply')", (&reply, &point))
         .unwrap();
-    db.execute("INSERT INTO task VALUES(?,?,'Action')", (&task, &topic))
-        .unwrap();
+    db.execute(
+        "INSERT INTO task(id,topic_id,title) VALUES(?,?,'Action')",
+        (&task, &topic),
+    )
+    .unwrap();
     db.execute(
         "INSERT INTO occurrence VALUES(?,?,'todo','2041-03-01',NULL)",
         (&occurrence, &task),
@@ -249,7 +297,7 @@ fn legacy_records(db: &mut Connection) -> Value {
 
 #[test]
 fn protected_upgrade_preserves_records_and_can_repeat_on_a_clean_profile() {
-    for version in [1, 2] {
+    for version in [1, 2, 3] {
         repeat_upgrade(version);
     }
 }
@@ -263,8 +311,10 @@ fn repeat_upgrade(version: i64) {
     let mut db = Connection::open(&path).unwrap();
     if version == 1 {
         storage::initialize_v1(&mut db).unwrap();
-    } else {
+    } else if version == 2 {
         storage::initialize_v2(&mut db).unwrap();
+    } else {
+        storage::initialize_v3(&mut db).unwrap();
     }
     let mut expected = legacy_records(&mut db);
     drop(db);
@@ -278,10 +328,12 @@ fn repeat_upgrade(version: i64) {
     let result = recovery::upgrade(Owner::open(&path).unwrap(), &pin).unwrap();
     assert_eq!(result["schemaVersion"], storage::LATEST);
     assert_eq!(result["backup"]["schemaVersion"], version);
-    assert_eq!(
-        recovery::preview_records(&path, token(&result)).unwrap(),
-        expected
-    );
+    let upgraded = recovery::preview_records(&path, token(&result)).unwrap();
+    let workflows = &upgraded["workflows"];
+    assert_eq!(workflows["resources"]["items"].as_array().unwrap().len(), 1);
+    assert_eq!(workflows["timeline"]["events"], json!([]));
+    expected["workflows"] = workflows.clone();
+    assert_eq!(upgraded, expected);
     let after = fs::read(&path).unwrap();
     assert_eq!(
         recovery::upgrade(Owner::open(&path).unwrap(), &pin),
@@ -306,5 +358,5 @@ fn repeat_upgrade(version: i64) {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(steps, "1,2,3");
+    assert_eq!(steps, "1,2,3,4");
 }

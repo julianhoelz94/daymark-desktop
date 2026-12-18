@@ -42,7 +42,7 @@ fn topic(db: &Transaction<'_>, title: &str) -> Result<String> {
 }
 
 /// Create ordinary or linked work with a single independently scheduled occurrence.
-fn task(db: &Transaction<'_>, topic: &str, action: &Action<'_>) -> Result<String> {
+pub(super) fn task(db: &Transaction<'_>, topic: &str, action: &Action<'_>) -> Result<String> {
     let task = new_id();
     let occurrence = new_id();
     db.execute(
@@ -187,7 +187,8 @@ fn from_reply(
         .query_row(
             "SELECT m.topic_id, p.id FROM meeting m
          JOIN point p ON p.meeting_id=m.id JOIN reply r ON r.point_id=p.id
-         WHERE m.id=? AND r.id=?",
+         WHERE m.id=? AND r.id=?
+         AND NOT EXISTS(SELECT 1 FROM recycle b WHERE b.kind='reply' AND b.id=r.id)",
             [meeting, reply],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
@@ -231,7 +232,7 @@ fn reschedule(
     let planned: bool = db
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM planned_day WHERE occurrence_id=?1 AND day=?3)
-         FROM occurrence WHERE id=?1 AND task_id=?2 AND task_id IN (SELECT id FROM task WHERE deleted=0)",
+         FROM occurrence WHERE id=?1 AND NOT EXISTS(SELECT 1 FROM occurrence_skip WHERE occurrence_id=?1) AND task_id=?2 AND task_id IN (SELECT id FROM task WHERE deleted=0)",
             [occurrence, task, from],
             |row| row.get(0),
         )
@@ -256,6 +257,7 @@ fn reschedule(
 /// Return the affected record for activity, or no record for an unchanged move or title.
 pub(super) fn apply(db: &Transaction<'_>, operation: &Operation<'_>) -> Result<Option<String>> {
     match operation {
+        Operation::Workflow { feature, edit } => super::workflow::apply(db, feature, edit),
         Operation::ManageTopic { edit } => super::topics::apply(db, edit),
         Operation::Agenda { edit } => super::agenda::apply(db, edit),
         Operation::Week { edit } => super::week::apply(db, edit),

@@ -232,6 +232,11 @@ export function meeting(editor: Editor): string {
   element("meeting-name").textContent = current.title;
   element("meeting-name").dataset.id = current.id;
   stamp(current.day);
+  if (data.workflows) {
+    const commands = document.createElement("div");
+    commands.id = "meeting-commands";
+    element("meeting-stamp").parentElement!.after(commands);
+  }
   const topic = data.topics.find((row) => row.id === current.topicId)!;
   element("meeting-topic").textContent = topic.title;
   element("meeting-topic").style.setProperty("--topic", topic.color ?? "var(--blue)");

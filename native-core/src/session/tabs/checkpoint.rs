@@ -100,7 +100,16 @@ pub(super) fn validate(folder: &Path, view: &Value) -> Result<PathBuf> {
     let state: View = serde_json::from_value(view.clone()).map_err(|_| "invalid_request")?;
     if !matches!(
         state.view.as_str(),
-        "meeting" | "action" | "new-meeting" | "new-task" | "week"
+        "meeting"
+            | "action"
+            | "new-meeting"
+            | "new-task"
+            | "week"
+            | "board"
+            | "today"
+            | "month"
+            | "goals"
+            | "review"
     ) || [&state.topic, &state.reply, &state.selected]
         .iter()
         .any(|id| id.len() > 128)

@@ -2,6 +2,15 @@ name: Native quality
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Standard runners to check
+        type: choice
+        default: both
+        options:
+          - both
+          - windows
+          - macos
 
 permissions:
   contents: read
@@ -18,13 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            toolchain: 1.100.1-x86_64-pc-windows-gnu
-          - os: macos-latest
-            toolchain: "1.100.1"
+        os: ${{ fromJSON(inputs.platform == 'windows' && '["windows-latest"]' || inputs.platform == 'macos' && '["macos-latest"]' || '["windows-latest","macos-latest"]') }}
     env:
-      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+      RUSTUP_TOOLCHAIN: ${{ matrix.os == 'windows-latest' && '1.100.1-x86_64-pc-windows-msvc' || '1.100.1' }}
     defaults:
       run:
         shell: bash
@@ -38,7 +43,8 @@ jobs:
       - name: Install compiler components and locked build tools
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy,llvm-tools-preview
-          if [[ "$RUNNER_OS" == Windows ]]; then gcc --version && g++ --version && windres --version; fi
+          # Coverage needs the profiler runtime shipped in the Windows MSVC toolchain.
+          rustc -Vv
           npm ci --ignore-scripts
           npm run build -- --fixtures
       - name: Check boundaries, documentation, readability, tests and coverage

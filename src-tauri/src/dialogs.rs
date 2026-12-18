@@ -5,6 +5,7 @@ use std::path::PathBuf;
 /// Ask the user to confirm changes that affect the current repository.
 pub(super) fn confirm(kind: &str) -> bool {
     let description = match kind {
+        "openBookmark" => include_str!("../locales/en/bookmark.txt"),
         "replace" => include_str!("../locales/en/restore.txt"),
         "upgrade" => include_str!("../locales/en/upgrade.txt"),
         "interrupted" => include_str!("../locales/en/interrupted.txt"),
@@ -24,6 +25,7 @@ pub(super) fn confirm(kind: &str) -> bool {
 pub(super) fn selection(kind: &str) -> Option<PathBuf> {
     let dialog = rfd::FileDialog::new().set_title("Daymark");
     match kind {
+        "saveResource" => dialog.set_file_name("Daymark attachment").save_file(),
         "addDestination" => dialog.pick_folder(),
         "preview" => dialog
             .add_filter("Daymark", &["daymark-backup", "daymark"])
@@ -59,4 +61,27 @@ pub(super) fn backup_failure(path: &std::path::Path) {
         ))
         .set_level(rfd::MessageLevel::Error)
         .show();
+}
+
+/// Only the validated stored URL crosses the platform boundary. Never run a shell.
+pub(super) fn open_link(url: &str) -> daymark_core::Result<()> {
+    #[cfg(target_os = "macos")]
+    let command = (std::path::PathBuf::from("/usr/bin/open"), "--");
+    #[cfg(windows)]
+    let command = (
+        std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("host_unavailable")?)
+            .join("System32/rundll32.exe"),
+        "url.dll,FileProtocolHandler",
+    );
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let command = (std::path::PathBuf::from("/usr/bin/xdg-open"), "");
+    let mut launch = std::process::Command::new(command.0);
+    if !command.1.is_empty() {
+        launch.arg(command.1);
+    }
+    if launch.arg(url).status().is_ok_and(|s| s.success()) {
+        Ok(())
+    } else {
+        Err("host_unavailable")
+    }
 }

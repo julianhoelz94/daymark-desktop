@@ -4,6 +4,8 @@ Use this contract to test a client or storage adapter against one set of rules. 
 
 The [TypeScript types](../../src/entities/commands.ts) define the JSON messages. The [reference handler](../../src/controllers/commands.ts) runs against an [in-memory repository](../../src/prototype/command-repository.ts). The [browser preview](architecture.md) still uses its original SQLite experiment. [Issue #11](https://github.com/julianhoelz94/daymark-desktop/issues/11) covers the command boundary. Native windows, durable storage and recovery across a restart still need separate tests.
 
+Desktop schema 4 extends this envelope with [workflow edits and scoped history reads](workflow-parity.md). The portable browser demonstration covers the original subset.
+
 ## Start with the bound repository
 
 The host calls `bindCommands(repository)` for the calling window. The returned function accepts one JSON request. Two windows on the same repository share the same revision and saved mutation results. Windows on different repositories have separate state.

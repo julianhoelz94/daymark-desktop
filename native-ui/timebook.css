@@ -1,0 +1,38 @@
+#sidebar #daily-hours.running {
+  background: #32786f;
+  color: white;
+}
+.hours .hours-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+}
+.hours .hours-row output {
+  margin-left: auto;
+  color: var(--blue);
+  font-size: 0.875rem;
+}
+.hours #hours-total {
+  flex: 1;
+  min-width: 6rem;
+  width: 8rem;
+  font-variant-numeric: tabular-nums;
+}
+.hours .hours-row:has(#hours-total) button {
+  background: var(--blue);
+  color: white;
+}
+.hours p {
+  color: var(--muted);
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+.hours #hours-mode {
+  margin: 0.3rem 0;
+}
+.hours-focus {
+  color: var(--blue);
+}

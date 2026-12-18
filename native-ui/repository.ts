@@ -107,6 +107,29 @@ export function openRepository(data: Workspace, home: () => void): void {
 
 const tableNames: Record<string, Label> = {
   topic: "topicTable",
+  agenda_template: "table_agenda_template",
+  point_template: "table_point_template",
+  point_origin: "table_point_origin",
+  meeting_series: "table_meeting_series",
+  task_edge: "table_task_edge",
+  task_series: "table_task_series",
+  occurrence_skip: "table_occurrence_skip",
+  timeline_event: "table_timeline_event",
+  timeline_delta: "table_timeline_delta",
+  meeting_done: "table_meeting_done",
+  recycle: "table_recycle",
+  recycle_policy: "table_recycle_policy",
+  resource_format: "table_resource_format",
+  meeting_resource: "table_meeting_resource",
+  note_resource: "table_note_resource",
+  goal: "table_goal",
+  goal_task: "table_goal_task",
+  task_estimate: "table_task_estimate",
+  daily_hours: "table_daily_hours",
+  hours_reminder: "table_hours_reminder",
+  focus_session: "table_focus_session",
+  hours_notice: "table_hours_notice",
+
   trial_batch: "trialBatch",
   meeting: "meetings",
   point: "pointTable",
@@ -136,6 +159,7 @@ function report(review: Preview, current?: Editor): void {
   element("created").textContent = dateTime(review.time);
   element("draft-warning").hidden = !(current && hasDrafts(current));
   element("records").textContent = Object.entries(review.counts)
+    .filter(([, value]) => value > 0)
     .map(([key, value]) => text(tableNames[key] ?? "records") + " " + value)
     .join(" · ");
   const { differences, targetRevision } = review;

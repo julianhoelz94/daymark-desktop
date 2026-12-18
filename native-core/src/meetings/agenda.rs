@@ -14,7 +14,7 @@ const INVALID: &str = "invalid_request";
 const SCOPE: &str = "out_of_scope";
 
 /// Check an exact set of allowed field names before applying each edit.
-fn only(value: &Value, fields: &[&str]) -> Result<()> {
+pub(super) fn only(value: &Value, fields: &[&str]) -> Result<()> {
     let mut keys = value.as_object().ok_or(INVALID)?.keys();
     if keys.any(|key| !fields.contains(&key.as_str())) {
         return Err(INVALID);
@@ -30,7 +30,7 @@ fn content(value: &Value) -> Result<&str> {
 
 /// Create a meeting without looking up any suggested content. The date supplies a
 /// display title for quick keyboard capture when the caller supplied no title.
-fn create(db: &Transaction<'_>, edit: &Value) -> Result<String> {
+pub(super) fn create(db: &Transaction<'_>, edit: &Value) -> Result<String> {
     only(edit, &["kind", "topicId", "title", "day", "point"])?;
     let topic = id(&edit["topicId"])?;
     let date = day(&edit["day"])?;
@@ -86,7 +86,12 @@ fn writing(db: &Transaction<'_>, edit: &Value, decision: bool) -> Result<Option<
 }
 
 /// Append in visible order and optionally reference existing work from any topic.
-fn append(db: &Transaction<'_>, meeting: &str, body: &str, target: Option<&str>) -> Result<String> {
+pub(super) fn append(
+    db: &Transaction<'_>,
+    meeting: &str,
+    body: &str,
+    target: Option<&str>,
+) -> Result<String> {
     let point = new_id();
     let inserted = db
         .execute(
@@ -204,7 +209,8 @@ fn reply(db: &Transaction<'_>, edit: &Value) -> Result<Option<String>> {
     let answer = id(value)?;
     let current: String = db
         .query_row(
-            "SELECT text FROM reply WHERE id=? AND point_id=?",
+            "SELECT text FROM reply WHERE id=? AND point_id=?
+             AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.kind='reply' AND r.id=reply.id)",
             [answer, point],
             |row| row.get(0),
         )
@@ -230,7 +236,8 @@ fn remove_reply(db: &Transaction<'_>, edit: &Value) -> Result<String> {
     let linked: bool = db
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM meeting_task WHERE reply_id=reply.id)
-         FROM reply WHERE point_id=? AND id=?",
+         FROM reply WHERE point_id=? AND id=?
+         AND NOT EXISTS(SELECT 1 FROM recycle r WHERE r.kind='reply' AND r.id=reply.id)",
             [point, answer],
             |row| row.get(0),
         )
@@ -240,7 +247,13 @@ fn remove_reply(db: &Transaction<'_>, edit: &Value) -> Result<String> {
     if linked {
         return Err("reply_linked");
     }
-    db.execute("DELETE FROM reply WHERE id=?", [answer]).db()?;
+    // Retain only the slot during recovery. Undo updates it in place, preserving order.
+    // Always change the value so the journal records even a literal “Removed” answer.
+    db.execute(
+        "UPDATE reply SET text=CASE text WHEN 'Removed' THEN '[Removed]' ELSE 'Removed' END WHERE id=?",
+        [answer],
+    )
+    .db()?;
     Ok(answer.to_owned())
 }
 

@@ -20,4 +20,7 @@ export const operations = [
   "trialConfirm",
   "trialCancel",
   "trialReturn",
+  "resource",
+  "saveResource",
+  "openBookmark",
 ] as const;

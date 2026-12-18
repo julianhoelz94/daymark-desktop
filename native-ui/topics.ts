@@ -171,7 +171,11 @@ function list(editor: Editor, view: "action" | "meeting"): void {
   const data = editor.drafts.data;
   const area = element(view === "action" ? "actions" : "meetings");
   const owners = new Map(data.topics.map((t) => [t.id, t]));
-  const rows = (view === "action" ? data.tasks : data.meetings).filter((row) =>
+  const rows = (
+    view === "action"
+      ? data.tasks.filter((t) => !data.workflows || !["completed", "not_relevant"].includes(t.status))
+      : data.meetings
+  ).filter((row) =>
     editor.topic === "*" ? !owners.get(row.topicId)?.archived : row.topicId === editor.topic,
   );
   if (view === "action") element("task-count").textContent = String(rows.length);

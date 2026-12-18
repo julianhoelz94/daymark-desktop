@@ -1,6 +1,6 @@
 //! Apply one field at a time. Never infer a deadline from a plan or rewrite another occurrence.
 
-use super::{records, request};
+use super::{records, request, taskflow};
 use crate::{DbResult, Result};
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde_json::Value;
@@ -31,7 +31,10 @@ pub(super) fn receipt(edit: &Value) -> Result<Value> {
 fn attach(db: &Transaction<'_>, task: &str, topic: &str, value: &Value) -> Result<usize> {
     let exists: bool = db
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM task_resource WHERE task_id=?)",
+            "SELECT EXISTS(SELECT 1 FROM task_resource tr JOIN resource r ON r.id=tr.resource_id
+             LEFT JOIN resource_format f ON f.resource_id=r.id JOIN resource_blob b ON b.hash=r.hash
+             WHERE task_id=? AND (f.mime='image/png' OR f.resource_id IS NULL)
+             AND substr(b.bytes,1,8)=X'89504E470D0A1A0A')",
             [task],
             |row| row.get(0),
         )
@@ -48,8 +51,11 @@ fn detach(db: &Transaction<'_>, task: &str, value: &Value) -> Result<usize> {
     let hash = value.as_str().ok_or(INVALID)?;
     let changed = db
         .execute(
-            "DELETE FROM task_resource WHERE task_id=? AND resource_id IN
-         (SELECT id FROM resource WHERE hash=?)",
+            "DELETE FROM task_resource WHERE rowid=(
+             SELECT tr.rowid FROM task_resource tr JOIN resource r ON r.id=tr.resource_id
+             LEFT JOIN resource_format f ON f.resource_id=r.id JOIN resource_blob b ON b.hash=r.hash
+             WHERE tr.task_id=? AND r.hash=? AND (f.mime='image/png' OR f.resource_id IS NULL)
+             AND substr(b.bytes,1,8)=X'89504E470D0A1A0A' ORDER BY tr.rowid LIMIT 1)",
             [task, hash],
         )
         .db()?;
@@ -108,7 +114,7 @@ pub(super) fn apply(db: &Transaction<'_>, edit: &Value) -> Result<Option<String>
     let topic: String = db
         .query_row(
             "SELECT t.topic_id FROM task t JOIN occurrence o ON o.task_id=t.id
-         WHERE t.id=? AND o.id=? AND t.deleted=0",
+         WHERE t.id=? AND o.id=? AND t.deleted=0 AND o.id NOT IN (SELECT occurrence_id FROM occurrence_skip)",
             [task, occurrence],
             |row| row.get(0),
         )
@@ -116,7 +122,13 @@ pub(super) fn apply(db: &Transaction<'_>, edit: &Value) -> Result<Option<String>
         .db()?
         .ok_or(SCOPE)?;
     let value = &edit["value"];
-    let rows = match edit["field"].as_str().ok_or(INVALID)? {
+    let field = edit["field"].as_str().ok_or(INVALID)?;
+    if field == "delete"
+        || (field == "status" && matches!(value.as_str(), Some("completed" | "not_relevant")))
+    {
+        taskflow::guard(db, task, field == "delete")?;
+    }
+    let rows = match field {
         "focus" => db
             .execute(
                 "UPDATE task SET focus=?1 WHERE id=?2 AND focus<>?1",

@@ -26,6 +26,32 @@ const TABLES: &[(&str, usize)] = &[
     ("mutation_receipt", 1),
 ];
 
+/// Tables introduced with the workflow migration.
+const WORKFLOW: &[(&str, usize)] = &[
+    ("agenda_template", 1),
+    ("point_template", 1),
+    ("point_origin", 1),
+    ("meeting_series", 1),
+    ("task_edge", 1),
+    ("task_series", 1),
+    ("occurrence_skip", 1),
+    ("timeline_event", 1),
+    ("timeline_delta", 2),
+    ("meeting_done", 1),
+    ("recycle", 2),
+    ("recycle_policy", 1),
+    ("resource_format", 1),
+    ("meeting_resource", 2),
+    ("note_resource", 2),
+    ("goal", 1),
+    ("goal_task", 2),
+    ("task_estimate", 1),
+    ("daily_hours", 1),
+    ("hours_reminder", 1),
+    ("focus_session", 1),
+    ("hours_notice", 2),
+];
+
 /// SHA-256, with no user text crossing the comparison boundary.
 type Hash = [u8; 32];
 
@@ -113,6 +139,16 @@ impl Inventory {
             )
             .db()?;
         let mut rows = BTreeMap::new();
+        for &(name, keys) in WORKFLOW {
+            rows.insert(
+                name,
+                if version < 4 {
+                    Records::new()
+                } else {
+                    records(db, name, keys, version)?
+                },
+            );
+        }
         for &(name, keys) in TABLES {
             rows.insert(name, records(db, name, keys, version)?);
         }
