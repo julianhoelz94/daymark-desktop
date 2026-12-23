@@ -29,6 +29,7 @@ export interface CalendarState {
 
 const weekdays = ["weekMon", "weekTue", "weekWed", "weekThu", "weekFri", "weekSat", "weekSun"] as const;
 const calendar = "M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2";
+const flag = "M5 21V4m0 1q4-3 8 0t7 0v9q-3 2-7 0t-8 0";
 
 /**
  * Open the exact occurrence without inferring identity from title, topic or day.
@@ -70,24 +71,25 @@ function tile(editor: Editor, card: Card): HTMLElement {
   if (card.planned) roles.append(node("span", text("planned"), card.due ? "week-plan" : "sr-only"));
   if (card.due) {
     const due = node("span", text("weekDue"), "week-due");
-    due.prepend(glyph("M5 21V4m0 1q4-3 8 0t7 0v9q-3 2-7 0t-8 0"));
+    due.prepend(glyph(flag));
     due.title = text("weekDueDate", { day: calendarDay(card.day) });
     roles.append(due);
   }
   const meta = node("div", "", "week-meta");
   meta.append(owner, roles);
   item.append(title, meta);
-  appendDates(item, card);
+  appendDates(meta, card, editor.drafts.data.writable);
   appendStatus(item, card);
-  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, item, card.day);
+  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, meta, card.day);
   return item;
 }
 
 /** Keep plans distinct from deadlines when an occurrence appears on multiple days.
- * @param item - Week event carrying the secondary date.
+ * @param item - Metadata row carrying the secondary date.
  * @param card - Projected occurrence and its visible day.
+ * @param compact - Full plan dates are also available through the card menu.
  */
-function appendDates(item: HTMLElement, card: Card): void {
+function appendDates(item: HTMLElement, card: Card, compact: boolean): void {
   const { occurrence } = card;
   if (card.due) {
     const days = occurrence.planned;
@@ -95,17 +97,38 @@ function appendDates(item: HTMLElement, card: Card): void {
     const plans = node(
       "small",
       plan ? text("weekAlso", { days: plan }) : text("unscheduled"),
-      "week-plans",
+      compact ? "week-plans sr-only" : "week-plans",
     );
     plans.title = days.map(calendarDay).join(", ");
     item.append(plans);
   } else if (occurrence.due) {
     const date = shortDate(occurrence.due, card.day);
-    const deadline = node("time", text("weekDueDate", { day: date }), "week-deadline");
+    const deadline = node("time", date, "week-deadline");
+    deadline.prepend(glyph(flag));
+    deadline.setAttribute("aria-label", text("weekDueDate", { day: calendarDay(occurrence.due) }));
     deadline.dateTime = occurrence.due;
     deadline.title = text("weekKeepsDeadline", { day: calendarDay(occurrence.due) });
     item.append(deadline);
   }
+}
+
+/**
+ * Show complete dates and meeting information for the exact instance behind a compact card.
+ * @param editor - Current workspace.
+ * @param card - Task on the chosen date.
+ * @param panel - Context panel shared by right click, keyboard and the ellipsis.
+ */
+function information(editor: Editor, card: Card, panel: HTMLDialogElement): void {
+  const { occurrence, topic } = card;
+  const info = node("div", "", "week-info");
+  tint(info, topic);
+  info.append(node("strong", topic.title));
+  const days = occurrence.planned.map(calendarDay).join(", ");
+  info.append(node("span", days ? text("weekAlso", { days }) : text("unscheduled")));
+  if (occurrence.due)
+    info.append(node("span", text("weekDueDate", { day: calendarDay(occurrence.due) })));
+  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, info, card.day);
+  panel.append(info);
 }
 
 /**
@@ -189,7 +212,7 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
     details.append(option);
   }
   bar.append(details);
-  bindTaskMenu(editor, item, card.occurrence);
+  bindTaskMenu(editor, item, card.occurrence, (panel) => information(editor, card, panel));
 }
 
 /**
@@ -351,7 +374,9 @@ export function week(editor: Editor): string {
   grid.tabIndex = 0;
   grid.setAttribute("role", "region");
   grid.setAttribute("aria-labelledby", "week-heading");
-  tools.insertBefore(summary, tools.children[1]);
+  tools.querySelector(".week-filter-panel")!.append(summary);
+  if (board.hidden)
+    tools.prepend(node("span", text("weekHidden", { count: board.hidden }), "week-hidden"));
   host.append(panel, grid);
   const controls = drag(editor);
   const next = offset(first, 7);

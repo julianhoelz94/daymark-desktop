@@ -92,7 +92,10 @@ beforeEach(() => {
   invoke.mockResolvedValue({ ...structuredClone(original), revision: 9 });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it("selects overlaps in either direction, extends the rectangle, ignores inline controls and cancels", () => {
   const grid = element("week-grid");
@@ -119,6 +122,7 @@ it("selects overlaps in either direction, extends the rectangle, ignores inline 
 });
 
 it("keeps all plans during repeated hover, previews visible workdays only and cancels on Escape", () => {
+  vi.useFakeTimers();
   element("week-workdays").click();
   const arrow = element("week-next");
   fire(arrow, "dragover");
@@ -131,10 +135,19 @@ it("keeps all plans during repeated hover, previews visible workdays only and ca
   fire(on(first, ".week-card"), "dragstart");
   fire(arrow, "dragover");
   fire(arrow, "dragover");
+  expect(document.querySelector(".planner-target")).toBeNull();
+  vi.advanceTimersByTime(250);
   expect(document.querySelectorAll(".planner-target")).toHaveLength(5);
   expect(document.querySelector(".planner-target")!.textContent).toBe("04.01.2027");
   fire(arrow, "dragleave");
-  fire(element("week-previous"), "dragover");
+  const previous = element("week-previous");
+  fire(previous, "dragover");
+  vi.advanceTimersByTime(60);
+  fire(previous, "dragleave");
+  vi.advanceTimersByTime(250);
+  expect(document.querySelector(".planner-target")!.textContent).toBe("04.01.2027");
+  fire(previous, "dragover");
+  vi.advanceTimersByTime(250);
   expect(document.querySelector(".planner-target")!.textContent).toBe("28.12.2026");
   expect(document.querySelectorAll(".planner-selected")).toHaveLength(2);
   on(first).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -144,9 +157,12 @@ it("keeps all plans during repeated hover, previews visible workdays only and ca
 });
 
 it("drops three plans across the year in one request, collapsing only the repeated occurrence", async () => {
+  vi.useFakeTimers();
   for (const day of [first, second, friday]) on(day).click();
   fire(on(first, ".week-card"), "dragstart");
   fire(element("week-next"), "dragover");
+  vi.advanceTimersByTime(250);
+  vi.useRealTimers();
   const target = on(first, ".planner-target");
   fire(target, "dragover");
   expect(element("status").textContent).toContain("04.01.2027");
@@ -256,6 +272,7 @@ it("routes a local undo to its own revision even if another window moved a later
 });
 
 it("prevents a native ancestor drag from an inline button and cancels previews outside the valid year", () => {
+  vi.useFakeTimers();
   const end = "9999-12-24";
   editor.calendar.anchor = end;
   editor.drafts.data.occurrences[0].planned = [end];
@@ -270,9 +287,11 @@ it("prevents a native ancestor drag from an inline button and cancels previews o
   expect(setData).toHaveBeenCalledWith("text/plain", "daymark-plan");
   const arrow = element("week-next");
   fire(arrow, "dragover");
+  vi.advanceTimersByTime(250);
   expect(document.querySelectorAll(".planner-target[data-day]")).toHaveLength(5);
   fire(arrow, "dragleave");
   fire(arrow, "dragover");
+  vi.advanceTimersByTime(250);
   fire(card, "dragend");
   expect(document.querySelector(".planner-selected,.planner-target")).toBeNull();
   expect(invoke).not.toHaveBeenCalled();

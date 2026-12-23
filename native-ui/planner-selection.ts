@@ -165,7 +165,7 @@ export function selection(editor: Editor, cancel: () => void) {
     select.className = "planner-select";
     select.setAttribute("aria-pressed", "false");
     icon(select, "M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 12l3 3 5-6");
-    item.querySelector(".week-meta")!.append(select);
+    item.querySelector(".week-card-controls")!.prepend(select);
   }
   /**
    * Drag the whole selection only when the gesture started on a highlighted plan.

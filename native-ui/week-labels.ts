@@ -27,6 +27,7 @@ export const weekLabels = {
   weekCounts: "This week · {cards} total · {planned} planned · {deadlines} due",
   weekHidden: "Hidden on weekends · {count}",
   weekAll: "All topics",
+  weekFilters: "Filters",
   weekDue: "Due",
   weekDueDate: "Due {day}",
   weekKeepsDeadline: "Deadline stays {day}",
@@ -40,6 +41,7 @@ export const weekLabels = {
   weekPick: "{action} · {title} · {day}",
   weekEdit: "Open task · {title}",
   weekOpenActions: "Details & actions",
+  weekInfo: "Task info",
   weekDeadline: "Save deadline",
   weekClear: "Clear deadline",
   weekPriority: "Priority",
@@ -58,7 +60,6 @@ export const weekLabels = {
   weekHigh: "High",
   weekAgenda: "Agenda",
   weekAction: "Action item",
-  weekActionShort: "Meeting",
   weekDelete: "Delete task",
   weekDeleteWarning:
     "Delete this task and all its planned days? It will disappear from meetings and Week.",

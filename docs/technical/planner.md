@@ -18,6 +18,8 @@ The versioned workflow request names feature `planner` and edit `move`. Each des
 
 The timeline stores the actual deltas under one revision. The week shortcut prefers this editor's move, then a recent move from this device. A conflicting later occurrence edit leaves all rows intact and offers history review. Text fields keep native undo.
 
+During a drag, holding a week arrow for 200 ms previews a new destination. Leaving the arrow or ending the drag cancels a pending preview. This lets users cross the other arrow on the way to a day.
+
 ## Explicit relationships
 
 The projection exposes `meeting_task` through the tuple `(kind, taskId, meetingId, pointId, replyId)`. Submitted `unlink` edits call the role `relation` to distinguish it from the operation name. Both nullable components must be present. SQL compares each with `IS` and the transaction requires exactly one match. It leaves tasks, points, answers and plans intact. Removed meetings are excluded from live references until restored.
@@ -25,10 +27,10 @@ The projection exposes `meeting_task` through the tuple `(kind, taskId, meetingI
 | Active roles | Weekly card |
 | --- | --- |
 | None | No link row |
-| Agenda | Dated reference to the selected question |
-| Action | Dated reference to the originating reply or meeting action |
-| Both | Distinct dated links for each relationship |
+| Agenda | Page icon for the selected question |
+| Action | People icon for the originating reply or meeting action |
+| Both | Separate icons with full accessible names |
 
-The first two links are ordered by absolute distance from the card day. An expandable list holds the rest. Display names and dates come from current records. Navigation verifies the meeting, point and reply chain. A missing target gives a recoverable message without trying another title.
+The first two links are ordered by absolute distance from the card day. An expandable list holds the rest. The tooltip and accessible name identify the role, date and title. The contextual panel lists all references with their full captions and individual unlink commands. Display names and dates come from current records. Navigation verifies the meeting, point and reply chain. A missing target gives a recoverable message without trying another title.
 
 Rust regression tests cover set equality, atomic failure, replay, conflicts, trash and restore. The offline workflow suite uses a disposable command host and two browser windows.

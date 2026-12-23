@@ -117,9 +117,12 @@ async function checkSidebar(page: Page, width: number) {
     const column = page.locator(".week-column").first();
     await expect(column).toHaveCSS("border-left-width", "0px");
     const adjacent = page.locator(".week-column").nth(1);
-    expect(
-      await adjacent.evaluate((day) => getComputedStyle(day, "::before").borderInlineStartWidth),
-    ).toBe("1px");
+    const divider = await adjacent.evaluate((day) => {
+      const style = getComputedStyle(day, "::before");
+      const left = day.getBoundingClientRect().left + parseFloat(style.insetInlineStart);
+      return { left, width: parseFloat(style.borderInlineStartWidth) };
+    });
+    expect(divider.width).toBe(1);
     await expect(adjacent.locator(".week-dayhead")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     const day = (await column.locator(".week-dayname").boundingBox())!;
     expect(day.x - grid.x).toBeLessThan(12);
@@ -132,26 +135,39 @@ async function checkSidebar(page: Page, width: number) {
     const card = page.locator(".week-card").first();
     await expect(page.locator("#sidebar")).toHaveCSS("background-color", "rgb(243, 244, 246)");
     for (const event of [card, page.locator(".week-stack button").first()]) {
-      await expect(event).toHaveCSS("border-radius", "7px");
+      await expect(event).toHaveCSS("border-radius", "5px");
       await expect(event).toHaveCSS("background-image", "none");
-      await expect(event).toHaveCSS("border-inline-start", "3px solid rgb(0, 122, 255)");
+      const accent = await event.evaluate((node) => {
+        const style = getComputedStyle(node, "::before");
+        return [
+          style.borderInlineStart,
+          style.borderRadius,
+          style.insetInlineStart,
+          style.top,
+          style.bottom,
+        ];
+      });
+      expect(accent).toEqual(["2px solid rgb(0, 122, 255)", "5px", "0px", "0px", "0px"]);
       await expect(event).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     }
-    const link = card.locator(".planner-link").first();
-    const lines = await link.evaluate((button) => {
-      const range = document.createRange();
-      range.selectNodeContents(button);
-      return range.getClientRects().length;
-    });
-    expect(lines).toBe(1);
+    const columns = page.locator(".week-column");
+    await expect(columns.nth(4)).not.toHaveCSS("background-color", "rgb(248, 249, 251)");
+    for (const weekend of [columns.nth(5), columns.nth(6)]) {
+      await expect(weekend).toHaveCSS("background-color", "rgb(248, 249, 251)");
+      await expect(weekend.locator(".week-dayhead")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    }
+    const icons = page.locator(".week-card .planner-link");
+    await expect(icons).toHaveCount(2);
+    for (const control of [card.locator(".week-complete"), ...(await icons.all())]) {
+      await expect(control.locator("svg")).toBeVisible();
+      await expect(control).toHaveCSS("width", "24px");
+      await expect(control).toHaveCSS("height", "24px");
+    }
+    await expect(card.locator(".week-complete svg")).toHaveCSS("width", "13px");
     const first = (await card.boundingBox())!;
-    const second = (await page
-      .locator(".week-column")
-      .nth(1)
-      .locator(".week-card")
-      .first()
-      .boundingBox())!;
-    expect(second.x - first.x - first.width).toBeCloseTo(4, 1);
+    const second = (await adjacent.locator(".week-card").first().boundingBox())!;
+    expect(divider.left - first.x - first.width).toBeCloseTo(4, 1);
+    expect(second.x - divider.left - divider.width).toBeCloseTo(4, 1);
     const following = page.locator(".week-card + .week-card").first();
     const gap = await following.evaluate(
       (row) =>
@@ -166,10 +182,15 @@ async function checkSidebar(page: Page, width: number) {
     expect(section.y).toBeGreaterThan(last);
     await expect(page.locator("#week-heading")).toHaveCSS("font-size", "20px");
     const title = (await card.locator(".week-title").boundingBox())!;
-    expect(title.width).toBeGreaterThan(width === 900 ? 127 : 115);
+    expect(title.x - first.x).toBe(24);
+    expect(title.width).toBeGreaterThan(width === 900 ? 135 : 120);
+    expect(first.height).toBeLessThan(72);
     const heading = (await page.locator("#week-heading").boundingBox())!;
     const label = (await page.locator(".week-number").boundingBox())!;
     expect(label.y).toBeLessThan(heading.y + heading.height);
+    const navigation = (await page.locator("#week-today").boundingBox())!;
+    expect(navigation.y).toBeLessThan(heading.y + heading.height);
+    expect(grid.y - week.y).toBeLessThan(50);
   }
   expect((await page.locator("#tabs").boundingBox())!.height).toBe(strip.height);
   const month = (await page.locator("#month").boundingBox())!;
@@ -205,6 +226,56 @@ async function checkLayout(page: Page, info: TestInfo, name: string, width: numb
     }
   }
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+}
+
+/**
+ * Check visibility and keyboard return after the board is rebuilt under a filter.
+ * @param page - Combined Week with the original synthetic records.
+ * @param info - Private local output directory for opt-in captures.
+ */
+async function checkWeekControls(page: Page, info: TestInfo) {
+  const filters = page.locator("#week-filters");
+  const panel = page.locator(".week-filter-panel");
+  await expect(panel).toBeHidden();
+  await filters.press("Enter");
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  if (process.env.DAYMARK_CAPTURE_PILOT === "1")
+    await page.screenshot({ path: info.outputPath("studio-filters.png") });
+  await page.locator("#week-workdays").check();
+  await expect(filters).toBeFocused();
+  await expect(page.locator(".week-column")).toHaveCount(5);
+  await expect(page.locator(".week-hidden")).toContainText("Hidden on weekends · 2");
+  await filters.click();
+  await page.locator("#week-workdays").uncheck();
+  await expect(page.locator(".week-column")).toHaveCount(7);
+  await filters.click();
+  await page.locator("#flow-show-closed").uncheck();
+  await expect(filters).toBeFocused();
+  await filters.click();
+  await page.locator("#flow-show-closed").check();
+  const task = page.locator(".week-title").first();
+  await task.click({ button: "right" });
+  const context = page.locator(".week-context");
+  await expect(context).toBeInViewport({ ratio: 1 });
+  await expect(context).toContainText("Planned for 14.12.2026");
+  await expect(context).toContainText("Due 16.12.2026");
+  if (process.env.DAYMARK_CAPTURE_PILOT === "1")
+    await page.screenshot({ path: info.outputPath("studio-context.png") });
+  await page.keyboard.press("Escape");
+  await expect(context).toHaveCount(0);
+  await page.locator(".week-title").last().press("Shift+F10");
+  await expect(context).toBeInViewport({ ratio: 1 });
+  await page.mouse.click(10, 10);
+  await expect(context).toHaveCount(0);
+  await page.locator("#week-next").click();
+  await expect(page.locator(".week-card")).toHaveCount(0);
+  await filters.click();
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await filters.press("Escape");
+  await expect(filters).toBeFocused();
+  await page.locator("#week-today").click();
+  await expect(page.locator(".week-title")).toHaveCount(9);
+  await page.locator("#week-heading").focus();
 }
 
 /** Recolor a topic in the combined week while preserving task identity and dates.
@@ -276,6 +347,7 @@ test("studio meetings and combined week fit at desktop widths and double text si
     await expect(page.locator(".week-scroll")).toBeHidden();
     await checkLayout(page, info, "studio-week.png", 1366, 850);
     await expect(page.locator(".week-column").last()).toBeInViewport({ ratio: 0.99 });
+    await checkWeekControls(page, info);
     await checkLayout(page, info, "studio-narrow.png", 900, 700);
     await expect(page.locator(".week-column").nth(3)).toBeInViewport({ ratio: 0.99 });
     await expect(page.locator(".week-selected")).toBeInViewport({ ratio: 0.99 });

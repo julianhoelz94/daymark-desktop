@@ -6,8 +6,9 @@ import type { Editor } from "./editor";
 import { status } from "./elements";
 import { command, dialog, save } from "./features";
 import { calendarDay, text } from "./labels";
-import { icon } from "./symbol";
-import { button, node, shortDate } from "./week-controls";
+import { mentionText } from "./mention-data";
+import { glyph, icon } from "./symbol";
+import { button, node } from "./week-controls";
 import type { WeekItem } from "./week-days";
 
 /** One relation with a possibly unavailable target. */
@@ -60,18 +61,22 @@ function review(editor: Editor, link: MeetingLink, caption: string, title: strin
  * @param editor - Current workspace.
  * @param item - The card's exact occurrence.
  * @param ref - Typed relationship and resolved meeting.
- * @param day - Optional anchor for compact Week links.
- * @returns Visible link with an independent remove command for writers.
+ * @param display - Week icons, contextual information or standard dated references.
+ * @returns Named link with a separate remove command in the expanded views.
  */
-function reference(editor: Editor, item: WeekItem, ref: Reference, day?: string): HTMLElement {
+function reference(
+  editor: Editor,
+  item: WeekItem,
+  ref: Reference,
+  display: "icon" | "full" | "date",
+): HTMLElement {
   const { link, meeting } = ref;
   const row = node("div", "", "planner-reference");
   const kind = text(link.kind === "action" ? "weekAction" : "weekAgenda");
   const when = meeting?.day ? calendarDay(meeting.day) : text("plannerUndated");
-  const caption = [kind, when, meeting?.title ?? text("plannerMissing")].join(" · ");
-  const role = day && link.kind === "action" ? text("weekActionShort") : kind;
-  const date = day && meeting?.day ? shortDate(meeting.day, day) : when;
-  const jump = button(role + " · " + date, () => {
+  const name = meeting ? mentionText(editor.drafts.data, meeting.title) : text("plannerMissing");
+  const caption = [kind, when, name].join(" · ");
+  const jump = button(display === "full" ? caption : kind + " · " + when, () => {
     const focus = destination(editor.drafts.data, link);
     if (!focus) return status(text("plannerMissing"), true);
     editor.calendar.occurrence = item.occurrence.id;
@@ -82,8 +87,18 @@ function reference(editor: Editor, item: WeekItem, ref: Reference, day?: string)
   jump.title = caption;
   jump.setAttribute("aria-label", caption);
   row.append(jump);
+  if (display === "icon") {
+    const people =
+      "M15 20v-1a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v1M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M16 4.5a3.5 3.5 0 0 1 0 6.5m1 3a5 5 0 0 1 5 5v1";
+    const agenda =
+      "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 8h8m-8 4h8m-8 4h5";
+    jump.replaceChildren(glyph(link.kind === "action" ? people : agenda));
+    return row;
+  }
   if (editor.drafts.data.writable && meeting) {
-    const remove = button(text("plannerRemove"), () => review(editor, link, caption, item.task.title));
+    const remove = button(text("plannerRemove"), () =>
+      review(editor, link, caption, mentionText(editor.drafts.data, item.task.title)),
+    );
     icon(remove, "M6 6l12 12M6 18 18 6");
     remove.setAttribute("aria-label", text("plannerRemove") + " · " + caption);
     row.append(remove);
@@ -117,8 +132,12 @@ export function meetingLinks(
   const group = node("div", "", "planner-links");
   const list = node("details");
   list.append(node("summary", text("plannerMore", { count: refs.length - 2 })));
-  const anchor = host.classList.contains("week-card") ? day : undefined;
-  refs.forEach((ref, i) => (i < 2 ? group : list).append(reference(editor, item, ref, anchor)));
-  if (refs.length > 2) group.append(list);
+  const compact = host.classList.contains("week-meta");
+  const full = host.classList.contains("week-info");
+  refs.forEach((ref, i) => {
+    const target = full || i < 2 ? group : list;
+    target.append(reference(editor, item, ref, compact ? "icon" : full ? "full" : "date"));
+  });
+  if (!full && refs.length > 2) group.append(list);
   host.append(group);
 }

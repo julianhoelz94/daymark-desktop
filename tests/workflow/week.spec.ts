@@ -29,10 +29,8 @@ async function prepare(page: Page) {
   const card = page.locator(".week-card[data-day='2026-03-27']");
   await expect(card).toHaveAttribute("draggable", "true");
   await expect(card.locator(".week-title")).toHaveText(title);
-  // dragTo measures from the padding edge. Keep the grab eight pixels from the outer edge,
-  // like the multi-plan gesture, clear of the completion toggle.
-  const x = await card.evaluate((row) => 8 - row.clientLeft);
-  await card.dragTo(page.locator("#week-next-monday"), { sourcePosition: { x, y: 8 } });
+  // Grab near the left edge below the full-size completion target.
+  await card.dragTo(page.locator("#week-next-monday"), { sourcePosition: { x: 4, y: 30 } });
 }
 
 /**

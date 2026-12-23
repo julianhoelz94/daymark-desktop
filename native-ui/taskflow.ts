@@ -54,7 +54,7 @@ export function mount(editor: Editor): void {
     check.checked = editor.calendar.showClosed !== false;
     check.onchange = () => {
       editor.calendar.showClosed = check.checked;
-      editor.paint(check.id);
+      editor.paint("week-filters");
     };
     label.append(check, text("flowShowClosed"));
     counts.before(label);

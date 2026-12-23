@@ -55,14 +55,16 @@ test("a hidden child survives cancellation and promotion is reversible in one gr
     await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(parent).toHaveAttribute("data-status", "todo");
-    await parent.locator(".flow-command").click();
+    await parent.locator(".week-card-controls > details > summary").click();
+    await parent.getByRole("button", { name: "Task info" }).click();
+    await expect(page.locator(".week-info")).toContainText("Planned for 31.01.2028");
     await page.locator("#menu-flow-follow").click();
     await page.locator("#flow-title").fill("Send proof");
     await page.locator("#flow-plans").fill("02.02.2028");
     await page.locator("#flow-create").click();
     const follow = page.locator('.week-card[data-day="2028-02-02"]');
     await expect(follow).toContainText("Send proof");
-    await parent.locator(".flow-command").click();
+    await parent.locator(".week-title").press("Shift+F10");
     await page.locator("#flow-collapse").click();
     await child.locator(".week-title").click();
     await page.locator("#week-status").selectOption("not_relevant");
@@ -72,7 +74,7 @@ test("a hidden child survives cancellation and promotion is reversible in one gr
     await expect(parent).toHaveAttribute("data-status", "completed");
     await expect(child).toHaveAttribute("data-status", "not_relevant");
     await expect(follow).toHaveAttribute("data-status", "todo");
-    await parent.locator(".flow-command").click();
+    await parent.locator(".week-title").press("Shift+F10");
     await page.locator("#menu-flow-delete").click();
     await page.getByRole("button", { name: "Promote subtasks to independent tasks" }).click();
     await expect(parent).toHaveCount(0);
@@ -203,7 +205,7 @@ test("skipping a recurring parent keeps the linked child while ending it reviews
     const child = page.locator(".week-card").filter({ has: page.getByText("Proof", { exact: true }) });
     const original = await parent.getAttribute("data-occurrence");
     const kept = await child.getAttribute("data-occurrence");
-    await parent.locator(".flow-command").click();
+    await parent.locator(".week-title").press("Shift+F10");
     await page.locator("#menu-flow-delete").click();
     await page.getByRole("button", { name: "Only this occurrence" }).click();
     await expect(parent).toHaveAttribute("data-day", "2028-02-01");
@@ -212,7 +214,7 @@ test("skipping a recurring parent keeps the linked child while ending it reviews
     await expect(child).toContainText("Subtask of Cover");
     await page.locator("#timeline-open").press("ControlOrMeta+z");
     await expect(parent).toHaveAttribute("data-occurrence", original!);
-    await parent.locator(".flow-command").click();
+    await parent.locator(".week-title").press("Shift+F10");
     await page.locator("#menu-flow-delete").click();
     await page.getByRole("button", { name: "End series", exact: true }).click();
     await page.getByRole("button", { name: "Promote subtasks to independent tasks" }).click();
