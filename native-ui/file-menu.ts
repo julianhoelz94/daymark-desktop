@@ -50,7 +50,7 @@ export function organizeFiles(): void {
     group.setAttribute("role", "group");
     group.setAttribute("aria-labelledby", label);
     group.prepend(heading);
-    area.append(group);
+    area.insertBefore(group, area.querySelector(".file-details"));
   }
 }
 

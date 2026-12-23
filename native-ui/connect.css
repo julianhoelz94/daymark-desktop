@@ -51,14 +51,32 @@
 #tools #file-commands [role="group"] svg {
   color: #32658a;
 }
-.rail-footer:has(#sync-state) #mode {
-  display: none;
+#file-commands .file-details {
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.16rem 0.55rem;
+  align-items: center;
+  padding: 0.55rem 0.65rem 0.25rem;
+  color: var(--muted);
+  font: 450 0.75rem/1.4 var(--sans);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
-#sidebar #sync-state[data-state="syncConfirmed"] {
-  color: #11604f;
+.file-details :is(#file-name, #summary) {
+  flex-basis: 100%;
+  margin: 0;
 }
-#sidebar #sync-state:is([data-state="syncReview"], [data-state="syncCheck"]) {
-  color: #9c2542;
+.file-details #file-name {
+  font: 600 0.84rem/1.4 var(--sans);
+  color: var(--ink);
+}
+#tools #file-commands #version {
+  color: inherit;
+  font: inherit;
+  min-height: 1.5rem;
+  padding: 0;
+  margin-inline-start: auto;
 }
 #picker .picker-extra {
   display: flex;

@@ -238,6 +238,7 @@ async function update(editor: Editor, badge: HTMLButtonElement, earlier?: number
     );
   } catch {
     if (reading !== latest || !badge.isConnected) return;
+    badge.dataset.state = "syncUnavailable";
     badge.textContent = text("syncUnavailable");
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void update(editor, badge), 30_000);
@@ -254,7 +255,7 @@ export function mount(editor: Editor): void {
   window.removeEventListener("daymark-sync-changed", refocus);
   const data = editor.drafts.data;
   if (!data.writable || data.schemaVersion !== 5) return;
-  /** Open the same center from the file menu and the rail. */
+  /** Open the same center from the file menu and the connection status. */
   const show = (): void => {
     void run(() => openCenter(editor));
   };

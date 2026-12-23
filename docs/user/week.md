@@ -1,6 +1,6 @@
 # Plan your week
 
-Select a sidebar date. Blue dots indicate planned work and teal dots indicate deadlines. Hover for counts.
+Select a sidebar date. Blue dots indicate planned work and teal dots indicate deadlines. Hover for counts. Open **File options** (…) for the filename, revision and version.
 
 ## Steps
 

@@ -25,7 +25,7 @@
   position: sticky;
   align-self: start;
   top: var(--bar);
-  height: calc(100vh - var(--bar) - 2rem);
+  height: calc(100vh - var(--bar) - var(--notice, 0px));
   border-inline-start: 1px solid var(--line);
   background: #f7faff;
   color: var(--ink);

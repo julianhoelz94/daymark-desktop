@@ -127,6 +127,12 @@
                     <path d="M2 12q10-15 20 0-10 15-20 0z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" /></svg
                   ><span data-label="preview"></span>
                 </button>
+                <div class="file-details">
+                  <h1 id="file-name"></h1>
+                  <span id="summary"></span>
+                  <span id="revision"></span>
+                  <button type="button" class="link" id="version">v0.1.0-alpha.0</button>
+                </div>
               </div>
             </details>
             <button id="close">
@@ -331,12 +337,6 @@
               </div>
             </div>
             <div id="month"></div>
-            <div class="rail-footer">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg
-              ><span id="mode"></span>
-              <button type="button" class="link" id="version">v0.1.0-alpha.0</button>
-            </div>
           </aside>
           <article id="detail">
             <div id="empty-topic" hidden>
@@ -463,9 +463,7 @@
           </article>
         </div>
         <div class="info">
-          <h1 id="file-name"></h1>
-          <span id="revision"></span>
-          <span id="summary"></span>
+          <span id="mode"></span>
           <span id="status" role="status"></span>
           <button type="button" id="upgrade" data-label="upgrade" hidden></button>
         </div>

@@ -111,7 +111,13 @@ function fileOptions(): void {
       close();
     }
   };
-  element("file-commands").addEventListener("click", close, true);
+  element("file-commands").addEventListener(
+    "click",
+    (event) => {
+      if ((event.target as Element).closest("button:not(#version)")) close();
+    },
+    true,
+  );
   for (const name of ["pointerdown", "focusin"]) {
     page.addEventListener(name, (event) => {
       if (area.open && !area.contains(event.target as Node)) area.open = false;

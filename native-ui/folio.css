@@ -117,27 +117,27 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem 1rem;
-  border-top: 1px solid var(--line);
   background: #f8f9fb;
-  padding: 5px 20px;
-  min-height: 2rem;
   color: #526579;
   font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
-.info h1 {
-  font-size: inherit;
-  font-weight: 580;
-}
-#summary {
-  margin-inline-start: auto;
-}
-.info #status:not(:empty) {
-  font-weight: 600;
-}
-.info:has(#status:not(:empty)) :is(#revision, #summary) {
-  display: none;
+/* Leave the live region mounted, with no row height until there is something to report. */
+.workspace:has(
+  .info #status:not(:empty),
+  .info #mode:not([hidden]),
+  #upgrade:not([hidden]),
+  #sync-state[data-state]:not([data-state="syncLocal"])
+) {
+  --notice: 2rem;
+  & > .info {
+    border-top: 1px solid var(--line);
+    padding: 5px min(20px, 3vw);
+    min-height: var(--notice);
+  }
 }
 .info #status {
+  font-weight: 600;
   margin-inline-start: auto;
 }
 .info #status:empty {
@@ -425,31 +425,6 @@
 #sidebar #actions button.owned span {
   grid-column: 1;
 }
-.rail-footer {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  min-height: 46px;
-  padding-inline: 8px;
-  border-top: 1px solid var(--line);
-  font-size: 0.75rem;
-  color: var(--quiet);
-}
-#sidebar .rail-footer svg {
-  width: 0.95rem;
-  height: 0.95rem;
-}
-#version {
-  margin-left: auto;
-  color: inherit;
-  font-size: 0.7rem;
-  font-weight: 450;
-  text-decoration: none;
-}
-#version:hover {
-  color: var(--ink);
-}
 @media (max-width: 1050px) {
   .workspace {
     --rail: 202px;
@@ -486,17 +461,6 @@
   #meeting-list {
     margin-top: 9px;
   }
-  .rail-footer {
-    min-height: 39px;
-    gap: 4px;
-    padding-inline: 2px;
-  }
-  #sidebar .rail-footer:has(#sync-state) > svg {
-    display: none;
-  }
-  #sidebar .rail-footer #sync-state {
-    min-height: 1.6rem;
-  }
 }
 @container (height < 36em) {
   #sidebar {
@@ -526,9 +490,6 @@
   .info {
     position: static;
     padding-inline: 0.5rem;
-  }
-  .info #summary {
-    display: none;
   }
   #file-commands {
     right: -1rem;

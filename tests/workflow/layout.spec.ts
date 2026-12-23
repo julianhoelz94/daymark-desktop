@@ -328,6 +328,16 @@ test("studio meetings and combined week fit at desktop widths and double text si
     await page.locator("#week-open").click();
     await expect(page.locator(".week-counts")).toContainText("All topics");
     await expect(page.locator(".week-title")).toHaveCount(9);
+    await expect(page.locator("#sync-state")).toHaveAttribute("data-state", "syncLocal");
+    await expect(page.locator(".info")).toHaveCSS("height", "0px");
+    await expect(page.locator("#sidebar > :last-child")).toHaveId("month");
+    await expect(page.locator("#file-name")).toBeHidden();
+    await page.locator("#file-options").press("Enter");
+    await expect(page.locator("#file-name")).toBeVisible();
+    await expect(page.locator("#revision")).toBeVisible();
+    await expect(page.locator("#version")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#version")).toBeHidden();
     await expect(page.locator(".week-card[data-role=due]")).toHaveCount(2);
     await expect(page.locator(".week-unassigned button")).toHaveCount(2);
     for (const [topic, tasks] of studio) {

@@ -32,4 +32,6 @@ The grid reserves four pixels on each side of its one-pixel day dividers. Divide
 
 Each scheduled or unscheduled card has a two-pixel topic accent that follows the left edge and both five-pixel corner curves. A visible topic label complements the color. The completion and meeting icons keep 24-pixel targets at normal text size. Hover and focus reveal inline actions. Touch devices keep controls in flow.
 
+The sidebar ends with the mini calendar. The file menu holds the repository name, counts, revision and version. The live region takes no space while idle, including in a split workspace.
+
 Right click, Shift+F10 and **Task info** open the same occurrence’s contextual panel. It lists full dates and [meeting references](planner.md). Use [mentionText](../../native-ui/mention-data.ts) for the panel title, meeting captions and unlink confirmation so they follow the same local references as the card. The [layout test](../../tests/workflow/layout.spec.ts) checks both window widths, doubled text, filter focus, card geometry and panel bounds.
