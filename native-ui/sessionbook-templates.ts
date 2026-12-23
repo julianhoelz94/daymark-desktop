@@ -90,8 +90,9 @@ function edit(editor: Editor, item?: Template): void {
 /**
  * Show ordered active entries and a distinct read-only archive.
  * @param editor - Repository independent of the selected meeting.
+ * @param selected - Optional matching active template ID.
  */
-export function catalogue(editor: Editor): void {
+export function catalogue(editor: Editor, selected?: string): void {
   const data = editor.drafts.data;
   const entries = data.workflows!.sessionbook!.templates;
   const box = panel("sbTemplates");
@@ -111,6 +112,10 @@ export function catalogue(editor: Editor): void {
     const row = document.createElement("section");
     row.className = "session-template";
     wording(row, item);
+    if (selected === item.id) {
+      row.tabIndex = -1;
+      row.classList.add("template-match");
+    }
     if (data.writable && !item.archived) {
       /** Change a single saved entry. @param kind - Operation type. @param direction - Neighbour to swap. */
       const change = (kind: string, direction?: string) =>
@@ -129,7 +134,8 @@ export function catalogue(editor: Editor): void {
     (item.archived ? archived : box).append(row);
   });
   if (active.length < entries.length) box.append(archived);
-  box.querySelector<HTMLButtonElement>("#new-template")?.focus();
+  box.querySelector<HTMLElement>(".template-match")?.focus();
+  if (!selected) box.querySelector<HTMLButtonElement>("#new-template")?.focus();
 }
 
 /**

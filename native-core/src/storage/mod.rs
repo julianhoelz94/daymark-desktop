@@ -14,7 +14,7 @@ pub use keys::Keys;
 pub(crate) use keys::passphrase;
 pub(crate) use lock::replace_stage;
 pub use lock::{LockedFile, check_destination};
-pub use schema::{LATEST, initialize_v1, initialize_v2, initialize_v3, upgrade};
+pub use schema::{LATEST, initialize_v1, initialize_v2, initialize_v3, initialize_v4, upgrade};
 pub(crate) use sealed::{private_copy, sealed_save};
 
 use crate::{DbResult, Result};

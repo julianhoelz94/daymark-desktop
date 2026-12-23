@@ -101,6 +101,56 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("replays the exact checkpointed request after a restart with newer defaults", async () => {
+  type("memo", "First");
+  await tick(350);
+  type("memo", "Final");
+  await click("submit");
+  const calls = invoke.mock.calls.map((call) => call[1].request);
+  const write = calls.findIndex((request) => request.kind === "execute");
+  expect(calls[write - 1].edit.kind).toBe("save");
+  const recovered: TabView = structuredClone(calls[write - 1].edit.view);
+  const original = calls[write].command;
+  expect(recovered.drafts.forms["form:m"]).toMatchObject({
+    fields: { memo: "Final" },
+    retry: { mutationId: original.mutationId, expectedRevision: 1 },
+  });
+
+  // Open the last checkpoint that reached the host before the write, without its acknowledgement.
+  disposeTabs(editor);
+  updates = { recovered: [recovered] };
+  editor = new Editor(
+    { ...data, revision: 3, meetings: [{ ...data.meetings[0], title: "Next default" }] },
+    paint,
+  );
+  paint();
+  await tick();
+  await click("tab-" + recovered.id);
+  expect(element<HTMLInputElement>("title").value).toBe("One");
+  type("memo", "Final");
+  await click("submit");
+  const commands = invoke.mock.calls.flatMap((call) => call[1].request.command ?? []);
+  expect(commands).toEqual([original, original, { version: 1, kind: "read" }]);
+  expect(editor.drafts.dirty).toBe(false);
+});
+
+it("blocks dispatch if the durable draft cannot record its retry identity", async () => {
+  type("title", "Local");
+  await tick(350);
+  saveError = true;
+  await click("submit");
+  expect(invoke.mock.calls.some((call) => call[1].request.kind === "execute")).toBe(false);
+  expect(editor.drafts.pending("form", "m", "title")).toBe("Local");
+  const attempt = editor.drafts.snapshot().forms["form:m"].retry;
+  saveError = false;
+  type("title", "Updated");
+  await click("submit");
+  const command = invoke.mock.calls.find((call) => call[1].request.kind === "execute")![1].request
+    .command;
+  expect(command.title).toBe("Updated");
+  expect(command.mutationId).not.toBe(attempt!.mutationId);
+});
+
 it("uses the current record or view name and keeps untrusted titles as literal text", () => {
   const title = "<img> Cover review";
   editor.drafts.data.meetings[0].title = title;

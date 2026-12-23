@@ -17,6 +17,7 @@ daymark-core = { path = "../native-core" }
 serde_json = "1"
 rfd = { version = "=0.18.0", default-features = false }
 tauri = { version = "=2.13.1", default-features = false, features = ["wry", "compression", "common-controls-v6"] }
+tauri-plugin-global-shortcut = "=2.4.1"
 
 [profile.dev]
 debug = 0

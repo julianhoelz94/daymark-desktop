@@ -36,7 +36,9 @@ impl Sessions {
             let db = self.owner(label)?.connection(false)?;
             inspect::version(db, revision)?;
             let report = inspect::report(db);
-            let range = if report["verified"] == true && report["schema"] == 4 {
+            let range = if report["verified"] == true
+                && matches!(report["schema"].as_i64(), Some(4..=crate::storage::LATEST))
+            {
                 inspect::span(db)?
             } else {
                 Value::Null

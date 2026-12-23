@@ -12,7 +12,7 @@ const paint = vi.fn();
 const scan = {
   token: "private",
   diagnostic: {
-    schema: 4,
+    schema: 5,
     verified: true,
     known: true,
     integrity: true,
@@ -65,7 +65,7 @@ beforeEach(() => {
  * @param dirty - Whether drafts remain.
  * @returns Bound editor.
  */
-function editor(schemaVersion = 4, dirty = false): Editor {
+function editor(schemaVersion = 5, dirty = false): Editor {
   const owner = {
     paint,
     drafts: { data: { schemaVersion, revision: 7, writable: true }, dirty, refresh },
@@ -105,9 +105,9 @@ function last() {
 }
 
 it("does not bypass old formats or pending edits and flushes before preview", async () => {
-  editor(3);
+  editor(4);
   expect(document.querySelector("button")).toBeNull();
-  const owner = editor(4, true);
+  const owner = editor(5, true);
   await click("health-current");
   expect(invoke).not.toHaveBeenCalled();
   expect(document.querySelector("#status")!.textContent).toContain("Save your edits");

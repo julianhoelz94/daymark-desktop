@@ -33,10 +33,13 @@ function checkAssets(sample: string): void {
  * @param page - Active workspace with a synthetic original.
  */
 async function reveal(page: Page): Promise<void> {
+  await page.locator("#file-options").press("Enter");
   const version = page.locator("#version");
   for (let i = 0; i < 6; i++) await version.press("Enter");
   await expect(page.locator("#trial-preview")).toHaveCount(0);
   await version.press("Space");
+  await expect(page.locator("#trial-preview")).toBeFocused();
+  await expect(version).toBeHidden();
   await page.locator("#trial-preview").press("Enter");
   await expect(page.locator("#trial-cancel")).toBeFocused();
   await expect(page.locator("#trial-confirm")).toBeDisabled();

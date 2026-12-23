@@ -1,0 +1,17 @@
+# Global capture while Daymark runs
+
+The [foreground shortcut](../../native-ui/inbox-shortcut.ts) works without system registration. The native desktop starts with global capture off. A user can opt in from Inbox for the current process. The device remembers only the foreground chord. Quitting releases the registration.
+
+## Authority and focus
+
+The [native controller](../../src-tauri/src/controller/capture.rs) accepts a focused window's `tabs` edit containing exactly `kind: "globalCapture"`, a boolean `enabled` and the selected suffix `value`. A local status read requires an open, writable repository outside preview. The controller checks the requested suffix against the saved device preference. On Windows, system registration accepts Control+Shift with Space, J or Y. On macOS, both the settings and the native controller restrict system registration to Command+Shift+Space. The macOS API uses physical key positions, so registering ANSI Y can intercept Command+Shift+Z (Redo) on a QWERTZ keyboard. Foreground capture reads the key reported by the active layout and supports all three choices. No renderer-supplied accelerator, destination, path or capture content enters the registration.
+
+The desktop initializes Tauri’s maintained global shortcut plugin on its event loop at first opt-in. The plugin has no WebView permissions. One worker serializes preference changes across windows. File ownership and focus locks are released before any plugin call. The active binding changes only after the OS accepts the request. A reserved chord or failed registration leaves the foreground action available. Disable global capture before changing the device chord. A normal tab check reports the current process state. The offline workflow adapter and smoke build have no system registration control.
+
+The [focus history](../../src-tauri/src/controller/capture/routing.rs) contains only live native labels. Focus moves a label to the end and destruction removes it. A first press raises the most recently focused Daymark window and dispatches a payload-free `daymark-capture` event there. A held key cannot repeat until release. If the selected window vanishes, the controller drops the request. It never searches for a different writable repository. The receiving window opens its ordinary blank composer with the destination visible. Existing dialogs and active input composition take precedence.
+
+## Verification
+
+Run the routing tests in the desktop crate with `cargo test --locked controller::capture`. The dependency-free policy tests also run with `rustc --edition 2024 --test src/controller/capture/routing.rs -o target/route-tests` followed by the resulting test executable. They exercise explicit consent, platform restrictions, stale preferences, repeated keys, changing focus and destroyed targets.
+
+Real registration needs Windows and macOS qualification. Use two disposable repositories. Confirm the shortcut is inactive outside Daymark at startup, enable it, focus each window in turn, then press the shortcut from a different application. Verify one blank composer in the last Daymark window, review its destination, cancel and confirm the original draft and selection. On a QWERTZ Mac, select Y for foreground capture, confirm the global option is disabled and verify that Redo still works in another app. Switch back to Space to check global capture. Repeat with a minimized target, a picker, a reserved chord, global capture disabled and after restarting. Do not use a personal repository.

@@ -65,6 +65,24 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("distinguishes agenda and action icons and keeps all dates in the information panel", () => {
+  element("host").className = "week-meta";
+  display();
+  const links = document.querySelectorAll<HTMLButtonElement>(".planner-link");
+  expect(links[0].title).toBe("Agenda · 18.12.2026 · Proof");
+  expect(links[1].title).toBe("Action item · 17.12.2026 · Proof");
+  expect(links[0].querySelector("path")!.getAttribute("d")).not.toBe(
+    links[1].querySelector("path")!.getAttribute("d"),
+  );
+  expect(links[2].closest("details")).not.toBeNull();
+  expect(document.querySelector(".planner-reference .symbol")).toBeNull();
+  element("host").className = "week-info";
+  display();
+  expect(document.querySelector("details")).toBeNull();
+  expect(document.querySelectorAll(".planner-reference .symbol")).toHaveLength(3);
+  expect(element("host").textContent).toContain("Agenda · 30.12.2026 · Proof");
+});
+
 it("shows the two nearest meetings, opens the exact second response and keeps all other references accessible", () => {
   const links = document.querySelectorAll<HTMLButtonElement>(".planner-link");
   expect(links).toHaveLength(3);

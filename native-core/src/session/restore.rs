@@ -118,10 +118,24 @@ impl Sessions {
         Ok(path)
     }
 
+    /// The encrypted path never gives the selected file to a disk-backed SQLite connection.
+    fn upgrade_encrypted(&mut self, label: &str, path: &Path) -> Result<Value> {
+        let backup = path.with_file_name(format!("Daymark-safety-{}.daymark", Uuid::new_v4()));
+        recovery::upgrade_protected(self.owner(label)?, &backup)?;
+        let owner = self.owners.remove(path).ok_or("no_repository")?;
+        self.close(label);
+        let mut state = self.adopt(label, owner)?;
+        state["safetyBackup"] = json!(backup.to_string_lossy());
+        Ok(state)
+    }
+
     /// Protect and exchange a complete file. Revalidate and rebind even after a refused swap.
     pub(super) fn install(&mut self, label: &str, kind: &str) -> Result<Value> {
         let upgrade = kind == "upgrade";
         let path = self.exclusive(label, upgrade)?;
+        if upgrade && self.protected(label) {
+            return self.upgrade_encrypted(label, &path);
+        }
         let (repository, history) = self.owner(label)?.identity();
         let expected = (repository.to_owned(), history.to_owned());
         let backup =

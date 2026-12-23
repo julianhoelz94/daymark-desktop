@@ -214,6 +214,9 @@ pub(super) fn inspect(db: &Connection) -> Result<Header> {
     if user_version >= 3 {
         check_details(db)?;
     }
+    if user_version >= 5 {
+        check_inbox(db)?;
+    }
     check_ids(db)?;
     check_resources(db)?;
     Ok(metadata)
@@ -244,6 +247,29 @@ fn check_details(db: &Connection) -> Result<()> {
         .map_err(failure)?;
     if bad || (!id.is_empty() && !valid_id(&id)) {
         return Err("corrupt");
+    }
+    Ok(())
+}
+
+/// An origin can become unavailable, but stored references must remain canonical UUIDs.
+/// Use Rust's Unicode-aware blank check even for rows written by another installation.
+fn check_inbox(db: &Connection) -> Result<()> {
+    let mut statement = db
+        .prepare("SELECT id,origin_id,filed_id,body FROM inbox")
+        .map_err(failure)?;
+    let mut rows = statement.query([]).map_err(failure)?;
+    while let Some(row) = rows.next().map_err(failure)? {
+        let id: String = row.get(0).map_err(failure)?;
+        let origin: Option<String> = row.get(1).map_err(failure)?;
+        let filed: Option<String> = row.get(2).map_err(failure)?;
+        let body: String = row.get(3).map_err(failure)?;
+        if !valid_id(&id)
+            || origin.as_deref().is_some_and(|id| !valid_id(id))
+            || filed.as_deref().is_some_and(|id| !valid_id(id))
+            || body.trim().is_empty()
+        {
+            return Err("corrupt");
+        }
     }
     Ok(())
 }

@@ -1,4 +1,5 @@
 /** @file Create dated meetings and render a document with one active editing position. */
+import { mentionText } from "./mention-data";
 import { glyph, icon } from "./symbol";
 import { writer } from "./agenda-fields";
 import { autosave } from "./agenda-input";
@@ -114,7 +115,7 @@ function actions(editor: Editor): void {
     button.id = "agenda-action-" + task.id;
     button.dataset.id = task.id;
     const title = document.createElement("span");
-    title.textContent = task.title;
+    title.textContent = mentionText(data, task.title);
     button.append(glyph("M3 5v9h17m-5-5 5 5-5 5"), title);
     button.onclick = () => editor.openRecord("action", task.id);
     groups.get(source)!.append(button);

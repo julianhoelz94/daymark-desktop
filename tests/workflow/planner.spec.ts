@@ -58,9 +58,9 @@ async function plans(page: Page): Promise<void> {
  * @param inset - Optional inset for the source's free corner.
  * @returns Pointer position.
  */
-async function position(target: Locator, inset?: number) {
+async function position(target: Locator, inset?: { x: number; y: number }) {
   const box = (await target.boundingBox())!;
-  return { x: box.x + (inset ?? box.width / 2), y: box.y + (inset ?? box.height / 2) };
+  return { x: box.x + (inset?.x ?? box.width / 2), y: box.y + (inset?.y ?? box.height / 2) };
 }
 
 /**
@@ -72,7 +72,7 @@ async function carry(page: Page): Promise<void> {
   await expect(picks).toHaveCount(3);
   for (const pick of await picks.all()) await pick.press("Space");
   await expect(page.locator(".planner-selected")).toHaveCount(3);
-  const from = await position(page.locator(".planner-selected").first(), 8);
+  const from = await position(page.locator(".planner-selected").first(), { x: 4, y: 30 });
   const next = await position(page.locator("#week-next"));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -206,7 +206,10 @@ test("dated references preserve the exact reply and only unlink the reviewed sec
     await page.locator('[id^="discuss-"]').click();
     await page.locator("#week-show").click();
     const links = page.locator(".week-card .planner-link");
-    await expect(links).toHaveText(["Action item · 18.12.2026", "Agenda · 16.12.2026"]);
+    await expect(links.locator("svg")).toHaveCount(2);
+    await expect(links).toHaveText(["", ""]);
+    await expect(links.first()).toHaveAccessibleName(/^Action item · 18\.12\.2026 · /);
+    await expect(links.last()).toHaveAccessibleName(/^Agenda · 16\.12\.2026 · /);
     await links.last().click();
     await expect(page.locator("#" + point)).toBeFocused();
     await page.locator("#week-open").click();
@@ -217,7 +220,11 @@ test("dated references preserve the exact reply and only unlink the reviewed sec
     await expect(page.locator("#meeting-name")).toHaveText("New cover");
     await page.locator("#week-open").click();
     await expect(links.first()).toHaveAttribute("title", /New cover/);
-    await page.locator(".week-card .planner-reference .symbol").last().click();
+    await page.locator(".week-card .week-title").click({ button: "right" });
+    const details = page.locator("dialog .week-info");
+    await expect(details).toContainText("Action item · 18.12.2026 · New cover");
+    await expect(details).toContainText("Agenda · 16.12.2026 · Cover");
+    await details.getByRole("button", { name: /^Remove from meeting · Agenda/ }).click();
     const review = page.getByRole("dialog", { name: "Remove from meeting" });
     await expect(review).toContainText("16.12.2026");
     await review.getByRole("button", { name: "Remove from meeting" }).click();
@@ -232,7 +239,10 @@ test("dated references preserve the exact reply and only unlink the reviewed sec
     await opened.locator("#week-open").click();
     await enter(opened, "#week-jump", "18.12.2026");
     await expect(opened.locator(".week-card")).toHaveAttribute("data-id", task);
-    await expect(opened.locator(".week-card .planner-link")).toHaveText("Action item · 18.12.2026");
+    await expect(opened.locator(".week-card .planner-link svg")).toBeVisible();
+    await expect(opened.locator(".week-card .planner-link")).toHaveAccessibleName(
+      /^Action item · 18\.12\.2026 · /,
+    );
     await opened.locator(".week-card .planner-link").click();
     await expect(opened.locator("#" + reply)).toBeFocused();
     await expect(opened.locator(".agenda-answer")).toHaveCount(2);

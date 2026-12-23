@@ -1,0 +1,270 @@
+/* One quiet command row in the existing navigation rail. */
+#inbox-slot:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-block: 2px;
+}
+#sidebar #inbox-open,
+#sidebar #capture-open {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 5px 10px;
+  min-height: 2rem;
+  font: inherit;
+}
+#sidebar #inbox-open {
+  flex: 1;
+  text-align: start;
+}
+#sidebar #capture-open {
+  justify-content: center;
+  color: var(--quiet);
+  width: 2rem;
+  padding: 4px;
+}
+#inbox-open svg {
+  color: var(--quiet);
+}
+#inbox-count {
+  color: var(--quiet);
+  background: #e3e7ed;
+  min-width: 1.55rem;
+  padding: 2px 6px;
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: 8px;
+}
+#sidebar #inbox-slot button:hover {
+  color: var(--ink);
+  background: var(--ice);
+}
+.inbox-panel {
+  width: min(34rem, 94vw);
+}
+.inbox-panel :is(small, time) {
+  color: var(--quiet);
+  font-size: 0.8rem;
+}
+.inbox-panel > h2:first-child {
+  margin-bottom: 0.65rem;
+}
+.inbox-target {
+  display: grid;
+  gap: 3px;
+  background: #edf5ff;
+  color: #254a70;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  line-height: 1.35;
+}
+.inbox-target strong {
+  font-weight: 600;
+  font-size: 0.96rem;
+}
+.inbox-target small {
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-panel .inbox-origin,
+.inbox-panel .inbox-result {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-block: 0.45rem;
+  font-size: 0.825rem;
+}
+#capture-idea {
+  display: block;
+  font-size: 1.06rem;
+  line-height: 1.48;
+  min-height: 7.5rem;
+  margin-block: 0.75rem;
+  padding: 0.7rem;
+  border-color: #c5d5e7;
+}
+.inbox-row,
+.inbox-options,
+.inbox-groups,
+.inbox-options button,
+.inbox-groups button,
+.inbox-panel .inbox-destination {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.inbox-row {
+  justify-content: space-between;
+}
+#capture-submit {
+  color: white;
+  border-color: #235b93;
+  background: #235b93;
+  padding: 0.5rem 0.85rem;
+}
+#capture-submit:hover {
+  background: #154674;
+}
+.inbox-settings {
+  margin-block: 0.65rem;
+  font-size: 0.85rem;
+}
+.inbox-settings summary {
+  color: var(--blue);
+  width: fit-content;
+}
+.inbox-settings label {
+  display: block;
+  margin-block: 0.45rem 0;
+}
+.inbox-settings small {
+  display: block;
+  margin-top: 0.3rem;
+}
+.inbox-groups {
+  margin-block: 0.5rem 0.75rem;
+}
+.inbox-groups button {
+  gap: 0.5rem;
+  padding: 0.32rem 0.65rem;
+  border: 0;
+  color: var(--quiet);
+}
+.inbox-groups button[aria-pressed="true"] {
+  background: var(--ice);
+  color: #235289;
+}
+.inbox-groups span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+}
+.inbox-items article {
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+.inbox-panel .inbox-entry {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  gap: 0.5rem;
+  padding: 0.38rem;
+  border: 0;
+  text-align: start;
+  color: var(--ink);
+  font-weight: 500;
+}
+.inbox-entry span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-entry time {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+.inbox-panel .inbox-entry[aria-expanded="true"] {
+  color: var(--blue);
+  font-weight: 650;
+}
+.inbox-idea {
+  white-space: pre-wrap;
+  max-height: 12rem;
+  overflow: auto;
+  padding: 0.15rem 0.38rem;
+  line-height: 1.5;
+}
+.inbox-panel .inbox-destination {
+  gap: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  margin: 0.75rem 0;
+}
+.inbox-destination select {
+  flex: 1 1 11rem;
+  margin-top: 0;
+}
+.inbox-options {
+  padding-bottom: 0.4rem;
+}
+.inbox-options button {
+  padding: 0.42rem 0.58rem;
+  font-size: 0.86rem;
+  font-weight: 520;
+}
+.inbox-options svg {
+  width: 1rem;
+  height: 1rem;
+}
+.inbox-options button:first-child:enabled {
+  color: #185549;
+  border-color: #c3e3da;
+  background: #e2f6ee;
+}
+.inbox-options button:first-child:enabled:hover {
+  background: #cfeee4;
+}
+.inbox-options button[id^="inbox-undo-"] {
+  color: #803a51;
+  background: #fcf0f3;
+  border-color: #efd3de;
+}
+.inbox-panel .inbox-notice {
+  color: #165749;
+}
+.inbox-panel .dialog-error:not(:empty) {
+  padding: 0.5rem 0.65rem;
+  background: #fff0f3;
+  border-radius: 7px;
+}
+@container (width<24rem) {
+  .inbox-panel .inbox-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-entry time {
+    margin-inline-start: 0;
+  }
+}
+.inbox-settings .inbox-global-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+.inbox-settings #inbox-global {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+/* Let the extra Inbox row share the existing section whitespace in short windows.
+   Keep the same list targets and the entire month tappable. */
+@media (max-height: 740px) {
+  #sidebar:has(#inbox-open) :is(.topic-group, #meeting-list) {
+    padding-top: 1px;
+    margin-top: 4px;
+  }
+  #sidebar:has(#inbox-open) :is(.topic-group, #meeting-list)::before {
+    margin-bottom: 4px;
+  }
+  #sidebar:has(#inbox-open) #topic-settings summary {
+    top: 4px;
+  }
+  #inbox-slot:not(:empty) {
+    margin-block: 0;
+  }
+  #sidebar:has(#inbox-open) #search-panel {
+    margin-bottom: 2px;
+  }
+}

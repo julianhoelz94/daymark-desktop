@@ -3,6 +3,7 @@ import type { Occurrence, TaskStatus } from "../src/entities/commands";
 import type { Editor } from "./editor";
 import { dialog, save as change } from "./features";
 import { calendarDay, text, type Label } from "./labels";
+import { mentionText } from "./mention-data";
 import { icon } from "./symbol";
 import { related } from "./taskflow-related";
 import { review } from "./taskflow-scope";
@@ -55,7 +56,9 @@ function relations(editor: Editor, host: HTMLElement, id: string): void {
   function link(title: Label, target?: string | null): void {
     const task = data.tasks.find((item) => item.id === target);
     if (!task) return;
-    const jump = button(text(title, { title: task.title }), () => open(editor, task.id));
+    const jump = button(text(title, { title: mentionText(data, task.title) }), () =>
+      open(editor, task.id),
+    );
     jump.className = "link";
     host.append(jump);
   }
@@ -180,27 +183,78 @@ export function commands(
 }
 
 /**
+ * Keep Week information near its source, including for keyboard and edge-of-window requests.
+ * @param panel - Open native dialog, with its content already measured by the layout engine.
+ * @param host - Source card for keyboard access.
+ * @param pointer - Optional location of the contextual click.
+ */
+function placeMenu(panel: HTMLDialogElement, host: HTMLElement, pointer?: MouseEvent): void {
+  panel.classList.add("week-context");
+  const card = host.getBoundingClientRect();
+  const x = pointer?.clientX ?? card.left + card.width / 2;
+  const y = pointer?.clientY ?? card.top + 10;
+  panel.style.left = Math.max(8, Math.min(x, window.innerWidth - panel.offsetWidth - 8)) + "px";
+  panel.style.top = Math.max(8, Math.min(y, window.innerHeight - panel.offsetHeight - 8)) + "px";
+  panel.onclick = (event) => {
+    if (event.target !== panel) return;
+    const { left, right, top, bottom } = panel.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
+      panel.close();
+  };
+}
+
+/**
  * Bind contextual actions to one card including the context-menu key and Shift+F10.
  * @param editor - Active workspace.
  * @param host - Card element.
  * @param occurrence - Exact instance.
+ * @param describe - Optional information shown above the commands on a weekly card.
  */
-export function bindTaskMenu(editor: Editor, host: HTMLElement, occurrence: Occurrence): void {
+export function bindTaskMenu(
+  editor: Editor,
+  host: HTMLElement,
+  occurrence: Occurrence,
+  describe?: (panel: HTMLDialogElement) => void,
+): void {
   const data = editor.drafts.data;
-  if (!data.workflows?.taskflow || !data.writable) return;
+  if ((!data.workflows?.taskflow && !describe) || !data.writable) return;
   const task = data.tasks.find((item) => item.id === occurrence.taskId)!;
-  const title = text("flowMenu", { title: task.title });
-  /** Open a keyboard-accessible command panel for this one instance. */
-  function show(): void {
-    const panel = dialog(title);
+  const label = mentionText(data, task.title);
+  const title = text("flowMenu", { title: label });
+  /** Open a keyboard-accessible command panel for this one instance.
+   * @param pointer - Optional context-click position.
+   */
+  function show(pointer?: MouseEvent): void {
+    const panel = dialog(describe ? label : title);
+    describe?.(panel);
     commands(editor, panel, occurrence, panel);
-    panel.querySelector<HTMLButtonElement>("#menu-flow-child")!.focus();
+    if (describe) placeMenu(panel, host, pointer);
+    panel.querySelector<HTMLButtonElement>("#menu-flow-child")?.focus();
   }
-  const action = button(title, show);
-  action.className = "flow-command";
-  icon(action, "M4 4h6v6H4zM7 10v7h6m0-3h7v6h-7z");
-  const controls = host.querySelector(".week-card-controls") ?? host;
-  controls.append(action);
+  if (describe) {
+    const action = button(text("weekInfo"), () => show());
+    action.className = "flow-command link";
+    const menu = host.querySelector(".week-card-controls > details")!;
+    if (data.workflows?.planner) menu.querySelector("summary")!.after(action);
+    else menu.append(action);
+  } else {
+    const action = button(title, show);
+    action.className = "flow-command";
+    icon(action, "M4 4h6v6H4zM7 10v7h6m0-3h7v6h-7z");
+    const controls = host.querySelector(".week-card-controls") ?? host;
+    controls.append(action);
+  }
+  host.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    show(event);
+  });
+  host.addEventListener("keydown", (event) => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault();
+      show();
+    }
+  });
+  if (!data.workflows?.taskflow) return;
   const children = descendants(data, task.id, true);
   const parent = data.workflows.taskflow.edges.find((item) => item.taskId === task.id)?.parentId;
   if (parent || children.length) {
@@ -214,14 +268,4 @@ export function bindTaskMenu(editor: Editor, host: HTMLElement, occurrence: Occu
     );
     host.append(summary);
   }
-  host.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    show();
-  });
-  host.addEventListener("keydown", (event) => {
-    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-      event.preventDefault();
-      show();
-    }
-  });
 }

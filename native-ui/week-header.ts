@@ -71,7 +71,7 @@ function filters(editor: Editor): HTMLElement {
   function choose(id: string): void {
     editor.topic = id;
     editor.calendar.card = undefined;
-    editor.paint();
+    editor.paint("week-filters");
   }
   if (topics.length > 4) {
     const select = node("select");
@@ -148,6 +148,7 @@ function dateJump(anchor: string, go: (day: string) => void): void {
   jump.onkeydown = (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       toggle.click();
       toggle.focus();
     }
@@ -161,23 +162,24 @@ function dateJump(anchor: string, go: (day: string) => void): void {
 }
 
 /**
- * Prepare the date range, named filters and accessible workday control.
- * @param editor - Current tab.
- * @param first - Monday of the displayed week.
- * @param last - Last visible calendar day.
- * @returns Utility row above the board.
+ * Group the topic and visibility filters without hiding navigation or the undo command.
+ * @param editor - Current calendar tab.
+ * @returns Disclosure with a named trigger that survives filter changes.
  */
-export function header(editor: Editor, first: string, last: string): HTMLElement {
-  const row = node("div", "", "week-header");
-  const tools = node("div", "", "week-subhead");
-  const nav = node("div", "", "week-navigation");
-  const steps = node("div", "", "week-steps");
-  nav.append(filters(editor), steps);
-  row.append(heading(first, last), nav);
-  element("week").append(row, tools);
-  navigation(editor, first, steps);
-  const back = button(text("weekBack"), () => editor.chooseTopic(editor.topic), "week-back");
-  icon(back, "M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5");
+function options(editor: Editor): HTMLElement {
+  const menu = node("details", "", "week-options");
+  const trigger = node("summary");
+  trigger.id = "week-filters";
+  const topic = editor.drafts.data.topics.find((entry) => entry.id === editor.topic);
+  trigger.title = text("weekFilters");
+  trigger.append(glyph("M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4v4m9 2v4M6 16v4"));
+  trigger.append(node("span", text("weekFilters")));
+  if (topic) {
+    const name = node("span", topic.title, "week-filter-topic");
+    tint(name, topic);
+    trigger.append(name);
+  }
+  const panel = node("div", "", "week-filter-panel");
   const label = node("label", "", "week-filter");
   const check = node("input");
   check.id = "week-workdays";
@@ -185,12 +187,49 @@ export function header(editor: Editor, first: string, last: string): HTMLElement
   check.checked = editor.calendar.workdays;
   check.onchange = () => {
     editor.calendar.workdays = check.checked;
-    editor.paint("week-workdays");
+    editor.paint(trigger.id);
   };
   check.setAttribute("aria-label", text("weekWorkdays"));
   label.title = text("weekWorkdays");
   label.append(check, text("weekShortWorkdays"));
-  tools.append(back, label);
+  panel.append(filters(editor), label);
+  menu.append(trigger, panel);
+  menu.onkeydown = (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.open = false;
+    trigger.focus();
+  };
+  for (const name of ["pointerdown", "focusin"]) {
+    element("week")
+      .closest("main")!
+      .addEventListener(name, (event) => {
+        if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+      });
+  }
+  return menu;
+}
+
+/**
+ * Prepare the date range, navigation, filter disclosure and visible utility controls.
+ * @param editor - Current tab.
+ * @param first - Monday of the displayed week.
+ * @param last - Last visible calendar day.
+ * @returns Utility region for the pager, totals and drag target.
+ */
+export function header(editor: Editor, first: string, last: string): HTMLElement {
+  const row = node("div", "", "week-header");
+  const tools = node("div", "", "week-subhead");
+  const nav = node("div", "", "week-navigation");
+  const steps = node("div", "", "week-steps");
+  const back = button(text("weekBack"), () => editor.chooseTopic(editor.topic), "week-back");
+  icon(back, "M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5");
+  tools.append(back, options(editor));
+  nav.append(tools, steps);
+  row.append(heading(first, last), nav);
+  element("week").append(row);
+  navigation(editor, first, steps);
   undo(editor, tools);
   return tools;
 }

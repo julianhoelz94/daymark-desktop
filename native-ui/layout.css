@@ -1,0 +1,140 @@
+/* The document keeps its own reading column. The reference scrolls independently. */
+.workspace:has(> #layout-pane) {
+  grid-template-columns: var(--rail) minmax(0, 1fr) clamp(15rem, 25vw, 27rem);
+}
+.workspace:has(> #layout-pane) :is(.toolbar, .panels, .info) {
+  grid-column: 2/-1;
+}
+#tabs .tab-command[aria-pressed="true"] {
+  background: #d6e5f7;
+  color: #214d7d;
+}
+#tabs .layout-side {
+  color: var(--blue);
+  font-weight: 650;
+}
+#tabs .layout-side span {
+  box-shadow: inset 0 -2px #87b0de;
+}
+#layout-pane {
+  grid-row: 3;
+  grid-column: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: sticky;
+  align-self: start;
+  top: var(--bar);
+  height: calc(100vh - var(--bar) - var(--notice, 0px));
+  border-inline-start: 1px solid var(--line);
+  background: #f7faff;
+  color: var(--ink);
+  font: 450 0.875rem/1.5 var(--sans);
+  overflow-wrap: anywhere;
+}
+#layout-pane header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.375rem 0.625rem;
+  background: #edf4fc;
+  border-bottom: 1px solid var(--line);
+}
+#layout-pane :is(select, button) {
+  color: var(--blue);
+  font: 600 0.8125rem var(--sans);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0.25rem;
+  cursor: pointer;
+  min-width: 0;
+}
+#layout-pane select {
+  flex: 1;
+  text-overflow: ellipsis;
+}
+#layout-pane button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+}
+#layout-pane svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#layout-pane :is(select, button):hover,
+#layout-pane .layout-content button {
+  background: #dcecff;
+}
+#layout-pane :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+#layout-pane .layout-content {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.125rem;
+  flex: 1;
+}
+#layout-pane small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+#layout-pane h3 {
+  margin: 0.25rem 0 0.75rem;
+  letter-spacing: -0.03em;
+  font: 650 1.25rem/1.25 var(--sans);
+}
+#layout-pane h4 {
+  margin: 1rem 0 0.125rem;
+  font: 650 0.9375rem/1.35 var(--sans);
+}
+#layout-pane p {
+  color: #384c63;
+  white-space: pre-wrap;
+  margin: 0.375rem 0;
+}
+#layout-pane .layout-status {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  background: #d9f4ed;
+  color: #185a54;
+  border-radius: 0.25rem;
+  font-weight: 550;
+}
+#layout-pane .layout-highlight {
+  box-shadow: -3px 0 #669edb;
+  padding-inline-start: 0.5rem;
+  background: var(--ice);
+}
+@container (width < 54em) {
+  .workspace:has(> #layout-pane) {
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+  }
+  .workspace:has(> #layout-pane) :is(#detail, #week, #views) {
+    grid-row: 4;
+  }
+  .workspace:has(> #layout-pane) .info {
+    grid-row: 5;
+  }
+  #layout-pane {
+    grid-column: 2;
+    position: static;
+    height: clamp(7rem, 29vh, 14rem);
+    border-inline-start: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #layout-pane .layout-content {
+    padding: 0.5rem 0.875rem;
+  }
+}

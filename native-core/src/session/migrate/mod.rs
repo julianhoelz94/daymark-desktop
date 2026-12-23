@@ -257,7 +257,9 @@ impl Sessions {
             return Err(REVIEW);
         }
         let owner = self.owner(label)?;
-        if owner.schema_version() != 4 || !super::trial::describe(owner)?.is_null() {
+        if owner.schema_version() != crate::storage::LATEST as u32
+            || !super::trial::describe(owner)?.is_null()
+        {
             return Err(REVIEW);
         }
         owner.connection(true)

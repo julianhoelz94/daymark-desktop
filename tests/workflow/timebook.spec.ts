@@ -90,7 +90,10 @@ test("Focus, daily reporting, a concurrent correction and deduplicated reminder 
     await yesterday(after);
     await expect(after.locator("#hours-total")).toHaveValue("7:30");
     await expect(after.locator("#hours-mode")).toHaveValue("morning");
-    await after.getByRole("button", { name: "Today", exact: true }).click();
+    await after
+      .getByRole("dialog", { name: "Daily hours" })
+      .getByRole("button", { name: "Today", exact: true })
+      .click();
     await expect(after.locator("#hours-total")).toHaveValue("");
   } finally {
     await context.close();

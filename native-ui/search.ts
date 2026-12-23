@@ -1,6 +1,7 @@
 /** @file Keep keyboard search, rebuild progress and result navigation local to one editor. */
 import type { Workspace } from "./bridge";
 import type { Editor } from "./editor";
+import { mentionText } from "./mention-data";
 import { element } from "./elements";
 import { calendarDay, text } from "./labels";
 import { type Hit, SearchIndex } from "./search-index";
@@ -12,6 +13,7 @@ interface State {
   archived: boolean;
   index?: SearchIndex | "building" | "failed";
   render: () => void;
+  ready?: () => void;
 }
 
 const states = new WeakMap<Editor, State>();
@@ -39,6 +41,7 @@ function build(editor: Editor, state: State): void {
       state.index = "failed";
     }
     state.render();
+    state.ready?.();
   }
   setTimeout(resume, 0);
 }
@@ -48,7 +51,7 @@ function build(editor: Editor, state: State): void {
  * @param hit - One saved field and its parent records.
  * @returns Localized kind, topic, date and meeting title where applicable.
  */
-function context(hit: Hit): string {
+export function context(hit: Hit): string {
   const parts = [text(hit.field)];
   if (hit.field !== "topic") parts.push(hit.topic.title);
   if (hit.meeting?.day) parts.push(calendarDay(hit.meeting.day));
@@ -71,7 +74,7 @@ function result(editor: Editor, hit: Hit): HTMLButtonElement {
   button.dataset.id = hit.id;
   const detail = document.createElement("small");
   detail.textContent = context(hit);
-  button.append(detail, hit.body);
+  button.append(detail, mentionText(editor.drafts.data, hit.body));
   button.onclick = () => {
     if (!button.isConnected) return;
     if (hit.field === "topic") editor.chooseTopic(hit.id);
@@ -179,4 +182,20 @@ export function search(editor: Editor): void {
   more.onclick = append;
   if (state.index) render();
   else build(editor, state);
+}
+
+/**
+ * Share the sidebar's disposable index without changing its query or archive switch.
+ * @param editor - Current snapshot owner.
+ * @param query - Literal record search.
+ * @param ready - Refresh only the latest palette once indexing completes.
+ * @returns Matches, or a status while building or after an indexing failure.
+ */
+export function lookup(editor: Editor, query: string, ready: () => void): Hit[] | "building" | "failed" {
+  const state = states.get(editor);
+  if (!state || state.data !== editor.drafts.data) return "failed";
+  if (state.index instanceof SearchIndex) return state.index.find(query, state.archived);
+  if (state.index === "failed") return "failed";
+  state.ready = ready;
+  return "building";
 }

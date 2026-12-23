@@ -25,3 +25,23 @@ pub(super) fn related(cleanup: &Change, other: &Change) -> bool {
                     .is_some_and(|id| other.rows.iter().any(|row| references(row, id)))
         })
 }
+
+/// A second filing of one idea must replace the entire first destination. Only reverse the
+/// live filing, since earlier filings may already have been undone before the conflict.
+pub(super) fn competing_filing(
+    db: &rusqlite::Transaction<'_>,
+    local: &Change,
+    incoming: &Change,
+) -> crate::Result<bool> {
+    if local.action != "inbox.file" {
+        return Ok(false);
+    }
+    let Some(filing) = local.rows.iter().find(|r| r.table == "inbox") else {
+        return Ok(false);
+    };
+    let competing = incoming
+        .rows
+        .iter()
+        .any(|r| r.table == "inbox" && r.before == filing.before && r.after != filing.after);
+    Ok(competing && super::rows::current(db, filing)? == filing.after)
+}

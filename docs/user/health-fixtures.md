@@ -5,7 +5,7 @@ Use an [isolated trial](trial-copy.md) by default. Adding test data to your work
 ## Steps
 
 1. Save or discard your pending edits. Close other windows using this file.
-2. Activate the version button seven times to reveal **Developer**. Choose **Add test data here** only if you intend to change the current file.
+2. Open **File options** (…) and activate the version seven times to reveal **Developer**. Choose **Add test data here** only if you intend to change the current file.
 3. Check the repository name, ID, revision, generated counts, pending sync changes and remote backup status. Check that you can keep a local safety backup.
 4. Acknowledge the warning and choose **Back up and add**. Closing the review leaves the file unchanged.
 

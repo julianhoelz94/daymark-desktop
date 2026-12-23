@@ -1,0 +1,126 @@
+/* The same compact targets fit the settings rail and the quick topic menu. */
+.topic-colors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  row-gap: 4px;
+}
+.topic-colors > button[type="button"] {
+  display: grid;
+  place-items: center;
+  flex: 1 1 14%;
+  min-width: 20px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+}
+.topic-colors > button > span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #00000017;
+}
+.topic-colors > button:is(:hover, [aria-pressed="true"]) > span {
+  outline: 1.5px solid #43505f;
+  outline-offset: 2px;
+}
+#sidebar .topic-colors > button:focus-visible,
+.topic-colors > button[type="button"]:focus-visible {
+  outline: 2px solid #153f71;
+  outline-offset: -1px;
+}
+#sidebar .topic-colors button > span > svg,
+.topic-colors button > span > svg {
+  color: #0c1620;
+  width: 14px;
+  height: 14px;
+  stroke-width: 3.25;
+}
+#topic-palette {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 10px 0 4px;
+}
+#topic-palette legend {
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+#topic-palette label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 4px 0 0;
+  cursor: pointer;
+}
+#topic-palette #topic-color {
+  width: 32px;
+  min-height: 26px;
+  height: 26px;
+  border: 1px solid #aeb9c4;
+  border-radius: 6px;
+  padding: 2px;
+  background: white;
+  cursor: pointer;
+}
+#topic-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#topic-color::-webkit-color-swatch {
+  border-radius: 3px;
+  border: 0;
+}
+#topic-settings #topic-color-value {
+  margin-inline-start: auto;
+  font:
+    0.725rem/1.3 ui-monospace,
+    monospace;
+  color: #455566;
+}
+@media (forced-colors: active) {
+  .topic-colors > button > span {
+    forced-color-adjust: none;
+  }
+}
+.workspace .color-dialog {
+  width: min(21rem, 94vw);
+}
+.workspace .color-dialog > h2:first-child {
+  font-size: 1.03rem;
+}
+.color-dialog .topic-colors > button {
+  min-height: 36px;
+}
+.color-dialog .topic-colors > button > span {
+  width: 23px;
+  height: 23px;
+}
+.workspace .color-dialog label {
+  margin: 12px 0 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.color-dialog label code {
+  color: var(--muted);
+  font-size: 0.81rem;
+  margin-inline-start: auto;
+}
+.color-dialog input[type="color"] {
+  width: 36px;
+  height: 28px;
+  padding: 1px 3px;
+  cursor: pointer;
+}

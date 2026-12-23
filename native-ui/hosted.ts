@@ -204,7 +204,7 @@ export function hostedAction(editor: Editor, action: "pair" | "sync" | "disconne
  */
 export function mount(editor: Editor): void {
   const data = editor.drafts.data;
-  if (!data.writable || data.schemaVersion !== 4 || !data.tabsEnabled || data.protected === undefined)
+  if (!data.writable || data.schemaVersion !== 5 || !data.tabsEnabled || data.protected === undefined)
     return;
   const root = command(text("hostedTitle"), () => openHosted(editor));
   root.id = "hosted-open";

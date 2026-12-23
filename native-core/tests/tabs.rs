@@ -60,7 +60,8 @@ fn two_files_and_three_windows() {
     app.close("B");
     assert_eq!(check(&mut app, "A", 0)["current"], next);
     assert!(check(&mut app, "A", 1)["current"].is_null());
-    let empty = json!({"current":null,"recovered":[],"incoming":[],"returning":false});
+    let empty =
+        json!({"current":null,"recovered":[],"incoming":[],"returning":false,"layoutEnabled":true});
     assert_eq!(check(&mut app, "C", 0), empty);
     assert_eq!(
         call(&mut app, "B", json!({"kind":"check","revision":0})),
@@ -177,13 +178,21 @@ fn unsafe_drafts_are_never_adopted() {
         .unwrap()
         .path();
     let draft = folder.join(format!("{}.json", tab["id"].as_str().unwrap()));
-    file(&mut app, "A", "open", &path);
-    std::fs::write(&draft, b"broken").unwrap();
-    let poll = json!({"kind":"check","revision":0});
-    assert_eq!(call(&mut app, "A", poll.clone()), Err("draft_damaged"));
-    std::fs::write(&draft, view().to_string()).unwrap();
-    assert_eq!(call(&mut app, "A", poll.clone()), Err("draft_damaged"));
-    std::fs::remove_file(&draft).unwrap();
-    std::fs::create_dir(&draft).unwrap();
-    assert_eq!(call(&mut app, "A", poll), Err("draft_damaged"));
+    for input in [Some(String::from("broken")), Some(view().to_string()), None] {
+        app.close("A");
+        if let Some(raw) = input {
+            std::fs::write(&draft, raw).unwrap();
+        } else {
+            std::fs::remove_file(&draft).unwrap();
+            std::fs::create_dir(&draft).unwrap();
+        }
+        file(&mut app, "A", "open", &path);
+        let response = check(&mut app, "A", 0);
+        assert_eq!(response["draftDamaged"], true);
+        assert_eq!(response["recovered"], json!([]));
+        assert_eq!(
+            call(&mut app, "A", json!({"kind":"clear","id":tab["id"]})),
+            Err("repository_busy")
+        );
+    }
 }

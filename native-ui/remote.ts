@@ -64,12 +64,12 @@ export function openRemote(editor: Editor): void {
   void refresh(false).catch((error) => status(errorMessage(error), true));
 }
 
-/** Attach only to an editable schema 4 file.
+/** Attach only to an editable schema 5 file.
  * @param editor - Active workspace.
  */
 export function mount(editor: Editor): void {
   const data = editor.drafts.data;
-  if (!data.writable || data.schemaVersion !== 4) return;
+  if (!data.writable || data.schemaVersion !== 5) return;
   const button = command(text("remoteOpen"), () => openRemote(editor));
   button.id = "remote-open";
   element("file-commands").append(button);

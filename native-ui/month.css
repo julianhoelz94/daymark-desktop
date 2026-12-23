@@ -1,16 +1,16 @@
 #month {
   --fm-height: 30px;
   --fm-size: 0.8125rem;
-  --fm-strip: #293d54;
-  --fm-plan: #95c7ea;
-  --fm-due: #62cbbd;
+  --fm-strip: #e0e6ef;
+  --fm-plan: #0968ca;
+  --fm-due: #118070;
   container-type: inline-size;
   margin-top: auto;
-  border-top: 1px solid #ffffff1c;
+  border-top: 1px solid var(--line);
   padding: 10px 3px 8px;
   flex: none;
   min-width: 0;
-  color: #d7e1eb;
+  color: #293448;
   font: 500 var(--fm-size)/1 var(--sans, "DM Sans", sans-serif);
   font-variant-numeric: tabular-nums;
 }
@@ -38,11 +38,11 @@
     color 0.12s;
 }
 #month button:hover {
-  color: #fff;
-  background: #d7eaff14;
+  color: var(--ink);
+  background: #d5dce7;
 }
 #month button:focus-visible {
-  outline: 2px solid #9ed5e4;
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
   z-index: 1;
 }
@@ -61,7 +61,7 @@
   gap: 5px;
   align-items: baseline;
   margin-right: auto;
-  color: #f0f5fa;
+  color: var(--ink);
   font-size: min(0.875rem, 11cqi);
   flex-wrap: wrap;
   overflow-wrap: anywhere;
@@ -70,16 +70,16 @@
 }
 #month .fm-year {
   font-weight: 450;
-  color: #a1b0c1;
+  color: var(--quiet);
   letter-spacing: -0.1px;
 }
 #month .fm-header button {
-  color: #b4c3d4;
+  color: var(--quiet);
   width: 25px;
   height: 25px;
 }
 #month .fm-header button:hover {
-  color: white;
+  color: var(--ink);
 }
 #month .fm-header svg {
   width: 16px;
@@ -106,7 +106,7 @@
   text-align: center;
 }
 #month .fm-weekdays {
-  color: #90a3ba;
+  color: var(--quiet);
   min-height: 22px;
   font-size: min(0.625rem, 9cqi);
   font-weight: 600;
@@ -129,21 +129,21 @@
   transform: translateY(-2px);
 }
 #month .fm-outside {
-  color: #72869d;
+  color: #687385;
 }
 #month .fm-date[aria-current="date"] {
-  color: #a8e1ec;
+  color: #b73034;
   font-weight: 700;
 }
 #month .fm-date[aria-pressed="true"] {
-  background: linear-gradient(160deg, #99cddc, #78b1c8);
-  color: #0c2b40;
-  font-weight: 750;
-  box-shadow:
-    inset 0 1px #ffffff42,
-    0 1px 3px #091c3226;
-  --fm-plan: #274c70;
-  --fm-due: #006955;
+  background: #2068be;
+  color: white;
+  font-weight: 700;
+  --fm-plan: #fff;
+  --fm-due: #85ffdf;
+}
+#month .fm-date[aria-pressed="true"][aria-current="date"] {
+  background: #d73139;
 }
 #month .fm-date[aria-pressed="true"]:focus-visible {
   outline-color: #e9faff;

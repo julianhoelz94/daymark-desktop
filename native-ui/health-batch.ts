@@ -107,7 +107,7 @@ function review(editor: Editor, batch: Batch): void {
  * @param today - Local day at proposal time.
  */
 export function inPlace(parent: HTMLElement, editor: Editor, today: () => string): void {
-  if (editor.drafts.data.schemaVersion !== 4) return;
+  if (editor.drafts.data.schemaVersion !== 5) return;
   const button = command(text("healthCurrent"), () =>
     clean(editor, async () => {
       const proposal = await transfer<Batch>("health", {
@@ -165,7 +165,7 @@ function entry(host: HTMLDialogElement, editor: Editor, item: Entry): void {
  * @param editor - Current workspace.
  */
 export function batchRecovery(parent: HTMLElement, editor: Editor): void {
-  if (editor.drafts.data.schemaVersion !== 4) return;
+  if (editor.drafts.data.schemaVersion !== 5) return;
   const button = command(text("healthBatches"), () =>
     clean(editor, async () => {
       const rows = await transfer<Entry[]>("health", {

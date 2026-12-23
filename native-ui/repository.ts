@@ -19,6 +19,7 @@ function draw(editor: Editor): string {
   element("file-name").textContent = data.fileName;
   element("file-name").dataset.id = data.repositoryId;
   label(element("mode"), data.writable ? "mode" : "readOnly");
+  element("mode").hidden = data.writable;
   element("revision").textContent = text("revision", { number: data.revision });
   element("summary").textContent = text("summary", {
     meetings: count("meetings", data.meetings.length),
@@ -109,6 +110,7 @@ export function openRepository(data: Workspace, home: () => void): void {
 
 const tableNames: Record<string, Label> = {
   topic: "topicTable",
+  inbox: "table_inbox",
   agenda_template: "table_agenda_template",
   point_template: "table_point_template",
   point_origin: "table_point_origin",

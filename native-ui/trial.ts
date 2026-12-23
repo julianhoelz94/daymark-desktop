@@ -281,6 +281,8 @@ export function trial(editor: Editor, open: Open): void {
   }
   if (activations >= 7) reveal();
   element("version").onclick = () => {
-    if (++activations === 7) reveal();
+    if (++activations !== 7) return;
+    reveal();
+    element("trial-preview").focus();
   };
 }

@@ -29,8 +29,8 @@ async function prepare(page: Page) {
   const card = page.locator(".week-card[data-day='2026-03-27']");
   await expect(card).toHaveAttribute("draggable", "true");
   await expect(card.locator(".week-title")).toHaveText(title);
-  // Start in the row padding, clear of the completion toggle.
-  await card.dragTo(page.locator("#week-next-monday"), { sourcePosition: { x: 8, y: 8 } });
+  // Grab near the left edge below the full-size completion target.
+  await card.dragTo(page.locator("#week-next-monday"), { sourcePosition: { x: 4, y: 30 } });
 }
 
 /**
@@ -87,6 +87,9 @@ test("Friday moves to Monday and both plans survive a restart in a different tim
     });
     await host.attach(second);
     await second.locator("#open").click();
+    // Reopen the saved week first, then verify the same task through its detail view.
+    expect(await verify(second)).toBe(id);
+    await second.locator("#week-back").click();
     await expect(second.locator("#planned-days")).toHaveText("30.03.2026, 31.03.2026");
     await expect(second.locator("#due-date")).toHaveText("02.04.2026");
     await second.locator("#week-show").click();

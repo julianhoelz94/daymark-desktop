@@ -9,7 +9,7 @@ use std::path::Path;
 /// # Errors
 /// Returns a stable diagnostic on identity mismatch, schema or storage failure.
 pub fn status(owner: &mut Owner, root: &Path) -> Result<Value> {
-    if owner.schema_version() != 4 {
+    if owner.schema_version() != crate::storage::LATEST as u32 {
         return Err(super::IDENTITY);
     }
     let profile = Profile::load(owner, root)?;

@@ -87,13 +87,76 @@ it("presents a compact range and ISO week number across month and year boundarie
 });
 
 it("filters by topic and restores all work without switching tabs or writing", () => {
+  find("#week-filters").click();
   find(".week-topics button").click();
   expect(editor.topic).toBe("a");
+  expect(document.activeElement).toBe(find("#week-filters"));
+  expect(find("#week-filters").textContent).toContain("Coastlines");
   expect(find(".week-topics button").getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector(".week-unassigned button")).toBeNull();
+  find("#week-filters").click();
   find(".week-topics button").click();
   expect(editor.topic).toBe("*");
   expect(find(".week-unassigned button").textContent).toContain("Send files");
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("closes filters on Escape or an outside press without changing the displayed week", () => {
+  const trigger = find("#week-filters");
+  const menu = find(".week-options") as HTMLDetailsElement;
+  trigger.click();
+  const option = find("#week-workdays");
+  option.focus();
+  option.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+  expect(menu.open).toBe(true);
+  option.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(menu.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  trigger.click();
+  find(".week-grid").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  expect(menu.open).toBe(false);
+  expect(editor.calendar.anchor).toBe("2026-12-18");
+});
+
+it("offers full dates and meeting actions through both context click and Task info", () => {
+  editor.drafts.data.workflows = { planner: { limit: 500 } };
+  editor.drafts.data.meetings[0].day = "2026-12-18";
+  paint();
+  const jump = find(".week-card .planner-link");
+  expect(jump.getAttribute("aria-label")).toBe("Action item · 18.12.2026 · Cover");
+  expect(jump.querySelector("svg")).not.toBeNull();
+  expect(document.querySelector(".week-card .planner-reference .symbol")).toBeNull();
+  find(".week-title").dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, clientX: 80, clientY: 100 }),
+  );
+  const panel = find(".week-context") as HTMLDialogElement;
+  expect(panel.style.left).toBe("80px");
+  expect(panel.textContent).toContain("Planned for 14.12.2026");
+  expect(panel.textContent).toContain("Due 16.12.2026");
+  expect(find(".week-info .planner-link").textContent).toBe(jump.title);
+  expect(find(".week-info .symbol").title).toBe("Remove from meeting");
+  panel.dispatchEvent(new MouseEvent("click", { clientX: 10, clientY: 20 }));
+  expect(panel.open && panel.isConnected).toBe(false);
+  find(".week-card-controls summary").click();
+  find(".week-card-controls .flow-command").click();
+  expect(find(".week-info .planner-link").title).toBe(jump.title);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("keeps renamed references readable from a Week card through unlink review", () => {
+  const data = editor.drafts.data;
+  data.workflows = { planner: { limit: 500 } };
+  data.tasks[0].title = "Check @[Old](daymark://magazine/meeting/review)";
+  data.meetings[0].title = "Final proof";
+  paint();
+  const label = "Check @Final proof";
+  expect(find(".week-title").textContent).toBe(label);
+  find(".week-title").dispatchEvent(
+    new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
+  );
+  expect(find(".week-context").getAttribute("aria-label")).toBe(label);
+  find(".week-info .symbol").click();
+  expect(find('dialog[aria-label="Remove from meeting"] strong').textContent).toBe(label);
   expect(invoke).not.toHaveBeenCalled();
 });
 
@@ -273,4 +336,12 @@ it("keeps the date editor on demand and adds a task to the selected day", () => 
   find(".week-select").click();
   find(".week-steps .week-new").click();
   expect(element<HTMLInputElement>("plan").value).toBe("14.12.2026");
+});
+
+it("shortens single plan dates but keeps different years explicit", () => {
+  expect(find(".week-plans").textContent).toBe("Planned for Dec 14");
+  expect(find(".week-plans").title).toBe("14.12.2026");
+  editor.drafts.data.occurrences[0].planned = ["2025-12-14"];
+  paint();
+  expect(find(".week-plans").textContent).toBe("Planned for 14.12.2025");
 });

@@ -1,9 +1,10 @@
 /** @file A Monday-first planning board for one topic or the combined view. */
+import { mentionText } from "./mention-data";
 import type { Editor } from "./editor";
 import { isoDay } from "./date-field";
 import { element } from "./elements";
 import { calendarDay, text } from "./labels";
-import { button, node, priorities, statuses } from "./week-controls";
+import { button, node, priorities, shortDate, statuses } from "./week-controls";
 import { header, offerTask, tint } from "./week-header";
 import { offset, project, today, type Card, type WeekItem } from "./week-days";
 import { paging, mondayHint } from "./week-paging";
@@ -28,6 +29,7 @@ export interface CalendarState {
 
 const weekdays = ["weekMon", "weekTue", "weekWed", "weekThu", "weekFri", "weekSat", "weekSun"] as const;
 const calendar = "M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2";
+const flag = "M5 21V4m0 1q4-3 8 0t7 0v9q-3 2-7 0t-8 0";
 
 /**
  * Open the exact occurrence without inferring identity from title, topic or day.
@@ -59,44 +61,74 @@ function tile(editor: Editor, card: Card): HTMLElement {
   const owner = node("small", topic.title, "week-topic");
   owner.dataset.topic = topic.id;
   tint(item, topic);
-  const title = button(task.title, () => open(editor, card));
+  const title = button(mentionText(editor.drafts.data, task.title), () => open(editor, card));
   title.className = "week-title";
-  title.setAttribute("aria-label", text("weekEdit", { title: task.title }));
+  title.setAttribute(
+    "aria-label",
+    text("weekEdit", { title: mentionText(editor.drafts.data, task.title) }),
+  );
   const roles = node("div", "", "week-roles");
   if (card.planned) roles.append(node("span", text("planned"), card.due ? "week-plan" : "sr-only"));
   if (card.due) {
     const due = node("span", text("weekDue"), "week-due");
-    due.prepend(glyph("M5 21V4m0 1q4-3 8 0t7 0v9q-3 2-7 0t-8 0"));
+    due.prepend(glyph(flag));
     due.title = text("weekDueDate", { day: calendarDay(card.day) });
     roles.append(due);
   }
   const meta = node("div", "", "week-meta");
   meta.append(owner, roles);
   item.append(title, meta);
-  if (card.due)
-    item.append(
-      node(
-        "small",
-        occurrence.planned.length
-          ? text("weekAlso", { days: occurrence.planned.map(calendarDay).join(", ") })
-          : text("unscheduled"),
-        "week-plans",
-      ),
+  appendDates(meta, card, editor.drafts.data.writable);
+  appendStatus(item, card);
+  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, meta, card.day);
+  return item;
+}
+
+/** Keep plans distinct from deadlines when an occurrence appears on multiple days.
+ * @param item - Metadata row carrying the secondary date.
+ * @param card - Projected occurrence and its visible day.
+ * @param compact - Full plan dates are also available through the card menu.
+ */
+function appendDates(item: HTMLElement, card: Card, compact: boolean): void {
+  const { occurrence } = card;
+  if (card.due) {
+    const days = occurrence.planned;
+    const plan = days.length === 1 ? shortDate(days[0], card.day) : days.map(calendarDay).join(", ");
+    const plans = node(
+      "small",
+      plan ? text("weekAlso", { days: plan }) : text("unscheduled"),
+      compact ? "week-plans sr-only" : "week-plans",
     );
-  if (!card.due && occurrence.due) {
-    const date = new Intl.DateTimeFormat(document.documentElement.lang || "en", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    }).format(Date.parse(occurrence.due));
-    const deadline = node("time", text("weekDueDate", { day: date }), "week-deadline");
+    plans.title = days.map(calendarDay).join(", ");
+    item.append(plans);
+  } else if (occurrence.due) {
+    const date = shortDate(occurrence.due, card.day);
+    const deadline = node("time", date, "week-deadline");
+    deadline.prepend(glyph(flag));
+    deadline.setAttribute("aria-label", text("weekDueDate", { day: calendarDay(occurrence.due) }));
     deadline.dateTime = occurrence.due;
     deadline.title = text("weekKeepsDeadline", { day: calendarDay(occurrence.due) });
     item.append(deadline);
   }
-  appendStatus(item, card);
-  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, item, card.day);
-  return item;
+}
+
+/**
+ * Show complete dates and meeting information for the exact instance behind a compact card.
+ * @param editor - Current workspace.
+ * @param card - Task on the chosen date.
+ * @param panel - Context panel shared by right click, keyboard and the ellipsis.
+ */
+function information(editor: Editor, card: Card, panel: HTMLDialogElement): void {
+  const { occurrence, topic } = card;
+  const info = node("div", "", "week-info");
+  tint(info, topic);
+  info.append(node("strong", topic.title));
+  const days = occurrence.planned.map(calendarDay).join(", ");
+  info.append(node("span", days ? text("weekAlso", { days }) : text("unscheduled")));
+  if (occurrence.due)
+    info.append(node("span", text("weekDueDate", { day: calendarDay(occurrence.due) })));
+  if (editor.drafts.data.workflows?.planner) meetingLinks(editor, card, info, card.day);
+  panel.append(info);
 }
 
 /**
@@ -141,7 +173,11 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
   pick.append(glyph(calendar), node("span", kind, card.planned ? "sr-only" : ""));
   pick.setAttribute(
     "aria-label",
-    text("weekPick", { action: kind, title: card.task.title, day: calendarDay(card.day) }) + deadline,
+    text("weekPick", {
+      action: kind,
+      title: mentionText(editor.drafts.data, card.task.title),
+      day: calendarDay(card.day),
+    }) + deadline,
   );
   const bar = node("div", "", "week-card-controls");
   item.append(bar);
@@ -176,7 +212,7 @@ function actions(editor: Editor, card: Card, item: HTMLElement): void {
     details.append(option);
   }
   bar.append(details);
-  bindTaskMenu(editor, item, card.occurrence);
+  bindTaskMenu(editor, item, card.occurrence, (panel) => information(editor, card, panel));
 }
 
 /**
@@ -189,11 +225,13 @@ function completion(editor: Editor, card: Card): HTMLButtonElement {
   const { occurrence, task } = card;
   const done = (occurrence.status ?? task.status) === "completed";
   const id = "week-complete-" + occurrence.id + "-" + card.day;
-  const label = text(done ? "weekReopen" : "weekMarkDone", { title: task.title });
+  const label = text(done ? "weekReopen" : "weekMarkDone", {
+    title: mentionText(editor.drafts.data, task.title),
+  });
   const toggle = button(label, () => setStatus(editor, occurrence, done ? "todo" : "completed", id), id);
   toggle.className = "week-complete";
   toggle.setAttribute("aria-pressed", String(done));
-  icon(toggle, done ? "M5 12l5 5 9-10" : "M5 5h14v14H5z");
+  icon(toggle, done ? "M5 12l5 5 9-10" : "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0");
   return toggle;
 }
 
@@ -215,7 +253,7 @@ function unscheduled(editor: Editor, items: WeekItem[]): void {
     control.dataset.occurrence = item.occurrence.id;
     tint(control, item.topic);
     control.append(
-      node("span", item.task.title, "week-loose-title"),
+      node("span", mentionText(editor.drafts.data, item.task.title), "week-loose-title"),
       node("span", item.topic.title, "week-topic"),
       glyph(calendar),
     );
@@ -336,7 +374,9 @@ export function week(editor: Editor): string {
   grid.tabIndex = 0;
   grid.setAttribute("role", "region");
   grid.setAttribute("aria-labelledby", "week-heading");
-  tools.insertBefore(summary, tools.children[1]);
+  tools.querySelector(".week-filter-panel")!.append(summary);
+  if (board.hidden)
+    tools.prepend(node("span", text("weekHidden", { count: board.hidden }), "week-hidden"));
   host.append(panel, grid);
   const controls = drag(editor);
   const next = offset(first, 7);

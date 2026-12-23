@@ -17,6 +17,36 @@ fn change(id: &Value, field: &str, value: Value) -> Value {
     json!({"kind":"manageTopic","edit":{"topicId":id,"field":field,"value":value}})
 }
 
+/// The palette wraps after seven creations and never repaints an existing topic.
+#[test]
+fn new_topics_cycle_through_the_palette_and_keep_custom_colors() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("colors.daymark");
+    let mut file = Owner::create(&path).unwrap();
+    let expected = [
+        "#007AFF", "#FF3B30", "#34C759", "#FFCC00", "#32ADE6", "#FF2D55", "#00A99D",
+    ];
+    let mut state = Value::Null;
+    for (index, color) in expected.into_iter().enumerate() {
+        state = write(
+            &mut file,
+            index as i64,
+            json!({"kind":"topic","title":format!("Topic {index}")}),
+        )
+        .unwrap();
+        assert_eq!(state["topics"][index]["color"], color);
+    }
+    let first = &state["topicIds"][0];
+    write(&mut file, 7, change(first, "color", json!("#aB12cd"))).unwrap();
+    write(&mut file, 8, change(first, "archived", json!(true))).unwrap();
+    drop(file);
+    let mut file = Owner::open(&path).unwrap();
+    let next = write(&mut file, 9, json!({"kind":"topic","title":"Next"})).unwrap();
+    assert_eq!(next["topics"][7]["color"], expected[0]);
+    assert_eq!(next["topics"][0]["color"], "#aB12cd");
+    assert_eq!(next["topics"][1], state["topics"][1]);
+}
+
 /// Duplicate rejection spans multiple Unicode cases, whitespace and archived names.
 #[test]
 fn topic_names_are_trimmed_and_unique_across_archives() {

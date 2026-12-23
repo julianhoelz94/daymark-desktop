@@ -78,7 +78,7 @@ function setup(options: object = {}, dirty = false): void {
     drafts: {
       dirty,
       data: {
-        schemaVersion: 4,
+        schemaVersion: 5,
         writable: true,
         revision: 7,
         topics: [{ id: "art", title: "Art" }],
@@ -106,7 +106,7 @@ function command() {
 }
 
 it("does no work on mount and protects unavailable repositories and drafts", async () => {
-  for (const data of [{ schemaVersion: 3 }, { writable: false }, { trial: {} }, { protected: true }])
+  for (const data of [{ schemaVersion: 4 }, { writable: false }, { trial: {} }, { protected: true }])
     setup(data);
   expect(element("migrate-open")).toBeNull();
   setup({}, true);

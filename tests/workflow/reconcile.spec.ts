@@ -145,7 +145,8 @@ test("defer, restart and resolve the same deadline without losing either reply o
     right = worker(b);
     copyFileSync(join(b, "primary.daymark"), join(a, "peer.daymark"));
     expect(await send(page, { kind: "testExchange" })).toMatchObject({ conflicts: 1 });
-    await page.locator("#sync-state").click();
+    await page.locator("#file-options").click();
+    await page.locator("#sync-open").click();
     await expect(page.locator(".sync-comparison")).toContainText("03.02.2028");
     await expect(page.locator(".sync-comparison")).toContainText("04.02.2028");
     await page.getByRole("button", { name: "Review later" }).click();
@@ -173,7 +174,8 @@ test("defer, restart and resolve the same deadline without losing either reply o
     const other = await browser.newPage({ offline: true });
     await attach(right, other);
     await other.locator("#open").click();
-    await other.locator("#sync-state").waitFor();
+    await expect(other.locator("#sync-state")).toHaveAttribute("data-state", "syncLocal");
+    await expect(other.locator("#sync-state")).toBeHidden();
     expect(await send(other, { kind: "testExchange" })).toMatchObject({ conflicts: 0 });
     expect(await send(other, { kind: "testExchange" })).toMatchObject({ conflicts: 0, received: 0 });
     const verified = await send<Workspace>(other, {

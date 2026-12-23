@@ -21,8 +21,10 @@ function preview(
 ) {
   let distance = 0;
   let over = "";
+  let pending: number | undefined;
   /** Restore the original cards without replacing the drag source. */
   function clear(): void {
+    window.clearTimeout(pending);
     grid.querySelectorAll(".planner-target").forEach((target) => target.remove());
     distance = 0;
     over = "";
@@ -32,10 +34,8 @@ function preview(
     ["week-next", 7],
   ] as const) {
     const arrow = element(id);
-    arrow.ondragenter = arrow.ondragover = (event) => {
-      if (!active() || over === id) return;
-      event.preventDefault();
-      over = id;
+    /** A brief dwell distinguishes deliberate paging from crossing an arrow in either direction. */
+    function advance(): void {
       const days = Array.from(grid.querySelectorAll<HTMLElement>(".week-column"));
       if (!offset(days[0].dataset.day!, distance + delta)) return;
       distance += delta;
@@ -49,9 +49,19 @@ function preview(
         }
         column.append(area);
       }
+    }
+    arrow.ondragenter = arrow.ondragover = (event) => {
+      if (!active()) return;
+      event.preventDefault();
+      if (over === id) return;
+      window.clearTimeout(pending);
+      over = id;
+      pending = window.setTimeout(advance, 200);
     };
     arrow.ondragleave = (event) => {
-      if (!arrow.contains(event.relatedTarget as Node | null)) over = "";
+      if (over !== id || arrow.contains(event.relatedTarget as Node | null)) return;
+      window.clearTimeout(pending);
+      over = "";
     };
   }
   return clear;

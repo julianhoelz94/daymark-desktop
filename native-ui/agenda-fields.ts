@@ -1,4 +1,5 @@
 /** @file A single inline editor moves through the meeting's title, points, replies and notes. */
+import { mentionText } from "./mention-data";
 import type { Editor } from "./editor";
 import type { Workspace } from "./bridge";
 import { element } from "./elements";
@@ -63,7 +64,9 @@ function reference(field: HTMLTextAreaElement, data: Workspace, pending: boolean
     for (const task of data.tasks) {
       if (open && !open.has(task.id)) continue;
       const suffix = open ? " · " + task.id.slice(0, 8) : "";
-      select.add(new Option(topics.get(task.topicId) + " · " + task.title + suffix, task.id));
+      select.add(
+        new Option(topics.get(task.topicId) + " · " + mentionText(data, task.title) + suffix, task.id),
+      );
     }
   };
   field.form!.append(select);

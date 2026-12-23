@@ -69,7 +69,7 @@ function editor(
       dirty: options.dirty,
       refresh,
       data: {
-        schemaVersion: options.version ?? 4,
+        schemaVersion: options.version ?? 5,
         writable: options.writable ?? true,
         repositoryId: "repo",
         revision: 6,
@@ -108,7 +108,7 @@ it("does not claim delivery before confirmation or when any work remains", () =>
   expect(delivery({ ...ready, download: 2 })).toBe("syncPending");
   expect(delivery({ ...ready, error: "offline" })).toBe("syncCheck");
   expect(delivery({ ...ready, conflicts: [conflict] })).toBe("syncReview");
-  editor(state, { version: 3 });
+  editor(state, { version: 4 });
   editor(state, { writable: false });
   expect(document.querySelector("button")).toBeNull();
 });

@@ -43,6 +43,7 @@ async function confirm(page: Page): Promise<void> {
  */
 async function generate(page: Page): Promise<void> {
   await page.locator("#create").click();
+  await page.locator("#file-options").click();
   for (let i = 0; i < 7; i++) await page.locator("#version").press("Enter");
   await expect(page.locator("#trial-preview")).toBeVisible();
   await page.locator("#health-current").click();

@@ -1,4 +1,5 @@
 /** @file Use the same task controls and occurrence identity in every compact view. */
+import { mentionText } from "./mention-data";
 import type { TaskStatus } from "../src/entities/commands";
 import type { Editor } from "./editor";
 import { calendarDay, text } from "./labels";
@@ -55,7 +56,10 @@ export function roles(record: Row, day?: string): HTMLElement {
 function statusControl(editor: Editor, record: Row): HTMLElement {
   const status = node("select", "", "views-status");
   status.id = "views-status-" + record.occurrence.id;
-  status.setAttribute("aria-label", text("viewsState", { title: record.task.title }));
+  status.setAttribute(
+    "aria-label",
+    text("viewsState", { title: mentionText(editor.drafts.data, record.task.title) }),
+  );
   for (const [key, label] of Object.entries(statuses)) status.add(new Option(text(label), key));
   status.value = record.status;
   status.onchange = () => {
@@ -66,7 +70,10 @@ function statusControl(editor: Editor, record: Row): HTMLElement {
   if (editor.view !== "board") return status;
   // The lane names the current state. Preserve native keyboard operation under the compact label.
   const move = node("label", text("viewsMove"), "views-move");
-  move.title = text("viewsState", { title: record.task.title }) + " · " + text(statuses[record.status]);
+  move.title =
+    text("viewsState", { title: mentionText(editor.drafts.data, record.task.title) }) +
+    " · " +
+    text(statuses[record.status]);
   move.append(glyph("M6 9l6 6 6-6"), status);
   return move;
 }
@@ -119,7 +126,7 @@ export function card(editor: Editor, record: Row): HTMLElement {
   if (editor.topic !== topic.id) heading.append(node("span", topic.title));
   if (task.priority) heading.append(node("span", text(priorities[task.priority]), "views-priority"));
   if (heading.childElementCount) item.append(heading);
-  const title = button(task.title, () => open(editor, record));
+  const title = button(mentionText(editor.drafts.data, task.title), () => open(editor, record));
   title.className = "views-name";
   item.append(title, roles(record));
   if (occurrence.originalKey)

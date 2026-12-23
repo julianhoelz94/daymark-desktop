@@ -1,13 +1,20 @@
-#sidebar #sync-state {
-  color: #c6dcec;
-  font-size: 0.75rem;
-  margin: 0;
-  padding: 2px 3px;
-  min-height: 1rem;
-  line-height: 1.35;
+#sync-state:not([data-state]),
+#sync-state[data-state="syncLocal"] {
+  display: none;
 }
-#sidebar #sync-state:is([data-state="syncReview"], [data-state="syncCheck"]) {
-  color: #ffd3a0;
+.info #sync-state {
+  color: inherit;
+  font: inherit;
+  min-height: 1.25rem;
+  padding: 2px 3px;
+  margin: 0;
+}
+.info #sync-state[data-state="syncConfirmed"] {
+  color: #11604f;
+}
+.info
+  #sync-state:is([data-state="syncReview"], [data-state="syncCheck"], [data-state="syncUnavailable"]) {
+  color: #9c2542;
 }
 #sync-center {
   width: min(42rem, 94vw);

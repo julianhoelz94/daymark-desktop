@@ -58,6 +58,9 @@ fn protect(
     backup: &Path,
     current: &Inventory,
 ) -> Result<(Protection, Candidate)> {
+    if owner.protected() {
+        return Err("protected_operation");
+    }
     let report = snapshot(owner.connection(false)?, backup)?;
     let file = owner.into_lock()?;
     if !file.allows_write() || !file.unique()? {
@@ -149,4 +152,23 @@ pub fn upgrade(mut owner: Owner, backup: &Path) -> Result<Value> {
     // Schema and inventory checks alone cannot detect limits in the new workspace projection.
     super::read_candidate(&candidate).map_err(|_| "upgrade_read_failed")?;
     install(protection, candidate, backup)
+}
+
+/// Preserve the complete prior ciphertext before migrating a private SQLite image.
+/// Compare the full logical inventory and exercise the new projection before replacing the source.
+pub(crate) fn upgrade_protected(owner: &mut Owner, backup: &Path) -> Result<()> {
+    if !owner.protected() || !owner.can_upgrade() {
+        return Err("upgrade_unavailable");
+    }
+    let mut before = Inventory::read(owner.connection(false)?)?;
+    let pin = owner.pin_protected(backup)?;
+    let mut db = storage::private_copy(&owner.bytes()?)?;
+    storage::upgrade(&mut db)?;
+    before.version = storage::LATEST;
+    if before != Inventory::read(&db)? {
+        return Err("invalid_backup");
+    }
+    crate::meetings::execute(&mut db, json!({"version":1,"kind":"read"}))
+        .map_err(|_| "upgrade_read_failed")?;
+    owner.install_upgrade(db, &pin)
 }

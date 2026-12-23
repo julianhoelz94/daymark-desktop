@@ -2,6 +2,7 @@
 import { mutationId, type DraftState } from "./drafts";
 import type { Editor } from "./editor";
 import { text } from "./labels";
+import { mentionText } from "./mention-data";
 
 /** A position in a text control, including its own scroll offset. */
 export interface Cursor {
@@ -13,6 +14,10 @@ export interface Cursor {
   direction?: "forward" | "backward" | "none";
   fieldTop?: number;
   pageTop?: number;
+  paneTop?: number;
+  documentTop?: number;
+  asideTop?: number;
+  gridTop?: number;
   gridLeft?: number;
   archived?: boolean;
 }
@@ -27,6 +32,7 @@ export interface TabView {
   calendar: Editor["calendar"];
   drafts: DraftState;
   cursor: Cursor;
+  companion?: { kind: "resource" | "topic" | "point" | "reply" | "occurrence"; id: string };
 }
 
 /**
@@ -35,7 +41,7 @@ export interface TabView {
  * @param cursor - Active tab's position.
  */
 export function remember(node: EventTarget | null, cursor: Cursor): void {
-  if (!(node instanceof HTMLElement) || !node.id || !node.closest(".split, #week")) return;
+  if (!(node instanceof HTMLElement) || !node.id || !node.closest(".split, #week, #views")) return;
   const control = node as HTMLInputElement;
   cursor.field = node.id;
   cursor.start = control.selectionStart ?? undefined;
@@ -48,9 +54,9 @@ export function remember(node: EventTarget | null, cursor: Cursor): void {
  * Select the same text and calendar column after a redraw.
  * @param cursor - Position in the departing view.
  */
-function restore(cursor: Cursor): void {
+export function restore(cursor: Cursor): void {
   const node = document.getElementById(cursor.field ?? "") as HTMLInputElement | null;
-  if (node?.closest(".split, #week") && !node.closest("[hidden]")) {
+  if (node?.closest(".split, #week, #views") && !node.closest("[hidden]")) {
     node.focus({ preventScroll: true });
     if (node.selectionStart != null && cursor.start !== undefined)
       node.setSelectionRange(cursor.start, cursor.end ?? cursor.start, cursor.direction);
@@ -61,20 +67,35 @@ function restore(cursor: Cursor): void {
     archive.checked = !!cursor.archived;
     archive.dispatchEvent(new Event("change"));
   }
-  const grid = document.getElementById("week-grid");
-  if (grid) grid.scrollLeft = cursor.gridLeft ?? 0;
+  const grid = surface();
+  if (grid) {
+    grid.scrollLeft = cursor.gridLeft ?? 0;
+    grid.scrollTop = cursor.gridTop ?? 0;
+  }
+  const rail = document.querySelector<HTMLElement>(".rail-scroll");
+  if (rail) rail.scrollTop = cursor.asideTop ?? 0;
+  const detail = document.getElementById("detail");
+  if (detail) detail.scrollTop = cursor.documentTop ?? 0;
   if (cursor.pageTop !== undefined) document.documentElement.scrollTop = cursor.pageTop;
+}
+
+/** Locate the scroller in the visible board, month or week. @returns The mounted grid if present. */
+function surface(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    "#views:not([hidden]) :is(.views-board,.views-scroll), #week-grid",
+  );
 }
 
 /**
  * Copy the live editor into its tab without sharing mutable input maps.
  * @param editor - Current file and active form bindings.
  * @param tab - Existing tab, omitted when opening a clean second view.
+ * @param visible - Whether the current DOM belongs to this editor.
  * @returns A tab free of repository rows.
  */
-export function snapshot(editor: Editor, tab?: TabView): TabView {
+export function snapshot(editor: Editor, tab?: TabView, visible = true): TabView {
   const cursor = tab?.cursor ?? {};
-  if (tab && document.querySelector("#tabs")?.childElementCount) {
+  if (visible && tab && document.querySelector("#tabs")?.childElementCount) {
     remember(document.activeElement, cursor);
     cursor.writing = editor.writing;
     cursor.actionReply = editor.actionReply;
@@ -82,7 +103,11 @@ export function snapshot(editor: Editor, tab?: TabView): TabView {
     const archive = document.querySelector<HTMLInputElement>("#search-archive");
     if (archive && !archive.closest("[hidden]")) cursor.archived = archive.checked;
     cursor.pageTop = document.documentElement.scrollTop;
-    cursor.gridLeft = document.getElementById("week-grid")?.scrollLeft;
+    const grid = surface();
+    cursor.gridLeft = grid?.scrollLeft;
+    cursor.gridTop = grid?.scrollTop;
+    cursor.asideTop = document.querySelector(".rail-scroll")?.scrollTop;
+    cursor.documentTop = document.getElementById("detail")?.scrollTop;
   }
   return {
     id: tab?.id ?? mutationId(),
@@ -131,6 +156,9 @@ const paths = {
   calendar:
     "M5 5.5h14q2 0 2 2v11q0 2-2 2H5q-2 0-2-2v-11q0-2 2-2z M7.5 3v5 M16.5 3v5 M3 10.5h18 M7 14.5h2 M12 14.5h1.5",
   task: "M6 4h12q2 0 2 2v12q0 2-2 2H6q-2 0-2-2V6q0-2 2-2z M8 12l3 3 5-6",
+  "tab-pin": "M8 3h8M9 3v6l-4 5v1h14v-1l-4-5V3M12 15v6",
+  "tab-split": "M3 5h18v14H3zM14 5v14",
+  "tab-swap": "M3 8h17l-4-4M21 16H4l4 4",
   "tab-close": "M6.5 6.5l11 11 M6.5 17.5l11-11",
   "tab-new": "M5 12h14 M12 5v14",
   "tab-detach": "M10 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-5 M12 12l8.5-8.5 M14 3.5h6.5V10",
@@ -161,6 +189,14 @@ export function tabIcon(name: keyof typeof paths): SVGSVGElement {
  * @returns Short visible caption for this item or view.
  */
 export function caption(editor: Editor, tab: TabView): string {
+  const data = editor.drafts.data;
+  if (tab.companion?.kind === "resource")
+    return (
+      data.workflows?.resources?.items.find((row) => row.id === tab.companion?.id)?.title ??
+      text("tabUnavailable")
+    );
+  if (tab.companion?.kind === "topic")
+    return data.topics.find((row) => row.id === tab.topic)?.title ?? text("tabUnavailable");
   const projections = {
     board: "tabBoard",
     today: "tabToday",
@@ -173,9 +209,11 @@ export function caption(editor: Editor, tab: TabView): string {
   if (tab.view === "week") return text("showWeek");
   if (tab.view === "new-meeting") return text("newMeeting");
   if (tab.view === "new-task") return text("newTask");
-  const data = editor.drafts.data;
   const record = tab.view === "meeting" ? data.meetings : data.tasks;
-  return record.find((row) => row.id === tab.selected)?.title ?? text("tabUnavailable");
+  return mentionText(
+    data,
+    record.find((row) => row.id === tab.selected)?.title ?? text("tabUnavailable"),
+  );
 }
 
 /**

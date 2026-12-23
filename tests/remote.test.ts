@@ -50,7 +50,7 @@ beforeEach(() => {
     '<main><div id="file-commands"></div><div id="status"></div><input id="draft" value="preserved"></main>';
   mount({ drafts: { data: { writable: false } } } as Editor);
   expect(document.getElementById("remote-open")).toBeNull();
-  mount({ drafts: { data: { writable: true, schemaVersion: 4, revision: 7 } } } as Editor);
+  mount({ drafts: { data: { writable: true, schemaVersion: 5, revision: 7 } } } as Editor);
   expect(invoke).not.toHaveBeenCalled();
 });
 afterEach(() => {

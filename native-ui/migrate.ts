@@ -210,7 +210,7 @@ function start(editor: Editor): void {
  */
 export function mount(editor: Editor): void {
   const data = editor.drafts.data;
-  if (data.schemaVersion === 4 && data.writable && !data.trial && !data.protected)
+  if (data.schemaVersion === 5 && data.writable && !data.trial && !data.protected)
     element("file-commands").append(button(text("migrateOpen"), () => start(editor), "migrate-open"));
 }
 

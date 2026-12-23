@@ -172,6 +172,9 @@ test("retain a task across Week, Board, Today, Month and Review in an offline re
     await page.setViewportSize({ width: 1366, height: 850 });
     // Quick find opens a collapsed rail and leaves a visible rail open during resize.
     await page.keyboard.press("Control+k");
+    await page.locator("#command-query").fill("Find in the sidebar");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#search-query")).toBeFocused();
     await expect(page.locator("#views-open")).toBeVisible();
     await page.locator("#views-open").click();
     await page.locator("#views-review").click();

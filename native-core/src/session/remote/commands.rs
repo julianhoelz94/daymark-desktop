@@ -139,7 +139,7 @@ impl Sessions {
         let root = self.schedule_root.clone().ok_or("schedule_unavailable")?;
         let path = self.windows.get(label).ok_or("no_repository")?;
         let owner = self.owners.get_mut(path).ok_or("no_repository")?;
-        if !owner.writable() || owner.schema_version() != 4 {
+        if !owner.writable() || owner.schema_version() != crate::storage::LATEST as u32 {
             return Err("read_only");
         }
         let (request, binding) = reviewed(owner, command)?;

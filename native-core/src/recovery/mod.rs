@@ -7,6 +7,7 @@ pub(crate) mod point;
 mod protect;
 mod trial;
 
+pub(crate) use protect::upgrade_protected;
 pub use protect::{compare, replace, upgrade};
 pub(crate) use trial::{trial_copy, trial_token};
 
