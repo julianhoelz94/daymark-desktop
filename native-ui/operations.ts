@@ -23,6 +23,7 @@ export const operations = [
   "resource",
   "saveResource",
   "openBookmark",
+  "portable",
   "health",
   "migrate",
   "reconcile",

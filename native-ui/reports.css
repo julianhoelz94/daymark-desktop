@@ -1,0 +1,101 @@
+/* Report cards keep a full keyboard target even at compact density. */
+.feature-dialog.reports,
+.feature-dialog.portable {
+  width: min(53rem, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.feature-dialog.portable {
+  width: min(31rem, 94vw);
+  display: grid;
+  gap: 0.8rem;
+}
+.portable select,
+.portable strong {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+.reports .report-bar,
+.reports .report-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+  align-items: end;
+  gap: 0.65rem;
+  margin-block: 0.75rem;
+}
+.reports .report-bar {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.reports label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+}
+.reports :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.86rem;
+}
+.report-results {
+  background: #f5f8fc;
+  color: #182a42;
+  --row: #fff;
+  --border: #d9e2ef;
+  --hover: #e1edff;
+  padding: 0.8rem;
+  min-width: 0;
+  border-radius: 0.55rem;
+}
+.report-results[data-theme="dark"] {
+  background: #141c29;
+  color: #f5f7fb;
+  --row: #213047;
+  --border: #415574;
+  --hover: #314765;
+}
+.report-results details {
+  margin-block: 0.6rem;
+  font-size: 0.88rem;
+}
+.report-results summary {
+  cursor: pointer;
+}
+.reports .report-results :is(.report-card, button) {
+  text-align: left;
+  background: var(--row);
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.reports .report-results .report-card,
+.activity-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0.9rem;
+}
+.reports .report-results[data-density="compact"] .report-card {
+  padding: 0.35rem 0.6rem;
+}
+.reports .report-results button:is(:hover, :focus-visible) {
+  background: var(--hover);
+  outline-color: currentColor;
+}
+.reports .report-results :is(small, h3) {
+  color: inherit;
+}
+.activity-row small {
+  flex-basis: 100%;
+}

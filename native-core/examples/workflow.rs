@@ -57,6 +57,8 @@ fn route(host: &mut Sessions, message: Value) -> Result<Value> {
         "tabs" if request["edit"]["kind"] == "detach" => {
             return host.detach(label, "detached", &request["edit"]);
         }
+        "portable" if request["command"]["kind"] == "plan" => Choice::File(Path::new(".")),
+        "portable" if request["command"]["kind"] == "write" => Choice::Confirmed,
         name @ ("health" | "protection" | "migrate" | "remote") => {
             fixture(name, &request["command"])?
         }

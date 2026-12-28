@@ -1,4 +1,6 @@
 /** @file Session-only Developer reveal and one-use consent for local trial copies. */
+import { measure } from "./measure";
+import { inspect } from "./inspector";
 import { inPlace } from "./health-batch";
 import { send, type Workspace } from "./bridge";
 import { dateField, isoDay } from "./date-field";
@@ -276,6 +278,10 @@ export function trial(editor: Editor, open: Open): void {
     replayFields(panel, () => {
       void propose(editor, open, true);
     });
+    measure();
+    const diagnostics = item(panel, "button", "Local diagnostics");
+    diagnostics.type = "button";
+    diagnostics.onclick = () => void run(() => inspect(editor));
     inPlace(panel, editor, today);
     panel.open = true;
   }

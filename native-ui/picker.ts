@@ -1,4 +1,5 @@
 /** @file Start a local session only after the user chooses a file or the host binds a window. */
+import { pickerReady } from "./measure";
 import { bindGlobalCapture } from "./inbox-shortcut";
 import { pickerTools } from "./file-menu";
 import { healthPicker } from "./health";
@@ -44,5 +45,6 @@ export function mountPicker(locale = "en", translations: Partial<typeof english>
   void run(async () => {
     const current = await send({ kind: "current" });
     if (current) openRepository(current, ready);
+    pickerReady();
   });
 }

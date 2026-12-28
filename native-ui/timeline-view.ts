@@ -165,6 +165,7 @@ export function compare(editor: Editor, revision: number, recycle = false): void
       const review = (await inspectTimeline(editor, { kind: "compare", revision })) as Review;
       for (const row of review.changes) details(panel, row);
       if (review.canRestore) {
+        if (!review.canUndo) add(panel, "p", text("timelineLaterEdits"));
         add(panel, "p", text("timelineRestoreHint"));
         for (const after of [false, true]) {
           panel.append(

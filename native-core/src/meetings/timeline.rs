@@ -5,6 +5,7 @@ pub(crate) mod integrity;
 pub(crate) mod journal;
 mod patch;
 pub(crate) use patch::reverse_group;
+mod report;
 mod review;
 
 use super::request;
