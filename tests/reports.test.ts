@@ -1,8 +1,8 @@
 /** @file Synthetic report reference set, local inspection and one-use export reviews. */
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { reports } from "../native-ui/reports";
-import { activity } from "../native-ui/activity";
+
+import { reviewTools } from "../native-ui/repository";
 import { project } from "../native-ui/report-data";
 import { inspect } from "../native-ui/inspector";
 import { measure, metrics, pickerReady, elapsed } from "../native-ui/measure";
@@ -75,7 +75,9 @@ const editor = {
 } as unknown as Editor;
 const data = editor.drafts.data;
 beforeEach(() => {
-  document.body.innerHTML = '<main><span id="status"></span></main>';
+  document.body.innerHTML = '<main><div id="file-commands"></div><span id="status"></span></main>';
+  Object.assign(data, { schemaVersion: 5, writable: true });
+  reviewTools(editor);
   call.mockReset();
   vi.stubGlobal("__TAURI_INTERNALS__", { invoke: call });
 });
@@ -114,7 +116,7 @@ it("saves, reloads and removes settings and opens the exact source", async () =>
     .mockResolvedValueOnce(summary)
     .mockResolvedValueOnce({ version: 1, items: [missing] })
     .mockImplementation((_, { request }) => request.edit.change);
-  await reports(editor);
+  await click("Reports");
   change("Saved reports", "Mine");
   expect(document.body.textContent).toContain("0 results");
   change("Saved reports", "");
@@ -160,7 +162,7 @@ it("filters change groups across pages and navigates to both owners", async () =
     .mockResolvedValueOnce({
       events: [{ ...e, device: "Laptop", action: "Move", ids: [], target: "b", revision: 10 }],
     });
-  activity(editor);
+  await click("Activity");
   await vi.waitFor(() => expect(document.querySelectorAll(".activity-row")).toHaveLength(21));
   change("Device", "Desk");
   change("Action", "Create");
@@ -197,18 +199,18 @@ it("requires the protected warning and handles cancelled folder and write separa
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce({ ...plan, protected: false })
     .mockResolvedValueOnce({ files: 9 });
-  portable(data);
+  await click("Export readable files");
   change("Export scope", "meeting:m");
   await click("Choose folder");
   await click("Choose folder");
-  await click("Export readable");
+  await click("Export readable copy");
   expect(call).toHaveBeenCalledTimes(2);
   document.querySelector<HTMLInputElement>("input")!.click();
-  await click("Export readable");
+  await click("Export readable copy");
   expect(document.body.textContent).not.toContain("Exported");
   portable(data);
   await click("Choose folder");
-  await click("Export readable");
+  await click("Export readable copy");
   expect(document.body.textContent).toContain("Exported 9");
   call.mockResolvedValueOnce(plan).mockRejectedValueOnce("cancelled");
   portable(data);

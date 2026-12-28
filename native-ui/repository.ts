@@ -76,13 +76,7 @@ export function openRepository(data: Workspace, home: () => void): void {
     trial(editor, (next) => openRepository(next, home));
     const active = editor.drafts.data;
     if (active.writable && !active.trial) schedule(editor);
-    if (active.schemaVersion >= 5 && active.writable) {
-      element("file-commands").append(
-        button("Reports", () => void run(() => reports(editor)), "reports-open"),
-        button("Activity", () => activity(editor), "activity-open"),
-        button("Export readable files…", () => portable(active), "export-open"),
-      );
-    }
+    reviewTools(editor);
     organizeFiles();
     click("refresh", async () => {
       await editor.drafts.refresh();
@@ -240,4 +234,18 @@ export async function preview(home: () => void, current?: Editor): Promise<void>
     (element(focus ?? first) ?? element(first))?.focus();
   }
   paint("preview-title");
+}
+
+/** Bind revision-aware review tools only to a supported workspace.
+ * @param editor - Current workspace and record navigator.
+ */
+export function reviewTools(editor: Editor) {
+  const active = editor.drafts.data;
+  if (active.schemaVersion >= 5 && active.writable) {
+    element("file-commands").append(
+      button("Reports", () => void run(() => reports(editor)), "reports-open"),
+      button("Activity", () => activity(editor), "activity-open"),
+      button("Export readable files…", () => portable(active), "export-open"),
+    );
+  }
 }
