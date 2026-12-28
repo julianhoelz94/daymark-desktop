@@ -44,6 +44,7 @@ const styles = [
   "mention",
   "layout",
   "inbox",
+  "reports",
 ];
 
 /**

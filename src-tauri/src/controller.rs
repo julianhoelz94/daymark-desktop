@@ -110,6 +110,12 @@ fn route(window: WebviewWindow, request: Value) -> Result<Value> {
     let selected = dialogs::selection(transfer::prompt(kind, &request["command"], secure));
     let choice = match selected.as_deref() {
         Some(path) => Choice::File(path),
+        None if kind == "portable"
+            && request["command"]["kind"] == "write"
+            && dialogs::confirm("readable") =>
+        {
+            Choice::Confirmed
+        }
         None if dialogs::confirm(kind) => Choice::Confirmed,
         None => Choice::None,
     };

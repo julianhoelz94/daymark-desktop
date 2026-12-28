@@ -1,4 +1,5 @@
 /** @file Typed local desktop messages. Only the host chooses a repository path or window. */
+import { elapsed } from "./measure";
 import type { Snapshot } from "../src/entities/commands";
 import { operations } from "./operations";
 
@@ -113,7 +114,10 @@ async function invoke<R extends Request>(request: R): Promise<Reply<R["kind"]>> 
     throw new Error("host_unavailable");
   }
   try {
-    return (await host.invoke("daymark", { request })) as Reply<R["kind"]>;
+    const start = performance.now();
+    const result = (await host.invoke("daymark", { request })) as Reply<R["kind"]>;
+    if (request.kind === "execute" && "mutationId" in request.command) elapsed("save", start);
+    return result;
   } catch (reason) {
     const safe = typeof reason === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(reason);
     throw new Error(safe ? reason : "host_unavailable");
@@ -121,7 +125,8 @@ async function invoke<R extends Request>(request: R): Promise<Reply<R["kind"]>> 
 }
 
 /** Optional host services that never accept a renderer-selected path or a raw credential. */
-type TransferName = "health" | "migrate" | "reconcile" | "remote" | "hosted" | "protection" | "connect";
+type TransferName =
+  "portable" | "health" | "migrate" | "reconcile" | "remote" | "hosted" | "protection" | "connect";
 /**
  * Serialize a provider or recovery command with all other actions for this window.
  * @param kind - Dedicated service name.

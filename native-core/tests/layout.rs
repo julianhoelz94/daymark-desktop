@@ -252,6 +252,12 @@ fn sealed_layout_requires_unlock() {
         "rescue.txt",
     );
     check(&mut registry, "primary");
+    let reports = json!({"kind":"reports","change":{"version":0,"items":[{"name":"Synthetic unfinished note","kind":"pending","start":"","end":"","topic":"","until":"","group":"none","sort":"date","columns":"all","density":"compact","theme":"light"}]}});
+    let result = call(&mut registry, "primary", reports).unwrap();
+    assert_eq!(
+        call(&mut registry, "primary", json!({"kind":"reports"})).unwrap(),
+        result
+    );
     let state = layout();
     save(&mut registry, &state);
     drop(registry);

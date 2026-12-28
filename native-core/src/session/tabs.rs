@@ -4,6 +4,7 @@ mod device;
 mod layout;
 mod metadata;
 mod presets;
+mod reports;
 
 use super::Sessions;
 use crate::{DbResult, Result};
@@ -54,6 +55,11 @@ enum Edit {
     },
     /// List this primary window's saved workspace names.
     Presets {},
+    /// Retrieve or atomically replace device-local report definitions.
+    Reports {
+        /// Version and the complete reviewed list, omitted for a read.
+        change: Option<Value>,
+    },
     /// Save a new named arrangement or update the exact matching label.
     SavePreset {
         /// Device-only display label, never a path.
@@ -317,6 +323,7 @@ impl Sessions {
     pub(super) fn tabs(&mut self, label: &str, value: &Value) -> Result<Value> {
         let folder = self.tab_folder(label)?;
         match edit(value)? {
+            Edit::Reports { change } => return self.reports(label, &folder, change),
             Edit::Check { revision } => return self.poll_tabs(label, &folder, revision),
             Edit::Shortcut { value } => return self.shortcut(label, value),
             action @ (Edit::Presets {}

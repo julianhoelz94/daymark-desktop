@@ -1,4 +1,5 @@
 /** @file Keep keyboard search, rebuild progress and result navigation local to one editor. */
+import { elapsed } from "./measure";
 import type { Workspace } from "./bridge";
 import type { Editor } from "./editor";
 import { mentionText } from "./mention-data";
@@ -167,7 +168,9 @@ export function search(editor: Editor): void {
       return;
     }
     panel.dataset.index = "ready";
+    const start = performance.now();
     matches = state.index.find(state.query, state.archived);
+    elapsed("search", start);
     if (matches.length) append();
     else message.textContent = state.query.trim() ? text("searchNone") : "";
   }

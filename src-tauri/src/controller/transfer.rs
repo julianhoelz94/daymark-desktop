@@ -8,7 +8,7 @@ pub(super) fn prompt<'a>(service: &'a str, command: &Value, secure: bool) -> &'a
         ("health", "inspectFile") | ("protection", "open") => "open",
         ("health", "snapshot") => "preview",
         ("health", "export") => "diagnostic",
-        ("migrate", "inspect") => "folder",
+        ("portable", "plan") | ("migrate", "inspect") => "folder",
         ("health", "recover")
         | ("migrate", "import" | "reconcile")
         | ("protection", "create" | "convert")

@@ -15,6 +15,13 @@ use serde_json::{Value, json};
     rename_all_fields = "camelCase"
 )]
 enum Query {
+    /// Aggregate completion and focus without device identifiers.
+    Report {},
+    /// Load grouped source IDs for interactive filters.
+    Activity {
+        /// Exclusive page cursor.
+        before: Option<i64>,
+    },
     /// Request another descending page or restrict to one meeting.
     Events {
         /// Exclusive upper revision bound.
@@ -83,6 +90,8 @@ pub fn inspect(db: &Transaction<'_>, query: &Value) -> Result<Value> {
             before,
             meeting_id.as_ref().map(request::id).transpose()?,
         )?})),
+        Query::Report {} => super::report::summary(db),
+        Query::Activity { before } => super::report::activity(db, before),
         Query::Compare { revision } => compare(db, revision),
     }
 }

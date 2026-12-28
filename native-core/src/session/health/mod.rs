@@ -91,6 +91,13 @@ enum Request {
         /// Version currently displayed.
         revision: i64,
     },
+    /// Standalone session metrics with no arbitrary strings.
+    Performance {
+        /// Active revision.
+        revision: i64,
+        /// Allowlisted clocks and heap observation.
+        metrics: inspect::Metrics,
+    },
     /// Save a previewed, redacted diagnostic.
     Export {
         /// Host-owned preview ticket.
@@ -239,6 +246,13 @@ impl Sessions {
         let previous = self.health.take(label, &request);
         match request {
             Request::Cancel {} => Ok(Value::Null),
+            Request::Performance { revision, metrics } => {
+                let db = self.owner(label)?.connection(false)?;
+                let (summary, view) = inspect::performance(db, revision, metrics)?;
+                Ok(self
+                    .health
+                    .stage(label, Proposal::Diagnostics(summary), view))
+            }
             Request::InspectFile {} | Request::Check { .. } => {
                 self.diagnose(label, request, choice)
             }

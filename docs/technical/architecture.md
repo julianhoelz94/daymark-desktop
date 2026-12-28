@@ -41,3 +41,5 @@ The [offline rehearsal](../../tests/workflow/pilot.spec.ts) runs the desktop UI 
 ## Limits of the browser experiment
 
 The [earlier preview](../../src/ui/window.ts) keeps work in memory. Its [entities](../../src/entities/action.ts), [controller](../../src/controllers/actions.ts) and [planning rules](../../src/services/planning.ts) exercise a small capture and move workflow. The [Node SQLite adapter](../../src/prototype/sqlite.ts) and [copy test](../../tests/e2e/offline.spec.ts) use a disposable schema. Keep user repositories out of this experiment. For desktop files use the [transfer guide](../user/move-a-repository.md).
+
+The [review and export reference](portable.md) documents timeline queries, report preferences, measurements and the independent reader.

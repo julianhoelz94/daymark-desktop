@@ -7,6 +7,7 @@ mod health;
 mod hosted;
 mod installation;
 mod migrate;
+mod portable;
 mod protection;
 pub mod reconcile;
 mod remote;
@@ -44,8 +45,8 @@ pub fn operation(request: &Value) -> Result<&str> {
         serde_json::from_str(include_str!("../../operations.json")).map_err(|_| bad)?;
     let payload = match kind {
         "resource" | "openBookmark" | "saveResource" | "execute" | "schedule" | "trialPreview"
-        | "trialConfirm" | "health" | "migrate" | "reconcile" | "remote" | "hosted"
-        | "protection" | "connect" => Some("command"),
+        | "trialConfirm" | "portable" | "health" | "migrate" | "reconcile" | "remote"
+        | "hosted" | "protection" | "connect" => Some("command"),
         "tabs" => Some("edit"),
         _ => None,
     };
@@ -61,6 +62,8 @@ pub fn operation(request: &Value) -> Result<&str> {
 /// Bound windows have no authority over another window's file, review or command stream.
 #[derive(Default)]
 pub struct Sessions {
+    /// Native folder selections for readable exports.
+    exports: HashMap<String, portable::Plan>,
     /// Local inspection state is scoped to the reviewing window.
     health: health::Reviews,
     /// Approved source mappings never cross window boundaries.
@@ -140,6 +143,7 @@ impl Sessions {
     pub fn close(&mut self, label: &str) {
         self.close_tabs(label);
         self.health.close(label);
+        self.exports.remove(label);
         self.imports.remove(label);
         self.protection.clear(label);
         self.hosted.close(label);
@@ -277,6 +281,7 @@ impl Sessions {
             return Err("read_only");
         }
         match (kind, choice) {
+            ("portable", choice) => self.portable(label, &request["command"], choice),
             ("health", choice) => self.health(label, &request["command"], choice),
             ("migrate", choice) => self.migrate(label, &request["command"], choice),
             ("reconcile", choice) => self.reconcile(label, &request["command"], choice),

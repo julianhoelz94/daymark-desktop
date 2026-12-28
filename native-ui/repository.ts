@@ -1,4 +1,8 @@
 /** @file Bind the local repository toolbar and isolate verified previews from writable views. */
+import { activity } from "./activity";
+import { reports } from "./reports";
+import { portable } from "./portable";
+import { button } from "./week-controls";
 import { organizeFiles } from "./file-menu";
 import { send, type Preview, type Workspace } from "./bridge";
 import { tabs, hasDrafts, discardTabs, disposeTabs } from "./tabs";
@@ -72,6 +76,13 @@ export function openRepository(data: Workspace, home: () => void): void {
     trial(editor, (next) => openRepository(next, home));
     const active = editor.drafts.data;
     if (active.writable && !active.trial) schedule(editor);
+    if (active.schemaVersion >= 5 && active.writable) {
+      element("file-commands").append(
+        button("Reports", () => void run(() => reports(editor)), "reports-open"),
+        button("Activity", () => activity(editor), "activity-open"),
+        button("Export readable files…", () => portable(active), "export-open"),
+      );
+    }
     organizeFiles();
     click("refresh", async () => {
       await editor.drafts.refresh();

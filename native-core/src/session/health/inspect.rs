@@ -162,3 +162,39 @@ pub(super) fn export(path: &Path, report: &Value) -> Result<Value> {
         .map_err(|_| "destination_exists")?;
     Ok(Value::Bool(true))
 }
+
+/// Only integer measurements or missing observations, never renderer-provided labels.
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(super) struct Metrics {
+    /// Navigation to picker readiness.
+    startup_ms: Option<u32>,
+    /// Input to next frame.
+    typing_p95_ms: Option<u32>,
+    /// Round trip for a revisioned write.
+    save_p95_ms: Option<u32>,
+    /// Local index lookup.
+    search_p95_ms: Option<u32>,
+    /// JavaScript heap, if available.
+    heap_bytes: Option<u64>,
+}
+
+/// Return the structure separately. Only the exact numeric summary receives export authority.
+pub(super) fn performance(
+    db: &Connection,
+    revision: i64,
+    metrics: Metrics,
+) -> Result<(Value, Value)> {
+    version(db, revision)?;
+    let mut summary = serde_json::to_value(metrics).map_err(|_| BAD)?;
+    let counts:(i64,i64,i64)=db.query_row("SELECT (SELECT count(*) FROM task WHERE deleted=0),(SELECT count(*) FROM meeting),(SELECT count(*) FROM resource)",[],|r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).db()?;
+    summary["tasks"] = json!(counts.0);
+    summary["meetings"] = json!(counts.1);
+    summary["resources"] = json!(counts.2);
+    let names:String=db.query_row("SELECT json_group_array(name ORDER BY name) FROM sqlite_schema WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%'",[],|r|r.get(0)).db()?;
+    let tables: Value = serde_json::from_str(&names).map_err(|_| BAD)?;
+    Ok((
+        summary.clone(),
+        json!({"diagnostic":summary,"tables":tables}),
+    ))
+}

@@ -9,6 +9,9 @@ const commands: Array<[Label, Record<string, string>]> = [
   [
     "fileEssentials",
     {
+      "reports-open": "M4 19V9m8 10V4m8 15v-7",
+      "activity-open": "M3 12h4l3-7 4 14 3-7h4",
+      "export-open": "M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6",
       "migrate-open": "M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6",
       "protection-manage": lock,
       "health-open": health,
